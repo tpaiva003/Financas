@@ -88,7 +88,7 @@ export function CreditContractImport({ onUse }: { onUse: (r: ContratoRevisto) =>
       ) : null}
 
       {r ? (
-        <div className="mt-4 space-y-3 rounded-xl border border-hair bg-panel2/30 p-4">
+        <div className="painel mt-4 space-y-3">
           {state.notas ? <p className="text-xs text-fg-muted">{state.notas}</p> : null}
 
           {/* Primeiro o que está mal, depois o que foi lido. Ao contrário,

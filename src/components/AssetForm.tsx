@@ -366,7 +366,7 @@ export function AssetForm({
           índice da zona, no bloco abaixo. Perguntar aqui era pedir um número
           que ninguém tem. */}
       {isInvestment || isImovel ? null : (
-        <div className="rounded-xl border border-hair bg-panel2/30 p-4">
+        <div className="painel">
           <p className="label mb-1">{isDebt ? "Plano de pagamento" : "Rendimento"}</p>
           <p className="mb-3 text-xs text-fg-faint">
             {isDebt

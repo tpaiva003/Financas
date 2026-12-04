@@ -370,12 +370,18 @@
     @apply overflow-hidden rounded-xl bg-panel p-1;
     box-shadow: var(--shadow-card-hi), 0 0 0 1px var(--card-ring);
   }
+  /*
+   * `rounded-inner` e não `rounded-lg`: o menu tem 14 px de raio e 4 px de
+   * folga (`p-1`), e 14 − 4 = 10. É o único encaixe apertado da app, e é o
+   * sítio onde a regra dos cantos encaixados se aplica à letra em vez de
+   * travar em metade.
+   */
   .menu-item {
-    @apply flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm text-fg-muted transition-colors duration-150 hover:bg-panel2 hover:text-fg;
+    @apply flex w-full items-center justify-between gap-2 rounded-inner px-3 py-2 text-left text-sm text-fg-muted transition-colors duration-150 hover:bg-panel2 hover:text-fg;
   }
   /* Cabeçalho de um menu (quem está com sessão iniciada, por exemplo). */
   .menu-head {
-    @apply flex items-center gap-2 rounded-lg px-3 pb-2 pt-2 text-sm text-fg-muted;
+    @apply flex items-center gap-2 rounded-inner px-3 pb-2 pt-2 text-sm text-fg-muted;
   }
 
   .btn {
@@ -410,9 +416,14 @@
     @apply btn bg-transparent text-fg-muted hover:text-fg;
   }
 
+  /*
+   * Um campo vive sempre dentro de alguma coisa, e por isso leva o raio de
+   * dentro. Tinha 14 px — o mesmo que os painéis que o rodeiam — e ficava
+   * mais redondo do que o que o continha.
+   */
   .input,
   .select {
-    @apply w-full rounded-xl border border-hair bg-panel2/60 px-3.5 py-2.5 text-sm text-fg placeholder:text-fg-faint transition focus:border-fg/30 focus:outline-none focus:ring-2 focus:ring-fg/10;
+    @apply w-full rounded-inner border border-hair bg-panel2/60 px-3.5 py-2.5 text-sm text-fg placeholder:text-fg-faint transition focus:border-fg/30 focus:outline-none focus:ring-2 focus:ring-fg/10;
   }
   .select {
     @apply appearance-none bg-[length:1rem] bg-[right_0.75rem_center] bg-no-repeat pr-9;
@@ -420,6 +431,24 @@
   }
   .label {
     @apply mb-1.5 block font-mono text-[11px] uppercase tracking-[0.12em] text-fg-faint;
+  }
+
+  /*
+   * Painel: uma superfície DENTRO de um cartão (o bloco de rendimento de um
+   * ativo, a leitura de um contrato, a divisão da propriedade).
+   *
+   * Estava escrito à mão em sete sítios com as mesmas cinco classes. Agora
+   * tem nome, e com ele a regra: o painel é mais pequeno que o cartão que o
+   * guarda, e o que vive lá dentro é mais pequeno que ele. Sem isto, um
+   * campo de 14 px dentro de um painel de 14 px desenhava a MESMA curva do
+   * pai a 17 px de distância — o caso que mais salta à vista.
+   */
+  .painel {
+    @apply rounded-inner border border-hair bg-panel2/30 p-4;
+  }
+  .painel .input,
+  .painel .select {
+    @apply rounded-md;
   }
 
   .chip {

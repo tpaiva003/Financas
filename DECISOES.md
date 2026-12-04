@@ -3222,3 +3222,83 @@ onde hoje está um.
 As duas ficam registadas aqui para não voltarem como perguntas novas numa
 sessão seguinte. Se um dia incomodarem na prática, é o uso que o diz — não a
 simetria do modelo.
+
+### Os cantos encaixados, e a escada de raios que faltava
+
+Um canto arredondado dentro de outro só assenta se os dois partilharem o
+centro: `raio de dentro = raio de fora − folga`, com a borda a contar como
+folga. Quando não partilham, a distância entre as duas curvas aperta e alarga
+ao longo do canto. Ninguém diz "os raios não são concêntricos" — diz que está
+esquisito, e não sabe apontar onde.
+
+A app tinha três raios (8, 14, 20) e usava o 14 para **tudo** o que vivesse por
+dentro. Com 16 a 24 px de respiro, o que estava dentro ficava sempre mais
+redondo do que o que o continha. Medido no browser em 21 rotas, computador e
+telemóvel: **47 cantos errados em 51**, todos a errar no mesmo sentido. O pior
+era um campo de 14 px dentro de um painel de 14 px — a mesma curva do pai, a
+17 px de distância.
+
+Passa a haver um degrau que faltava, `rounded-inner` a 10 px, e uma escada com
+uma regra escrita: **20 no cartão, 10 no que vive dentro dele, 6 no que vive
+dentro disso** — cada degrau a meio do anterior, que é a regra aplicada a si
+própria. Ficou tudo certo, 51 em 51.
+
+**A exceção também está na regra, e é por isso que o travão existe.** Com folga
+maior do que metade do raio, a conta concêntrica dava raios absurdos (um campo
+a 24 px de distância pediria raio 0, uma caixa de esquinas vivas dentro de um
+cartão redondo). Trava-se em metade. Com folga a mais do dobro do raio, os dois
+cantos já não se lêem em conjunto e o de dentro é livre — é por isso que a
+medição não acusa a landing, onde tudo respira.
+
+**O painel ganhou nome.** As mesmas cinco classes estavam copiadas em sete
+componentes, e foi por isso que o raio estava errado em todos ao mesmo tempo:
+cada cópia era uma decisão tomada outra vez, e ninguém a toma duas vezes igual.
+Agora é `.painel`, e é ele que decide o raio do que leva dentro.
+
+**O que guarda isto são duas coisas diferentes.** `scripts/auditar-cantos.mjs`
+mede a sério: percorre o DOM, encontra cada encaixe e faz a conta — mas precisa
+da app a servir e de um Chromium, e não entra no `npm run test`. O que entra é
+`src/app/raios-encaixados.test.ts`, que verifica a **escada**: se alguém mexer
+num degrau sem mexer nos outros, a aritmética deixa de fechar. Confirmado a
+apanhar o bug original — pus o campo de volta nos 14 px e o teste disse "de
+fora r=20 com folga 16 pede 10 lá dentro, e tem 14".
+
+### Os cantos encaixados, e a escada de raios que faltava
+
+Um canto arredondado dentro de outro só assenta se os dois partilharem o
+centro: `raio de dentro = raio de fora − folga`, com a borda a contar como
+folga. Quando não partilham, a distância entre as duas curvas aperta e alarga
+ao longo do canto. Ninguém diz "os raios não são concêntricos" — diz que está
+esquisito, e não sabe apontar onde.
+
+A app tinha três raios (8, 14, 20) e usava o 14 para **tudo** o que vivesse por
+dentro. Com 16 a 24 px de respiro, o que estava dentro ficava sempre mais
+redondo do que o que o continha. Medido no browser em 21 rotas, computador e
+telemóvel: **47 cantos errados em 51**, todos a errar no mesmo sentido. O pior
+era um campo de 14 px dentro de um painel de 14 px — a mesma curva do pai, a
+17 px de distância.
+
+Passa a haver o degrau que faltava, `rounded-inner` a 10 px, e uma escada com
+regra escrita: **20 no cartão, 10 no que vive dentro dele, 6 no que vive dentro
+disso** — cada degrau a meio do anterior, que é a regra aplicada a si própria.
+Ficou tudo certo, 51 em 51.
+
+**A exceção também é regra, e é por isso que o travão existe.** Com folga maior
+do que metade do raio, a conta concêntrica dava raios absurdos: um campo a
+24 px de distância pediria raio 0, uma caixa de esquinas vivas dentro de um
+cartão redondo. Trava-se em metade. E com folga a mais do dobro do raio, os
+dois cantos já não se lêem em conjunto e o de dentro é livre — é por isso que
+a medição não acusa a landing, onde tudo respira.
+
+**O painel ganhou nome.** As mesmas cinco classes estavam copiadas em sete
+componentes, e foi por isso que o raio estava errado em todos ao mesmo tempo:
+cada cópia era uma decisão tomada outra vez, e ninguém a toma duas vezes igual.
+Agora é `.painel`, e é ele que decide o raio do que leva dentro.
+
+**O que guarda isto são duas coisas diferentes.** `scripts/auditar-cantos.mjs`
+mede a sério: percorre o DOM, encontra cada encaixe e faz a conta — mas precisa
+da app a servir e de um Chromium, e não entra no `npm run test`. O que entra é
+`src/app/raios-encaixados.test.ts`, que verifica a **escada**: se alguém mexer
+num degrau sem mexer nos outros, a aritmética deixa de fechar. Confirmado a
+apanhar o bug original — pus o campo de volta nos 14 px e o teste respondeu
+"de fora r=20 com folga 16 pede 10 lá dentro, e tem 14".
