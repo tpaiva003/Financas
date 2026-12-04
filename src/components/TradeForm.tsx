@@ -148,7 +148,7 @@ export function TradeForm({ assetId, assetName }: { assetId: string; assetName: 
         </div>
 
         {foreign ? (
-          <div className="rounded-xl border border-hair bg-panel2/30 p-4">
+          <div className="painel">
             <p className="label mb-1">Câmbio</p>
             <p className="mb-3 text-xs text-fg-faint">
               Quantos {currency} por euro. Podes ir buscar a taxa de referência do

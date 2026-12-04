@@ -245,7 +245,7 @@ export function TradeRow({
       ) : null}
 
       {aberto ? (
-        <form action={guardar} className="mt-3 rounded-xl border border-hair bg-panel2/30 p-4">
+        <form action={guardar} className="painel mt-3">
           <input type="hidden" name="assetId" value={assetId} />
           <input type="hidden" name="tradeId" value={t.id} />
 

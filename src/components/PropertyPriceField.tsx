@@ -148,7 +148,7 @@ export function PropertyPriceField({
   }
 
   return (
-    <div className="rounded-xl border border-hair bg-panel2/30 p-4">
+    <div className="painel">
       <p className="label mb-1">O imóvel ao preço da zona</p>
       <p className="mb-3 text-xs text-fg-faint">
         Com a área e o sítio, o preço mediano por m² que o INE publica diz
@@ -295,7 +295,7 @@ export function PropertyPriceField({
         parte do que se pagou por ela. Discordarem uma da outra é informação —
         e é por isso que nenhuma delas mexe no valor sozinha.
       */}
-      <div className="mt-4 rounded-lg border border-hair bg-bg/40 p-3">
+      <div className="mt-4 rounded-md border border-hair bg-bg/40 p-3">
         <p className="label mb-1">O que custou, com a valorização da zona</p>
         {pelosIndices ? (
           <>

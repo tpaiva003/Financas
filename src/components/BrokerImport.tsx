@@ -317,7 +317,7 @@ function FileCard({
   const nada = file.groups.length === 0 && file.holdings.length === 0;
 
   return (
-    <li className={`rounded-xl border border-hair p-4 ${chosen ? "" : "opacity-60"}`}>
+    <li className={`rounded-inner border border-hair p-4 ${chosen ? "" : "opacity-60"}`}>
       <div className="flex items-start gap-3">
         <input
           type="checkbox"
