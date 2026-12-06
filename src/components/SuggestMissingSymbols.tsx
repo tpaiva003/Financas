@@ -73,7 +73,7 @@ export function SuggestMissingSymbols() {
       ) : null}
 
       {propostas.length > 0 && !aplicado.ok ? (
-        <form action={aplicar} className="space-y-3 rounded-xl border border-hair bg-panel2/30 p-4">
+        <form action={aplicar} className="painel space-y-3">
           <div>
             <p className="label mb-0.5">Símbolos propostos</p>
             <p className="text-xs text-fg-faint">

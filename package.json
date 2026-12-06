@@ -13,6 +13,7 @@
     "test:watch": "vitest",
     "seed": "tsx scripts/seed.ts",
     "shots": "node scripts/shots.mjs",
+    "cantos": "node scripts/auditar-cantos.mjs",
     "medir": "node scripts/medir-landing.mjs"
   },
   "dependencies": {

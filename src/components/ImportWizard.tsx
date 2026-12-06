@@ -235,7 +235,7 @@ function ManualMappingPanel({ sample }: { sample: ImportUnknownSample }) {
         <button
           type="button"
           onClick={() => setHasSingleAmount(true)}
-          className={`rounded-xl border px-3 py-2 text-sm transition ${
+          className={`rounded-inner border px-3 py-2 text-sm transition ${
             hasSingleAmount ? "border-fg/40 bg-panel2 text-fg" : "border-hair text-fg-muted hover:text-fg"
           }`}
         >
@@ -244,7 +244,7 @@ function ManualMappingPanel({ sample }: { sample: ImportUnknownSample }) {
         <button
           type="button"
           onClick={() => setHasSingleAmount(false)}
-          className={`rounded-xl border px-3 py-2 text-sm transition ${
+          className={`rounded-inner border px-3 py-2 text-sm transition ${
             !hasSingleAmount ? "border-fg/40 bg-panel2 text-fg" : "border-hair text-fg-muted hover:text-fg"
           }`}
         >
@@ -764,7 +764,7 @@ function PreviewStep({
                 key={m.id}
                 type="button"
                 onClick={() => setPayerId(m.id)}
-                className={`rounded-xl border px-3 py-2.5 text-sm transition ${
+                className={`rounded-inner border px-3 py-2.5 text-sm transition ${
                   payerId === m.id ? "border-fg/40 bg-panel2 text-fg" : "border-hair text-fg-muted hover:text-fg"
                 }`}
               >
@@ -812,7 +812,7 @@ function PreviewStep({
                   key={m.id}
                   type="button"
                   onClick={() => setSoleId(m.id)}
-                  className={`rounded-xl border px-3 py-2 text-sm transition ${
+                  className={`rounded-inner border px-3 py-2 text-sm transition ${
                     soleId === m.id ? "border-fg/40 bg-panel2 text-fg" : "border-hair text-fg-muted hover:text-fg"
                   }`}
                 >
@@ -1049,7 +1049,7 @@ function Toggle({ active, onClick, children }: { active: boolean; onClick: () =>
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-xl border px-3 py-2.5 text-sm font-medium transition ${
+      className={`rounded-inner border px-3 py-2.5 text-sm font-medium transition ${
         active ? "border-fg/40 bg-panel2 text-fg" : "border-hair text-fg-muted hover:text-fg"
       }`}
     >

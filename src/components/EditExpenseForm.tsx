@@ -228,7 +228,7 @@ function Toggle({ active, onClick, children }: { active: boolean; onClick: () =>
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-xl border px-3 py-2.5 text-sm font-medium transition ${
+      className={`rounded-inner border px-3 py-2.5 text-sm font-medium transition ${
         active ? "border-fg/40 bg-panel2 text-fg" : "border-hair text-fg-muted hover:text-fg"
       }`}
     >

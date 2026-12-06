@@ -92,7 +92,7 @@ export function InvestmentCard({ data }: { data: InvestmentCardData }) {
         */}
         <span
           aria-hidden="true"
-          className="relative grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl font-mono text-sm font-semibold tracking-tight"
+          className="relative grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-inner font-mono text-sm font-semibold tracking-tight"
           style={{
             backgroundColor: `hsl(${hue} 45% 88%)`,
             color: `hsl(${hue} 55% 24%)`,

@@ -62,7 +62,7 @@ export function OwnershipField({
   const ambosCa = parcial && coOwner !== "";
 
   return (
-    <div className="rounded-xl border border-hair bg-panel2/30 p-4">
+    <div className="painel">
       <p className="label mb-1">Quanto deste {noun} é teu</p>
       <p className="mb-3 text-xs text-fg-faint">
         Em branco ou 100% conta por inteiro. Numa casa comprada a meias, 50% faz

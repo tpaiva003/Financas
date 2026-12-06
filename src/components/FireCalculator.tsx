@@ -233,7 +233,7 @@ function Box({
   dinheiro?: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-hair p-4">
+    <div className="rounded-inner border border-hair p-4">
       <p className="eyebrow">{label}</p>
       <p className="mt-1 font-display text-xl font-semibold tracking-tight tnum">
         {dinheiro ? <span className="dinheiro">{value}</span> : value}

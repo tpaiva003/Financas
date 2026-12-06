@@ -3,22 +3,53 @@
 > **Lê isto primeiro.** É o ponto de situação da última sessão, verificado contra
 > o repositório, a base de dados e o GitHub — não de memória.
 >
-> Última atualização: 2026-10-21, no fim da sessão. **Começa pela secção
-> 0-hoje.**
+> Última atualização: 2026-12-04. **Começa pela secção 0-hoje.**
 >
-> **Não há trabalho por publicar nem nada à espera do Tiago.** Tudo o que se
-> fez nesta sessão está fundido e em produção (www.rachar.pt): os **PRs #54,
-> #55, #56 e #57** (os #52 e #53 são da sessão anterior). O `main` e o branch
-> de trabalho `claude/rachar-landing-page-zdliyf` estão os dois em
-> **`6bd66c1`**. Sem
-> migrações novas nesta sessão — as últimas aplicadas continuam a ser a **0044
-> e a 0045**.
+> A base é o `main` em **`c79a0a9`** (PRs #54 a #58, todos em produção em
+> www.rachar.pt). Sem migrações novas desde então — as últimas aplicadas
+> continuam a ser a **0044 e a 0045**.
 >
-> Quem abrir a sessão seguinte começa por um repositório limpo: nada por
-> decidir e nenhuma verificação agendada. O único rascunho que pode estar
-> aberto é o **PR #58**, que traz esta própria atualização — se ainda lá
-> estiver, é só documentação e não espera por mais nada senão a palavra do
-> Tiago.
+> Nada por decidir pelo Tiago.
+
+---
+
+## 0-hoje. Sessão de 2026-12-04 — os cantos encaixados
+
+O Tiago mandou a gravação de um reel sobre **cantos encaixados** (o raio de
+dentro contra o raio de fora) e perguntou: *"review design and let me know if
+we have this issue"*. Tínhamos.
+
+### A medição
+
+Percorri 21 rotas em modo mock, computador (1280) e telemóvel (390), a medir
+no browser cada canto arredondado cujo antepassado arredondado o encaixa — 51
+pares. **47 estavam errados, e todos no mesmo sentido:** o de dentro mais
+redondo do que o que o continha.
+
+A causa era uma só: havia três raios (8, 14, 20) e o 14 servia para tudo o que
+vivesse dentro de um cartão, fosse qual fosse a folga.
+
+- 35 cantos a **+4 px** (`rounded-xl` de 14 dentro do `.card` de 20);
+- 12 cantos a **+7 px** — campos de 14 px dentro de um painel de 14 px, a
+  mesma curva do pai a 17 px de distância. O caso que salta à vista.
+- A landing e as páginas públicas estavam limpas: 20 cantos, zero erros.
+
+### O que mudou
+
+O degrau que faltava, `rounded-inner` a 10 px, e uma escada com regra escrita:
+**20 no cartão, 10 no que vive lá dentro, 6 no que vive dentro disso.** O
+painel que estava copiado à mão em sete componentes passou a ser `.painel`, e
+é ele que decide o raio do que leva dentro. Depois: **51 em 51 certos**, e as
+públicas na mesma.
+
+### O que guarda isto
+
+- `scripts/auditar-cantos.mjs` (`npm run cantos`) — a medição a sério, no
+  browser. Precisa da app a servir e de um Chromium, como o `npm run shots`.
+- `src/app/raios-encaixados.test.ts` — a escada, dentro do `npm run test`.
+  Verificado a apanhar o bug original.
+
+Ver o `DECISOES.md` para o porquê de cada degrau e da exceção.
 
 ---
 
