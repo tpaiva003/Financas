@@ -19,6 +19,12 @@ const config: Config = {
         "fg-faint": "rgb(var(--c-fg-faint) / <alpha-value>)",
         credit: "rgb(var(--c-credit) / <alpha-value>)",
         debt: "rgb(var(--c-debt) / <alpha-value>)",
+        // Azul dos azulejos do Porto, a cor da marca. `marca` é o azul de
+        // fundo (botões); `marca-tinta` é o tom que se lê como texto, e muda
+        // conforme o tema. Ver o comentário no globals.css.
+        marca: "rgb(var(--c-marca) / <alpha-value>)",
+        "marca-tinta": "rgb(var(--c-marca-tinta) / <alpha-value>)",
+        warn: "rgb(var(--c-warn) / <alpha-value>)",
         accent: "rgb(var(--c-fg) / <alpha-value>)",
       },
       fontFamily: {
@@ -30,6 +36,26 @@ const config: Config = {
         xl: "0.875rem",
         "2xl": "1.25rem",
         "3xl": "1.75rem",
+        /**
+         * O raio de uma coisa que vive DENTRO de um cartão: 10 px.
+         *
+         * Dois cantos arredondados, um dentro do outro, só assentam se
+         * partilharem o centro — `raio de dentro = raio de fora − folga`. Com
+         * folga a mais, a regra trava em metade do raio de fora, que é o que
+         * este valor é: metade dos 20 px do `.card`.
+         *
+         * A app tinha só 8, 14 e 20, e usava o 14 para tudo o que fosse por
+         * dentro: com 16 a 24 px de respiro, o que estava dentro ficava
+         * SEMPRE mais redondo do que o que o continha. Vê-se como uma
+         * distância que aperta e alarga ao longo da curva, e lê-se como
+         * desalinhado sem se saber porquê.
+         *
+         * A escada é esta, cada degrau a meio do anterior:
+         *   .card      20   uma superfície sobre o fundo da página
+         *   inner      10   o que vive dentro de um cartão (campos, mosaicos)
+         *   rounded-md  6   o que vive dentro de um painel que já está dentro
+         */
+        inner: "0.625rem",
       },
       letterSpacing: {
         tightest: "-0.04em",

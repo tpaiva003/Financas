@@ -148,7 +148,7 @@ export function TradeForm({ assetId, assetName }: { assetId: string; assetName: 
         </div>
 
         {foreign ? (
-          <div className="rounded-xl border border-hair bg-panel2/30 p-4">
+          <div className="painel">
             <p className="label mb-1">Câmbio</p>
             <p className="mb-3 text-xs text-fg-faint">
               Quantos {currency} por euro. Podes ir buscar a taxa de referência do
@@ -183,7 +183,7 @@ export function TradeForm({ assetId, assetName }: { assetId: string; assetName: 
             {rateNote ? <p className="mt-2 text-xs text-fg-muted">{rateNote}</p> : null}
             {eurPreview !== null ? (
               <p className="mt-2 text-sm text-fg">
-                Fica gravado como <span className="tnum">{formatCents(eurPreview)}</span>.
+                Fica gravado como <span className="tnum"><span className="dinheiro">{formatCents(eurPreview)}</span></span>.
               </p>
             ) : null}
           </div>

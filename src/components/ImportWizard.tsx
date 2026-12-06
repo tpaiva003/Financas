@@ -172,7 +172,7 @@ function ManualMappingPanel({ sample }: { sample: ImportUnknownSample }) {
       </div>
 
       {/* As primeiras linhas do ficheiro, com o número de cada coluna. */}
-      <div className="-mx-1 overflow-x-auto px-1">
+      <div className="scroll-x">
         <table className="w-full min-w-[36rem] border-collapse text-left text-xs">
           <thead>
             <tr>
@@ -235,7 +235,7 @@ function ManualMappingPanel({ sample }: { sample: ImportUnknownSample }) {
         <button
           type="button"
           onClick={() => setHasSingleAmount(true)}
-          className={`rounded-xl border px-3 py-2 text-sm transition ${
+          className={`rounded-inner border px-3 py-2 text-sm transition ${
             hasSingleAmount ? "border-fg/40 bg-panel2 text-fg" : "border-hair text-fg-muted hover:text-fg"
           }`}
         >
@@ -244,7 +244,7 @@ function ManualMappingPanel({ sample }: { sample: ImportUnknownSample }) {
         <button
           type="button"
           onClick={() => setHasSingleAmount(false)}
-          className={`rounded-xl border px-3 py-2 text-sm transition ${
+          className={`rounded-inner border px-3 py-2 text-sm transition ${
             !hasSingleAmount ? "border-fg/40 bg-panel2 text-fg" : "border-hair text-fg-muted hover:text-fg"
           }`}
         >
@@ -764,7 +764,7 @@ function PreviewStep({
                 key={m.id}
                 type="button"
                 onClick={() => setPayerId(m.id)}
-                className={`rounded-xl border px-3 py-2.5 text-sm transition ${
+                className={`rounded-inner border px-3 py-2.5 text-sm transition ${
                   payerId === m.id ? "border-fg/40 bg-panel2 text-fg" : "border-hair text-fg-muted hover:text-fg"
                 }`}
               >
@@ -812,7 +812,7 @@ function PreviewStep({
                   key={m.id}
                   type="button"
                   onClick={() => setSoleId(m.id)}
-                  className={`rounded-xl border px-3 py-2 text-sm transition ${
+                  className={`rounded-inner border px-3 py-2 text-sm transition ${
                     soleId === m.id ? "border-fg/40 bg-panel2 text-fg" : "border-hair text-fg-muted hover:text-fg"
                   }`}
                 >
@@ -923,7 +923,7 @@ function PreviewStep({
         <p className="text-sm text-fg-muted">
           <span className="text-fg">{selected}</span> selecionada(s)
           {personalCount > 0 ? ` · ${personalCount} pessoal(is)` : ""} · total{" "}
-          <span className="font-mono tnum text-fg">{formatCents(total)}</span>
+          <span className="font-mono tnum text-fg"><span className="dinheiro">{formatCents(total)}</span></span>
         </p>
         <CommitButton disabled={selected === 0} />
       </div>
@@ -1037,7 +1037,7 @@ function PreviewRowItem({
           </div>
         </div>
         <div className={`shrink-0 font-mono text-sm tnum ${isRefund ? "text-credit" : "text-fg"}`}>
-          {formatCents(row.amountCents)}
+          <span className="dinheiro">{formatCents(row.amountCents)}</span>
         </div>
       </div>
     </li>
@@ -1049,7 +1049,7 @@ function Toggle({ active, onClick, children }: { active: boolean; onClick: () =>
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-xl border px-3 py-2.5 text-sm font-medium transition ${
+      className={`rounded-inner border px-3 py-2.5 text-sm font-medium transition ${
         active ? "border-fg/40 bg-panel2 text-fg" : "border-hair text-fg-muted hover:text-fg"
       }`}
     >
