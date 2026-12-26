@@ -3434,3 +3434,12 @@ resto, e o resto confirma-se na action:
 
 Guardam-no `despesas-privadas.test.ts` e `fronteiras-das-actions.test.ts`, que
 correm contra o `lib/space` verdadeiro: só a sessão é fingida.
+
+### O cabeçalho dizia `noindex` às páginas que o sitemap anunciava
+
+O `X-Robots-Tag: noindex, nofollow` do `next.config.mjs` ia em todas as rotas,
+landing incluída, e anulava o SEO de agosto: um cabeçalho vale tanto como a
+meta. Há agora uma lista só (`lib/paginas-indexaveis.mjs`) de onde saem o sitemap
+e a exceção ao cabeçalho. Tudo o resto leva `noindex` por omissão, incluindo o
+`/login`, o `/recuperar`, as páginas de token e a API: uma rota nova nasce
+escondida. `seo.test.ts` cruza as duas coisas com todas as rotas que existem.

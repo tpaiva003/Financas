@@ -152,7 +152,7 @@ public/landing/         # essas capturas, em WebP (clara e escura de cada cena)
 
 Fora as páginas públicas (landing, login, recuperação e páginas legais), nada é
 acessível sem sessão. Recibos em armazenamento privado, servidos por URL
-assinado. Sem indexação (`X-Robots-Tag: noindex`).
+assinado. Sem indexação (`X-Robots-Tag: noindex`), salvo a landing e as páginas legais.
 
 **O RLS não é a fronteira entre ambientes.** Toda a app fala com o Supabase pela
 chave de serviço, que o ignora; as políticas existem mas nenhuma olha para o

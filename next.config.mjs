@@ -1,3 +1,5 @@
+import { SOURCE_NOINDEX } from "./src/lib/paginas-indexaveis.mjs";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -6,9 +8,8 @@ const nextConfig = {
   experimental: {
     serverComponentsExternalPackages: ["pdf-parse", "xlsx"],
   },
-  // Cabeçalhos de segurança base. A app é privada (atrás de auth); nada deve ser
-  // indexado nem embebido. A landing pública (futura) é a única exceção e mesmo
-  // essa não expõe dados.
+  // Cabeçalhos de segurança base, em tudo. O `noindex` vai em tudo menos nas
+  // páginas que o sitemap anuncia: a lista é uma só, em `paginas-indexaveis`.
   async headers() {
     return [
       {
@@ -17,8 +18,11 @@ const nextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],
+      },
+      {
+        source: SOURCE_NOINDEX,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
     ];
   },
