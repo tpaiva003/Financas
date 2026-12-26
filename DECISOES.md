@@ -3319,3 +3319,15 @@ das funções são os mesmos, carácter a carácter. A regra daqui para a frente
   `"use server"`; se for puro e só tratar texto, para `lib/form-helpers.ts`.
 - **O `ActionState`** vem de `actions/_tipos.ts`, que não importa nada, para os
   componentes de cliente o usarem sem puxar código de servidor.
+
+### Quem saiu continua a dever o que lá está escrito
+
+Uma despesa com percentagens nomeia quem suporta o quê. Se essa pessoa deixar de
+ser participante plena, a parte dela **não se redistribui**: continua a contar em
+nome dela, como já acontecia com quem pagou. E não se elimina um participante com
+uma parte escrita numa despesa, tal como não se eliminava quem a pagou.
+
+### Uma recorrência que falhou volta a tentar-se
+
+A próxima data só avança por cima do que ficou gravado (ou já lá estava). Avançar
+sempre era perder a renda desse mês sem ninguém dar por isso.

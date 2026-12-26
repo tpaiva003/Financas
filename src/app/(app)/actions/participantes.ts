@@ -10,7 +10,7 @@ import { INVITE_VALIDITY_MS, hashToken } from "@/lib/tokens";
 import { userByEmail, householdUsers } from "@/lib/users";
 import { isEmailAllowed } from "@/lib/env";
 import { sendMemberInvite, emailConfigured, siteUrl } from "@/lib/email/send";
-import { accountsVisibleTo } from "@/lib/domain";
+import { accountsVisibleTo, nomeadosNaDivisao } from "@/lib/domain";
 import { semEspaco } from "./_partilhado";
 import type { ActionState } from "./_tipos";
 
@@ -337,8 +337,18 @@ export async function deleteMemberAction(
     return { error: "Este participante tem acesso à app e não pode ser eliminado." };
   }
 
-  const activity = await getRepository().countMemberActivity(id, ctx.space.id);
-  if (activity > 0) {
+  // Pagar não é a única forma de estar numa despesa: quem tem uma percentagem
+  // escrita numa que outra pessoa pagou também deve dinheiro, e eliminá-lo
+  // deixava essa dívida sem nome.
+  const [activity, partilhadas] = await Promise.all([
+    getRepository().countMemberActivity(id, ctx.space.id),
+    getRepository().listExpenses({
+      spaceId: ctx.space.id,
+      viewerId: ctx.viewerMemberId,
+      kind: "shared",
+    }),
+  ]);
+  if (activity > 0 || partilhadas.some((e) => nomeadosNaDivisao(e.split).includes(id))) {
     return {
       error: "Tem despesas ou acertos associados. Reatribui-os antes de eliminar.",
     };
