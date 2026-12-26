@@ -3373,3 +3373,15 @@ passa a dizer **quais** os movimentos que já descontou, e a gravação não os 
 outra vez. Mandar o ficheiro inteiro e descontar só no fim era mais simples, mas
 as duas comparações não são iguais (a leitura compara na moeda do ficheiro, a
 gravação em euros), e perdia-se a primeira.
+
+### Importar para um ambiente congelado recusa-se, não se desvia
+
+A importação só olhava para o ambiente aberto no ecrã, e as linhas podem ir para
+outro. Um congelado aceitava despesas por esse caminho. Agora não aparece como
+destino das linhas e, se for pedido, a importação recusa-se inteira e diz qual
+é. Recusa-se tudo, e não só essas linhas, porque importar o resto obrigava a
+pessoa a descobrir o que tinha ficado de fora.
+
+Pela mesma razão, uma linha com um destino que não é válido deixou de ir parar
+em silêncio ao ambiente por omissão: punha despesas no saldo de quem não as
+devia ver.

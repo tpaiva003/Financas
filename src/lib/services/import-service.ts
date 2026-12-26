@@ -313,6 +313,13 @@ export async function commitImport(params: {
   const byId = new Map(targets.map((t) => [t.space.id, t]));
   const defaultTarget = byId.get(defaultSpaceId) ?? targets[0];
   if (!defaultTarget) throw new ImportError("Ambiente inválido.");
+  // Um destino que não é válido recusa-se. Mandar essas linhas para o ambiente
+  // por omissão punha despesas, e saldo, à frente de quem não as devia ver.
+  if (rows.some((r) => r.spaceId && !byId.has(r.spaceId))) {
+    throw new ImportError(
+      "Há despesas com destino a um ambiente onde não podes importar. Não foi importado nada.",
+    );
+  }
 
   const defaultMemberIds = defaultTarget.fullMembers.map((m) => m.id);
   if (!defaultMemberIds.includes(payload.payerId)) throw new ImportError("Pagador inválido.");
@@ -344,7 +351,7 @@ export async function commitImport(params: {
 
   const grouped = new Map<string, typeof rows>();
   for (const row of rows) {
-    const id = byId.has(row.spaceId) ? row.spaceId : defaultTarget.space.id;
+    const id = row.spaceId || defaultTarget.space.id;
     const list = grouped.get(id) ?? [];
     list.push(row);
     grouped.set(id, list);
