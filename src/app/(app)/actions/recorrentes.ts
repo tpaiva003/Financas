@@ -224,6 +224,10 @@ export async function confirmRecurringExpenseAction(
   if (amountCents === null || Number.isNaN(amountCents)) {
     return { error: "Indica o valor real." };
   }
+  // Como na edição: uma despesa que esta pessoa não vê não se confirma.
+  if (!(await getRepository().getExpense(id, ctx.space.id, ctx.viewerMemberId))) {
+    return { error: "Despesa não encontrada." };
+  }
   await getRepository().confirmExpense(id, ctx.space.id, amountCents);
   revalidatePath("/recorrentes");
   revalidatePath("/dashboard");
