@@ -299,9 +299,9 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
         <div className="mt-4 flex flex-wrap items-end gap-3">
           {/* À mão continua a valer: nem tudo tem símbolo, e nem toda a gente
               quer depender de uma fonte externa para ver a sua carteira. */}
-          <form action={updateAssetPriceAction} className="flex flex-wrap items-end gap-2">
+          <form action={updateAssetPriceAction} className="flex min-w-0 max-w-full flex-wrap items-end gap-2">
             <input type="hidden" name="id" value={asset.id} />
-            <div>
+            <div className="min-w-0 max-w-full">
               <label className="label" htmlFor="preco">Preço atual por unidade</label>
               <input
                 key={`p:${asset.id}:${asset.unitPriceCents ?? ""}`}
@@ -324,9 +324,9 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
               noutra página. Quem está a olhar para "sem cotação" está no sítio
               onde o quer resolver, e mandá-lo a outro ecrã era dar uma
               instrução em vez de uma caixa de texto. */}
-          <form action={updateAssetSymbolAction} className="flex flex-wrap items-end gap-2">
+          <form action={updateAssetSymbolAction} className="flex min-w-0 max-w-full flex-wrap items-end gap-2">
             <input type="hidden" name="id" value={asset.id} />
-            <div>
+            <div className="min-w-0 max-w-full">
               <label className="label" htmlFor="simbolo">Símbolo da bolsa</label>
               <input
                 key={`s:${asset.id}:${asset.symbol ?? ""}`}
