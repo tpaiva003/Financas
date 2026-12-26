@@ -8,12 +8,13 @@ import type { Member, Category } from "@/lib/data";
 import {
   buildAverages,
   buildMonthComparison,
-  computeShares,
+  quotasDaDespesa,
   type AveragesResult,
   type BaselineMode,
   type MonthComparison,
   type MonthlyAmount,
 } from "@/lib/domain";
+import { quemDivide } from "./balance-service";
 import {
   agruparComerciantes,
   identifyMerchant,
@@ -115,7 +116,7 @@ export async function getSpaceReport(
   );
 
   // A "minha parte": quota nas partilhadas mais as pessoais do próprio.
-  const participantIds = members.map((m) => m.id);
+  const { users, participatesFrom } = quemDivide(members);
   let sharedCents = 0;
   let personalCents = 0;
   let myShareCents = 0;
@@ -135,7 +136,7 @@ export async function getSpaceReport(
     if (e.kind === "shared") {
       sharedCents += e.amountCents;
       try {
-        myShareCents += computeShares(e.amountCents, e.split, participantIds)[viewerMemberId] ?? 0;
+        myShareCents += quotasDaDespesa(e, users, participatesFrom)[viewerMemberId] ?? 0;
       } catch {
         // Divisão inconsistente com os participantes atuais: não conta.
       }
