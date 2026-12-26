@@ -2105,6 +2105,15 @@ export class SupabaseRepository implements Repository {
     if (e2) throw new Error(e2.message);
     if (!marcado || marcado.length === 0) return null;
 
+    // As outras ligações por usar da mesma conta morrem com esta: quem pediu
+    // duas e já escolheu a palavra-chave não quer a segunda viva no email. O
+    // token em si já está gasto, por isso um erro aqui não trava a reposição.
+    await db
+      .from("password_reset_tokens")
+      .update({ used_at: new Date().toISOString() })
+      .eq("user_id", data.user_id as string)
+      .is("used_at", null);
+
     return { userId: data.user_id as string };
   }
 

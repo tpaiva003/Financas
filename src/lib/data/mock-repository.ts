@@ -1171,7 +1171,11 @@ export class MockRepository implements Repository {
       (x) => x.tokenHash === tokenHash && !x.usedAt && x.expiresAt > new Date().toISOString(),
     );
     if (!t) return null;
-    t.usedAt = new Date().toISOString();
+    // Como na produção: usar uma ligação gasta as outras da mesma conta.
+    const agora = new Date().toISOString();
+    for (const x of getStore().resetTokens) {
+      if (x.userId === t.userId && !x.usedAt) x.usedAt = agora;
+    }
     return { userId: t.userId };
   }
 
