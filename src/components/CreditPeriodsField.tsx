@@ -23,6 +23,7 @@
 
 import { useState } from "react";
 import {
+  hojeEmPortugal,
   INDEXANTES,
   PERIODO_TIPO_LABELS,
   addMonths,
@@ -101,7 +102,7 @@ function taxasParaRates(taxas: Record<string, string>): IndexanteRates {
 }
 
 function hoje(): string {
-  return new Date().toISOString().slice(0, 10);
+  return hojeEmPortugal();
 }
 
 function linhasDe(terms: CreditTerms | null | undefined): Linha[] {

@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { isAdmin } from "@/lib/users";
 import { getRepository } from "@/lib/data";
-import { TICKET_STATUS_LABELS } from "@/lib/domain";
+import { FUSO, TICKET_STATUS_LABELS } from "@/lib/domain";
 import { AtualizaSozinho } from "@/components/AtualizaSozinho";
 import { PedidoResposta } from "@/components/PedidoResposta";
 
@@ -30,6 +30,7 @@ export default async function PedidoAdminPage({ params }: { params: { id: string
   const espaco = await repo.getSpace(pedido.spaceId).catch(() => null);
   const quando = (iso: string) =>
     new Date(iso).toLocaleString("pt-PT", {
+      timeZone: FUSO,
       day: "2-digit",
       month: "short",
       hour: "2-digit",
@@ -50,7 +51,7 @@ export default async function PedidoAdminPage({ params }: { params: { id: string
         <p className="mt-1 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
           {TICKET_STATUS_LABELS[pedido.status]} · {espaco?.name ?? pedido.spaceId} ·{" "}
           {pedido.createdBy} · aberto a{" "}
-          {new Date(pedido.createdAt).toLocaleDateString("pt-PT")}
+          {new Date(pedido.createdAt).toLocaleDateString("pt-PT", { timeZone: FUSO })}
         </p>
       </div>
 

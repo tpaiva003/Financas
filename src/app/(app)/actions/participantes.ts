@@ -10,7 +10,7 @@ import { INVITE_VALIDITY_MS, hashToken } from "@/lib/tokens";
 import { userByEmail, householdUsers } from "@/lib/users";
 import { isEmailAllowed } from "@/lib/env";
 import { sendMemberInvite, emailConfigured, siteUrl } from "@/lib/email/send";
-import { accountsVisibleTo } from "@/lib/domain";
+import { hojeEmPortugal, accountsVisibleTo, nomeadosNaDivisao } from "@/lib/domain";
 import { semEspaco } from "./_partilhado";
 import type { ActionState } from "./_tipos";
 
@@ -111,7 +111,17 @@ export async function revokeSubmitterAction(formData: FormData): Promise<void> {
   // Só revoga submitters (nunca utilizadores base).
   if (!member || member.role !== "submitter" || !member.linkedUserId) return;
 
-  await getRepository().deleteAppUser(member.linkedUserId);
+  /**
+   * A conta só se apaga quando não serve para mais nada.
+   *
+   * O convite cria-a para este ambiente, mas ela pode entretanto ter sido
+   * associada a um participante de outro. Apagá-la aí tirava à pessoa o acesso
+   * a contas que não são deste ambiente, e quem revoga não manda nelas.
+   */
+  const deOutros = (await getRepository().listSpacesForUser(member.linkedUserId)).some(
+    (s) => s.id !== ctx.space.id,
+  );
+  if (!deOutros) await getRepository().deleteAppUser(member.linkedUserId);
   await getRepository().updateMember(memberId, ctx.space.id, {
     role: "full",
     linkedUserId: null,
@@ -179,7 +189,7 @@ export async function addMemberAction(
    * em saldo nenhum já apresentado — a escolha segura quando alguém carrega no
    * botão sem ler.
    */
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = hojeEmPortugal();
   const participa = String(formData.get("participa") ?? "agora");
   let participatesFrom: string | null = hoje;
   if (participa === "tudo") {
@@ -237,12 +247,14 @@ export async function linkMemberAccountAction(
   const userId = String(formData.get("userId") ?? "");
   const member = ctx.members.find((m) => m.id === memberId);
   if (!member) return { error: "Participante inválido." };
+  // Quem tem acesso próprio de submissão não troca de conta por aqui, nem para
+  // nenhuma nem para outra: o Revogar trata a conta que lá estiver como a que o
+  // convite criou.
+  if (member.role === "submitter") {
+    return { error: "Este participante tem acesso próprio: usa Revogar." };
+  }
 
   if (!userId) {
-    // Desassociar só faz sentido em participantes sem acesso próprio.
-    if (member.role === "submitter") {
-      return { error: "Este participante tem acesso próprio: usa Revogar." };
-    }
     await getRepository().updateMember(memberId, ctx.space.id, { linkedUserId: null });
   } else {
     const known = await listKnownAccounts();
@@ -337,8 +349,18 @@ export async function deleteMemberAction(
     return { error: "Este participante tem acesso à app e não pode ser eliminado." };
   }
 
-  const activity = await getRepository().countMemberActivity(id, ctx.space.id);
-  if (activity > 0) {
+  // Pagar não é a única forma de estar numa despesa: quem tem uma percentagem
+  // escrita numa que outra pessoa pagou também deve dinheiro, e eliminá-lo
+  // deixava essa dívida sem nome.
+  const [activity, partilhadas] = await Promise.all([
+    getRepository().countMemberActivity(id, ctx.space.id),
+    getRepository().listExpenses({
+      spaceId: ctx.space.id,
+      viewerId: ctx.viewerMemberId,
+      kind: "shared",
+    }),
+  ]);
+  if (activity > 0 || partilhadas.some((e) => nomeadosNaDivisao(e.split).includes(id))) {
     return {
       error: "Tem despesas ou acertos associados. Reatribui-os antes de eliminar.",
     };

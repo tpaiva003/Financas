@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getSpaceContext } from "@/lib/space";
 import { getRepository } from "@/lib/data";
-import { ticketAberto, type TicketStatus } from "@/lib/domain";
+import { FUSO, ticketAberto, type TicketStatus } from "@/lib/domain";
 import { EstadoChip } from "@/components/EstadoChip";
 import { AtualizaSozinho } from "@/components/AtualizaSozinho";
 import { NovoPedido } from "@/components/NovoPedido";
@@ -91,7 +91,7 @@ function Lista({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-fg">{p.subject}</span>
                   <span className="mt-0.5 block font-mono text-[0.6875rem] text-fg-faint">
-                    {new Date(p.updatedAt).toLocaleDateString("pt-PT")}
+                    {new Date(p.updatedAt).toLocaleDateString("pt-PT", { timeZone: FUSO })}
                   </span>
                 </span>
                 <EstadoChip status={p.status} />

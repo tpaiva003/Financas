@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSpaceContext } from "@/lib/space";
 import { getRepository } from "@/lib/data";
-import { TICKET_STATUS_LABELS, TICKET_STATUS_NOTES } from "@/lib/domain";
+import { FUSO, TICKET_STATUS_LABELS, TICKET_STATUS_NOTES } from "@/lib/domain";
 import { AtualizaSozinho } from "@/components/AtualizaSozinho";
 import { PedidoResposta } from "@/components/PedidoResposta";
 import { EstadoChip } from "@/components/EstadoChip";
@@ -29,6 +29,7 @@ export default async function PedidoPage({ params }: { params: { id: string } })
   const mensagens = await repo.listTicketMessagesPublicas(pedido.id).catch(() => []);
   const quando = (iso: string) =>
     new Date(iso).toLocaleString("pt-PT", {
+      timeZone: FUSO,
       day: "2-digit",
       month: "short",
       hour: "2-digit",
@@ -49,7 +50,7 @@ export default async function PedidoPage({ params }: { params: { id: string } })
         </div>
         <p className="mt-1 text-sm text-fg-muted">
           {TICKET_STATUS_NOTES[pedido.status]} Aberto a{" "}
-          {new Date(pedido.createdAt).toLocaleDateString("pt-PT")}.
+          {new Date(pedido.createdAt).toLocaleDateString("pt-PT", { timeZone: FUSO })}.
         </p>
       </div>
 

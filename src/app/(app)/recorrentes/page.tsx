@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getSpaceContext } from "@/lib/space";
 import { getRepository } from "@/lib/data";
 import { generateDueRecurring } from "@/lib/services/recurring-service";
-import { formatCents, frequencyLabel } from "@/lib/domain";
+import { hojeEmPortugal, formatCents, frequencyLabel } from "@/lib/domain";
 import { AddRecurringForm } from "@/components/AddRecurringForm";
 import { RecurringTemplates, type TemplateItem } from "@/components/RecurringTemplates";
 import { PendingRecurring, type PendingItem } from "@/components/PendingRecurring";
@@ -26,7 +26,7 @@ export default async function RecorrentesPage() {
 
   const nameOf = (id: string) => ctx.members.find((m) => m.id === id)?.name ?? id;
   const catName = (id?: string | null) => categories.find((c) => c.id === id)?.name ?? "Sem categoria";
-  const today = new Date().toISOString().slice(0, 10);
+  const today = hojeEmPortugal();
 
   const pending: PendingItem[] = expenses
     .filter((e) => e.origin === "recurring" && e.status === "pending")

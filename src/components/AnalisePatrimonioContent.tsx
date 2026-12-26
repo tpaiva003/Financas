@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getSpaceContext } from "@/lib/space";
 import { lerAtivos, lerMovimentos, lerSplits } from "@/lib/data/leituras";
 import {
+  hojeEmPortugal,
   analisarPatrimonio,
   aplicarSplits,
   buildNetWorthSeries,
@@ -30,7 +31,7 @@ export async function AnalisePatrimonioContent() {
   const ctx = await getSpaceContext();
   if (ctx.viewerRole === "submitter") redirect("/despesas");
 
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = hojeEmPortugal();
   // As três leituras vão juntas (eram quatro em fila indiana) e passam-se à
   // reconstrução como `jaLidos` — sem isto, o histórico voltava a lê-las todas
   // por dentro. E vêm pelas leituras memoizadas, partilhadas com o resto do

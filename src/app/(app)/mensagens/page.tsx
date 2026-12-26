@@ -6,7 +6,7 @@ import { getRepository } from "@/lib/data";
 import type { ContactMessage } from "@/lib/data";
 import { InviteUserForm } from "@/components/InviteUserForm";
 import { AtualizaSozinho } from "@/components/AtualizaSozinho";
-import { TICKET_STATUS_LABELS, ticketAberto } from "@/lib/domain";
+import { FUSO, TICKET_STATUS_LABELS, ticketAberto } from "@/lib/domain";
 import {
   markMessageReadAction,
   archiveMessageAction,
@@ -121,7 +121,7 @@ export default async function MensagensPage({
                       {p.subject}
                     </span>
                     <span className="mt-0.5 block font-mono text-[0.6875rem] text-fg-faint">
-                      {p.createdBy} · {new Date(p.updatedAt).toLocaleDateString("pt-PT")}
+                      {p.createdBy} · {new Date(p.updatedAt).toLocaleDateString("pt-PT", { timeZone: FUSO })}
                     </span>
                   </span>
                   <span
@@ -187,7 +187,7 @@ function MessageCard({ m, archivedView }: { m: ContactMessage; archivedView: boo
           </a>
         </div>
         <span className="shrink-0 font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-fg-faint">
-          {new Date(m.createdAt).toLocaleDateString("pt-PT")}
+          {new Date(m.createdAt).toLocaleDateString("pt-PT", { timeZone: FUSO })}
         </span>
       </div>
 

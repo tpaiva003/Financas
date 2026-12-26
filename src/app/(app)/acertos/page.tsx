@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getSpaceContext } from "@/lib/space";
 import { lerAcertos, lerDespesasPartilhadas } from "@/lib/data/leituras";
 import { getSpaceBalance } from "@/lib/services/balance-service";
-import { formatCents } from "@/lib/domain";
+import { hojeEmPortugal, formatCents } from "@/lib/domain";
 import { SettlementForm } from "@/components/SettlementForm";
 import { ClosePeriodPanel } from "@/components/ClosePeriodPanel";
 import { TransferBalanceForm } from "@/components/TransferBalanceForm";
@@ -21,7 +21,7 @@ export default async function AcertosPage() {
     lerDespesasPartilhadas(ctx.space.id, ctx.viewerMemberId),
   ]);
   const nameOf = (id: string) => ctx.members.find((m) => m.id === id)?.name ?? id;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = hojeEmPortugal();
 
   const openCount = sharedExpenses.filter((e) => !e.settledAt && e.status === "confirmed").length;
   const settledCount = sharedExpenses.filter((e) => e.settledAt).length;

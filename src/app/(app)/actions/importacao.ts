@@ -4,9 +4,14 @@ import { revalidatePath } from "next/cache";
 import { getSpaceContext, getTargetSpace } from "@/lib/space";
 import { ESCRITA_CONGELADA } from "@/lib/congelamento";
 import { getRepository } from "@/lib/data";
-import { buildImportPreview, commitImport, ImportError } from "@/lib/services/import-service";
+import {
+  buildImportPreview,
+  commitImport,
+  descreverImportacao,
+  ImportError,
+} from "@/lib/services/import-service";
+import { lerPayloadDoExtrato } from "@/lib/import/payload";
 import type {
-  ImportCommitPayload,
   ImportPreview,
   ImportUnknownSample,
   ManualMapping,
@@ -51,10 +56,35 @@ function readManualMapping(formData: FormData): ManualMapping | null {
   return mapping;
 }
 
-/** Ambientes do utilizador onde ele pode criar despesas (exclui submitters). */
+/**
+ * Ambientes do utilizador onde ele pode criar despesas (exclui submitters).
+ *
+ * Os congelados vêm à parte e não desaparecem: quem os pede tem de ouvir o
+ * motivo, em vez de ver as linhas irem parar a outro sítio.
+ */
 async function resolveWritableSpaces(ctx: Awaited<ReturnType<typeof getSpaceContext>>) {
   const resolved = await Promise.all(ctx.spaces.map((s) => getTargetSpace(ctx, s.id)));
-  return resolved.flatMap((t) => (t && t.viewerRole !== "submitter" ? [t] : []));
+  const meus = resolved.flatMap((t) => (t && t.viewerRole !== "submitter" ? [t] : []));
+  return {
+    targets: meus.filter((t) => !t.congelado),
+    congelados: meus.filter((t) => t.congelado).map((t) => t.space),
+  };
+}
+
+/** A recusa, se algum dos ambientes pedidos estiver congelado. */
+function recusaPorCongelamento(
+  congelados: { id: string; name: string }[],
+  pedidos: Iterable<string>,
+): string | null {
+  const ids = new Set(pedidos);
+  const nomes = congelados.filter((s) => ids.has(s.id)).map((s) => s.name);
+  if (nomes.length === 0) return null;
+  return (
+    (nomes.length === 1
+      ? `O ambiente ${nomes[0]} está congelado por inatividade e só se pode consultar.`
+      : `Os ambientes ${nomes.join(", ")} estão congelados por inatividade e só se podem consultar.`) +
+    " Não foi importado nada. Escolhe outro destino, ou abre-o e carrega em «Reativar»."
+  );
 }
 
 export async function previewImportAction(
@@ -71,9 +101,11 @@ export async function previewImportAction(
 
   // Cada linha pode ir para um ambiente diferente: resolvemos todos aqueles
   // onde o utilizador pode mesmo escrever.
-  const targets = await resolveWritableSpaces(ctx);
-  if (targets.length === 0) return { error: "Não tens ambientes onde importar." };
+  const { targets, congelados } = await resolveWritableSpaces(ctx);
   const requested = String(formData.get("spaceId") || ctx.space.id);
+  const recusa = recusaPorCongelamento(congelados, [requested]);
+  if (recusa) return { error: recusa };
+  if (targets.length === 0) return { error: "Não tens ambientes onde importar." };
   const defaultSpaceId = targets.some((t) => t.space.id === requested)
     ? requested
     : targets[0]!.space.id;
@@ -191,23 +223,26 @@ export async function commitImportAction(
   if (ctx.viewerRole === "submitter") return { error: "Sem permissão." };
   if (ctx.congelado) return { error: ESCRITA_CONGELADA };
 
-  let payload: ImportCommitPayload;
-  try {
-    payload = JSON.parse(String(formData.get("payload") ?? "")) as ImportCommitPayload;
-  } catch {
-    return { error: "Dados de importação inválidos." };
-  }
+  const lido = lerPayloadDoExtrato(formData.get("payload"));
+  if ("error" in lido) return lido;
+  const payload = lido.dados;
 
   // As linhas podem ir para vários ambientes; só passam os que o utilizador tem.
-  const targets = await resolveWritableSpaces(ctx);
-  if (targets.length === 0) return { error: "Não tens ambientes onde importar." };
+  const { targets, congelados } = await resolveWritableSpaces(ctx);
   const requested = payload.defaultSpaceId || ctx.space.id;
+  // Um ambiente pode ter congelado entre a pré-visualização e a confirmação.
+  const recusa = recusaPorCongelamento(congelados, [
+    requested,
+    ...payload.rows.map((r) => r.spaceId),
+  ]);
+  if (recusa) return { error: recusa };
+  if (targets.length === 0) return { error: "Não tens ambientes onde importar." };
   const defaultSpaceId = targets.some((t) => t.space.id === requested)
     ? requested
     : targets[0]!.space.id;
 
   try {
-    const { imported, perSpace } = await commitImport({
+    const resultado = await commitImport({
       payload,
       targets,
       defaultSpaceId,
@@ -217,8 +252,9 @@ export async function commitImportAction(
     revalidatePath("/despesas");
     revalidatePath("/dashboard");
     revalidatePath("/saldo");
-    const detalhe = perSpace.map((s) => `${s.count} em ${s.spaceName}`).join(" · ");
-    return { ok: true, message: `${imported} despesa(s) importada(s): ${detalhe}.` };
+    // Uma falha a meio também passa por aqui: o que entrou tem de aparecer.
+    const message = descreverImportacao(resultado);
+    return resultado.falhou ? { error: message } : { ok: true, message };
   } catch (e) {
     if (e instanceof ImportError) return { error: e.message };
     return { error: "Não consegui importar as despesas." };

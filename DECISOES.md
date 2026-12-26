@@ -3319,3 +3319,270 @@ das funções são os mesmos, carácter a carácter. A regra daqui para a frente
   `"use server"`; se for puro e só tratar texto, para `lib/form-helpers.ts`.
 - **O `ActionState`** vem de `actions/_tipos.ts`, que não importa nada, para os
   componentes de cliente o usarem sem puxar código de servidor.
+
+### As importações gravam em blocos, e dizem o que entrou
+
+Gravavam uma linha de cada vez. Uma falha a meio deixava o extrato meio
+importado, o lote a dizer que tinha entrado tudo, e a pessoa com um "não
+consegui importar" que não respondia à única pergunta que interessa.
+
+**Cada bloco (100 linhas) é uma escrita só, e por isso entra inteiro ou não
+entra.** Não há transação para a importação toda: isso pedia uma função na base
+de dados, e portanto uma migração. O que há é a garantia de saber onde parou, e
+de repetir ser seguro.
+
+**O dedup continua a ser o índice `(space_id, uid)` da 0023, que é parcial: só
+conta as não eliminadas.** Consequências, todas mantidas: a mesma linha pode
+existir em dois ambientes, e uma despesa apagada volta a entrar se o ficheiro
+for importado outra vez (é também o que permite anular um lote e repeti-lo). O
+que muda é a linha que já existe: antes rebentava com a importação, agora
+salta-se e diz-se. Não se usa `upsert` porque o `on conflict` não reconhece um
+índice parcial sem a condição dele, e a API não a deixa escrever.
+
+**Grava-se da mais antiga para a mais recente, sem partir um dia.** O "importar
+desde" é o dia seguinte à última data do lote. Pela ordem do ficheiro, que
+costuma ser a inversa, parar a meio deixava essa data no fim do extrato e o que
+faltava ficava para trás dela, desligado por omissão na vez seguinte.
+
+**O lote nasce a zero e acerta-se a cada bloco**, para dizer a verdade mesmo que
+o servidor seja interrompido. Se não entrou nada, o lote desaparece.
+
+**Quando a ligação cai, vai-se ver.** Os ids são gerados na app para se poder
+perguntar se o bloco entrou. Se nem isso responder, a app diz que não conseguiu
+confirmar, em vez de escolher uma das duas.
+
+**A corretora segue o mesmo padrão, com uma diferença: não há índice que a
+segure**, e quem impede duplicados é a contagem de `trades-dedup.ts`. Duas
+coisas mudam. Um produto sem ativo procura-se também pelo nome no momento de
+gravar (antes só na pré-visualização), porque repetir do mesmo ecrã criava o
+ativo outra vez, com os mesmos movimentos dentro. E dois ficheiros com o mesmo
+produto novo passam a dar um ativo em vez de dois, com a contagem a valer entre
+eles, que é o que já acontecia quando o ativo existia. As posições continuam uma
+a uma: são atualizações pelo nome, e repetir dá o mesmo resultado.
+
+## Juntar comerciantes: a pergunta passa a ter onde guardar a resposta
+
+O domínio já sabia propor "isto parece o mesmo sítio" e ninguém lho perguntava.
+Em Em que gasto passa a haver propostas a confirmar, juntar dois à mão, dar nome
+e desfazer. Continua a **nunca juntar sozinho**. A `0047` cria a tabela
+`merchant_aliases`, por ambiente; enquanto não correr, os relatórios são os de
+sempre e gravar diz que falta a migração.
+
+- **Junta-se o grupo, não a descrição.** O apelido procurava-se pelas palavras
+  de cada descrição. Uma marca tem dezenas de palavras diferentes, por isso
+  juntá-la a outra coisa levava só uma parte, e juntar "loja online" tirava à
+  Worten uma "LOJA ONLINE WORTEN" que nunca lá esteve. Passa a procurar-se pela
+  chave do grupo (marca ou primeiras palavras), e marcas juntam-se como o resto.
+- **Sem cadeias nem ciclos, nos dois lados.** Gravar aponta tudo diretamente
+  para o destino final. Ler resolve na mesma o que lá estiver, porque duas
+  pessoas ao mesmo tempo podem deixar uma cadeia.
+- **Desfazer separa um de cada vez.** O nome que o destino tinha volta; o que
+  tinha sido dado ao que foi juntado perde-se.
+- **O "Não" vale só na sessão do browser.** Guardá-lo pedia outra tabela e uma
+  forma de o desfazer. Se cansar, é aí que se mexe.
+- **Só se vê o que se podia ver.** Uma junção feita com uma despesa pessoal
+  escondida não aparece aos outros. O nome escolhido, esse, aparece a todos.
+- **Propostas menos tolas.** Partilhar "restaurante" ou "padaria" já não chega,
+  "bar" deixa de ser prefixo de "barbearia", e nomes curtos não toleram gralhas.
+
+### Os movimentos já registados descontam-se uma vez, não duas
+
+Com três parcelas iguais no ficheiro e duas já gravadas, a pré-visualização
+descontava as duas e propunha uma, e a gravação comparava essa uma com as mesmas
+duas e deixava-a de fora. Quem trazia a parcela nova via "1 já estava registado"
+e ficava com unidades a menos.
+
+A gravação continua a comparar, porque é o que torna seguro repetir do mesmo
+ecrã e o que apanha dois ficheiros que se sobrepõem. O que muda é que a leitura
+passa a dizer **quais** os movimentos que já descontou, e a gravação não os conta
+outra vez. Mandar o ficheiro inteiro e descontar só no fim era mais simples, mas
+as duas comparações não são iguais (a leitura compara na moeda do ficheiro, a
+gravação em euros), e perdia-se a primeira.
+
+### Importar para um ambiente congelado recusa-se, não se desvia
+
+A importação só olhava para o ambiente aberto no ecrã, e as linhas podem ir para
+outro. Um congelado aceitava despesas por esse caminho. Agora não aparece como
+destino das linhas e, se for pedido, a importação recusa-se inteira e diz qual
+é. Recusa-se tudo, e não só essas linhas, porque importar o resto obrigava a
+pessoa a descobrir o que tinha ficado de fora.
+
+Pela mesma razão, uma linha com um destino que não é válido deixou de ir parar
+em silêncio ao ambiente por omissão: punha despesas no saldo de quem não as
+devia ver.
+
+### O que uma action confirma, além do ambiente
+
+O `space_id` em cada consulta prova que a linha é do ambiente. Não prova o
+resto, e o resto confirma-se na action:
+
+- **Uma despesa pessoal é do dono também na escrita.** Editar, apagar, confirmar
+  e aprovar passam pela mesma leitura que a esconde na lista. Se o dono a tornou
+  visível, outra pessoa ainda a pode corrigir (já podia), mas não fica com ela
+  nem decide se se vê.
+- **A aprovação só toca no que está à espera de aprovação.**
+- **A categoria gravada é do ambiente ou das padrão** (`categoriaInvalida`), como
+  já acontecia ao pagador e à divisão.
+- **Acertos e transferências de saldo são entre participantes plenos**, nos dois
+  ambientes que a transferência toca.
+- **O papel vale por ambiente.** O resumo do chat salta aqueles onde a pessoa só
+  submete, e o saldo que leva conta só os plenos, como o ecrã.
+- **Revogar a submissão só apaga a conta que não serve para mais nada.**
+- **Usar uma ligação de recuperação gasta as outras** da mesma conta.
+- **O CSV sai com o texto marcado como texto**, e um recibo que não seja
+  fotografia nem PDF guarda-se como ficheiro para descarregar.
+
+Guardam-no `despesas-privadas.test.ts` e `fronteiras-das-actions.test.ts`, que
+correm contra o `lib/space` verdadeiro: só a sessão é fingida.
+
+### Quem saiu continua a dever o que lá está escrito
+
+Uma despesa com percentagens nomeia quem suporta o quê. Se essa pessoa deixar de
+ser participante plena, a parte dela **não se redistribui**: continua a contar em
+nome dela, como já acontecia com quem pagou. E não se elimina um participante com
+uma parte escrita numa despesa, tal como não se eliminava quem a pagou.
+
+### Uma recorrência que falhou volta a tentar-se
+
+A próxima data só avança por cima do que ficou gravado (ou já lá estava). Avançar
+sempre era perder a renda desse mês sem ninguém dar por isso.
+
+### Dependências: o que se atualizou e o que fica à espera de um major
+
+`npm audit`: de 41 avisos para 14; em produção, de 21 para 4. Next 14.2.35,
+next-auth 5.0.0-beta.32, sharp 0.35.6, yahoo-finance2 4.1.0 e transitivas.
+
+- **O `sharp` não pode descer de 0.35.5.** É ele, e não a versão do Next, que
+  fecha as duas execuções de código no otimizador de imagens (AVIF e SVG). O
+  `npm audit` continua a acusá-las no Next 14 porque só olha para a versão.
+- **O Next 14 já não recebe correções.** Ficam abertas as negações de serviço
+  por Server Actions e Server Components, que só a 15.5.28 fecha. Subir é um
+  major (React 19, `params` e `cookies` assíncronos) e pede sessão própria.
+- **`zod` 3, `vitest` 2 e `eslint-config-next` 14** só se resolvem com major. O
+  primeiro é memória em listas com limite; os outros não vão para produção.
+- **O build avisa de `CompressionStream` no edge.** Vem do `jose` 6, que só o
+  usa em tokens comprimidos; os nossos não são.
+- **O `playwright` ficou onde estava**: subir a biblioteca obriga a descarregar
+  outro browser e não corrige aviso nenhum.
+
+### O dia de hoje é o de Portugal, os instantes continuam em UTC
+
+`hojeEmPortugal()` decide a data que se grava e o mês que se mostra. Ficam em UTC,
+de propósito: carimbos e validades (são instantes), as cotações, o câmbio e a
+Euribor (a data é a da fonte), a retenção, o tecto de contas novas por dia e a
+curva de uso da plataforma (contam por `created_at`).
+
+### O que volta do ecrã de revisão valida-se antes de gravar
+
+A pré-visualização sai do servidor, é editada no browser e volta em JSON. As
+duas importações passam a confirmar a forma do que recebem
+(`lib/import/payload.ts`): datas que existem no calendário, montantes inteiros e
+dentro do razoável, tipos conhecidos e até dez mil linhas.
+
+**As regras são as da leitura do ficheiro, não mais apertadas.** Há testes que
+passam o que os leitores produzem por esta porta. Um texto comprido corta-se, e
+um formato estragado ignora-se, porque guardá-lo é um extra. Um valor errado
+recusa a importação toda e diz qual é a linha, para se poder desligar essa.
+
+### A categoria de uma linha importada é do ambiente para onde ela vai
+
+Confirma-se contra as categorias de cada ambiente de destino (as dele e as
+padrão), lidas uma vez por ambiente. No formulário de uma despesa uma categoria
+que não serve recusa-se; **aqui a despesa entra sem categoria, e a app diz
+quantas ficaram assim**. É diferente porque uma categoria pode ser apagada entre
+a revisão e a confirmação, e recusar por isso prendia o ficheiro inteiro. Uma
+despesa sem categoria corrige-se num toque e não mexe no saldo.
+
+### A importação respeita os limites do plano gratuito
+
+O limite estava nos formulários e faltava nas importações. Aplica-se **por
+ambiente de destino e antes da primeira escrita**, com as mesmas regras: nada se
+apaga, um ambiente completo não tem limite, e se não der para contar não se
+grava. As linhas já registadas não contam, por isso repetir um ficheiro num
+ambiente cheio continua a funcionar, e também juntar movimentos a um
+investimento que já existe.
+
+**Ou cabem todas ou não entra nenhuma, e diz-se quantas cabem.** Gravar as
+primeiras cem era escolher por quem importa quais ficavam de fora.
+
+### Uma folha de cálculo não mexe na app, nem se lê a meio
+
+O `xlsx` do npm não tem correção e não se troca de biblioteca por agora. O que
+passa a ser verificado em cada leitura de Excel:
+
+- **Os objetos de base do JavaScript saem como entraram.** São comparados e
+  repostos à volta da leitura, mesmo que ela rebente, e o ficheiro que lhes mexa
+  é recusado. Ler em arrays não bastava, ao contrário do que o código dizia.
+- **Uma folha com mais de 50 000 linhas é recusada, com o número dito.** Nunca
+  se importam só as primeiras. Uma folha que declare mais linhas do que tem
+  preenchidas também é recusada: o engano possível é pedir para a dividir, e não
+  o de dar por inteiro um extrato cortado.
+
+### O cabeçalho dizia `noindex` às páginas que o sitemap anunciava
+
+O `X-Robots-Tag: noindex, nofollow` do `next.config.mjs` ia em todas as rotas,
+landing incluída, e anulava o SEO de agosto: um cabeçalho vale tanto como a
+meta. Há agora uma lista só (`lib/paginas-indexaveis.mjs`) de onde saem o sitemap
+e a exceção ao cabeçalho. Tudo o resto leva `noindex` por omissão, incluindo o
+`/login`, o `/recuperar`, as páginas de token e a API: uma rota nova nasce
+escondida. `seo.test.ts` cruza as duas coisas com todas as rotas que existem.
+
+### Um limite de envio só, e a fotografia reduz-se antes de sair
+
+A app prometia 8 MB (recibos, extratos) e 15 MB (contratos), e a Vercel recusa
+qualquer pedido acima de ~4,5 MB antes de o código correr: a pessoa via o ecrã
+de erro e perdia o formulário. O limite passa a 4 MB **por envio**, num sítio só
+(`lib/limites-envio.mjs`), e o campo di-lo antes de enviar.
+
+- **O 1 MB das server actions não era o que cortava.** No Next 14.2 esse limite
+  só mede os campos de texto de um formulário com ficheiros. O `bodySizeLimit`
+  fica definido na mesma: a confirmação de um extrato é um campo de texto.
+- **A fotografia do recibo reduz-se no browser**, por área (~5 megapíxeis) e não
+  pelo lado maior, para um talão comprido continuar a ler-se. Se o browser não a
+  souber abrir (HEIC fora do Safari), segue o original, se couber.
+- **O contrato baixa de 15 para 4 MB.** Só se lê o texto, e um PDF desse tamanho
+  é quase sempre digitalizado, sem texto. Se fizer falta, o caminho é o dos
+  anexos: URL assinado para o Storage, ler no servidor e apagar a seguir, o que
+  obriga a rever a promessa de que o contrato não fica guardado em lado nenhum.
+
+### Um recibo que não ficou guardado diz-se
+
+A falha era engolida: a despesa gravava-se sem recibo e ninguém dava por isso. A
+despesa continua a gravar-se sempre, e quem a gravou vai para a edição **dela**,
+com o aviso e o campo do recibo à mão, em vez de repetir a despesa. Quem só
+submete não edita, e vê o aviso na lista. No URL vai um código de uma lista
+fechada (`lib/aviso-recibo.ts`), nunca texto.
+
+- **Cada envio tem um caminho novo no Storage.** Era um por despesa, e trocar o
+  recibo escrevia por cima do antigo antes de se saber se corria bem. O preço: o
+  antigo fica no Storage depois de trocado, e ninguém o apaga ainda.
+- **Só se apaga o que se acabou de enviar e se confirmou que está solto.** Se a
+  gravação deu erro mas ficou feita, o recibo vale. Se não se conseguir
+  confirmar, fica um ficheiro a mais.
+
+### Acessibilidade medida: contraste, teclado, e a letra a 200%
+
+Fecha a dívida que tinha ficado aos 26 px de raiz: a app cabe no ecrã até 32 px
+(200%) num telemóvel de 390, e o axe não acusa nada nas 37 rotas medidas.
+
+- **O texto apagado (`--c-fg-faint`) ficou mais legível nos dois temas.** Dava
+  3,3 a 3,8:1 e era a cor de todas as etiquetas. Passa a 4,5:1 na superfície
+  mais difícil. É a única diferença que se vê com a letra normal.
+- **O texto mede-se em `rem`, nunca em `px`.** As etiquetas de 10 e 11 px não
+  cresciam com a letra do sistema.
+- **O ar e os títulos têm tecto em `vw`** (`comTecto`, no `tailwind.config.ts`).
+  A 200% as margens comiam 176 dos 390 px. Os títulos crescem menos do que o
+  texto corrido, de propósito: um montante não se pode partir ao meio.
+- **`apertado:` mede a largura em letras** e não em píxeis (container query em
+  `rem`). É onde as linhas passam a quebrar e as duas colunas a uma. Não se
+  ativa a 16 px em ecrãs de 320 para cima.
+- **As caixas de confirmação são `<dialog>` a sério.** O Tab saía delas para os
+  botões tapados por baixo.
+- **Deixou de ser proibido aproximar com os dedos.** O preço é que no iPhone os
+  campos passam a ter letra de 16 px, senão a página aproximava-se sozinha a
+  cada campo.
+- **A barra de baixo não chega aos 200%**: quatro nomes lado a lado não cabem.
+  Param nos 12 px, e isso continua por resolver.
+
+Por converter ficam o `ImportWizard`, o `ReportsContent` e a página de importar
+(a lista está em `letra-grande.test.ts` e só pode encolher).

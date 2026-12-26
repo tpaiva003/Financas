@@ -6,8 +6,8 @@ import { getSpaceContext } from "@/lib/space";
 import { parseAmountCents } from "@/lib/form-helpers";
 import { ESCRITA_CONGELADA } from "@/lib/congelamento";
 import { getRepository } from "@/lib/data";
-import { nextOccurrence } from "@/lib/domain";
-import { buildSplit } from "./_partilhado";
+import { hojeEmPortugal, nextOccurrence } from "@/lib/domain";
+import { buildSplit, categoriaInvalida } from "./_partilhado";
 import type { ActionState } from "./_tipos";
 
 // ---- Despesas recorrentes (REQ-REC) ---------------------------------------
@@ -52,6 +52,8 @@ export async function createRecurringAction(
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   const d = parsed.data;
   if (!memberIds.includes(d.payerId)) return { error: "Pagador inválido." };
+  const semCategoria = await categoriaInvalida(ctx.space.id, d.categoryId);
+  if (semCategoria) return { error: semCategoria };
 
   const amountCents = parseAmountCents(formData.get("amount"));
   if (Number.isNaN(amountCents)) return { error: "Valor inválido." };
@@ -125,6 +127,8 @@ export async function updateRecurringAction(
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   const d = parsed.data;
   if (!memberIds.includes(d.payerId)) return { error: "Pagador inválido." };
+  const semCategoria = await categoriaInvalida(ctx.space.id, d.categoryId);
+  if (semCategoria) return { error: semCategoria };
 
   const amountCents = parseAmountCents(formData.get("amount"));
   if (Number.isNaN(amountCents)) return { error: "Valor inválido." };
@@ -203,7 +207,7 @@ export async function recurringOpAction(formData: FormData): Promise<void> {
       });
     }
   } else if (op === "end") {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = hojeEmPortugal();
     await repo.updateRecurring(id, ctx.space.id, { endDate: today, status: "paused" });
   }
   revalidatePath("/recorrentes");
@@ -223,6 +227,10 @@ export async function confirmRecurringExpenseAction(
   const amountCents = parseAmountCents(formData.get("amount"));
   if (amountCents === null || Number.isNaN(amountCents)) {
     return { error: "Indica o valor real." };
+  }
+  // Como na edição: uma despesa que esta pessoa não vê não se confirma.
+  if (!(await getRepository().getExpense(id, ctx.space.id, ctx.viewerMemberId))) {
+    return { error: "Despesa não encontrada." };
   }
   await getRepository().confirmExpense(id, ctx.space.id, amountCents);
   revalidatePath("/recorrentes");

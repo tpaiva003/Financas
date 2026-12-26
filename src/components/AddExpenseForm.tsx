@@ -10,6 +10,7 @@ import {
 import type { ActionState } from "@/app/(app)/actions/_tipos";
 import { CategoryCombobox } from "@/components/CategoryCombobox";
 import { ehEntrada, palavrasDoMontante } from "@/lib/domain";
+import { CampoFicheiro } from "@/components/CampoFicheiro";
 import { QuotaLida } from "@/components/QuotaLida";
 import { parseMoneyToCents } from "@/lib/money-input";
 import type { Category } from "@/lib/data";
@@ -67,6 +68,8 @@ export function AddExpenseForm({
       setLeituraErro("Escolhe primeiro a fotografia do recibo.");
       return;
     }
+    // A fotografia ainda está a ser preparada, ou não cabe: o campo di-lo.
+    if (!ficheiroRef.current?.reportValidity()) return;
     setLeituraErro(null);
     startLeitura(async () => {
       const fd = new FormData();
@@ -204,13 +207,13 @@ export function AddExpenseForm({
 
         <div>
           <label className="label" htmlFor="receipt">Recibo (opcional)</label>
-          <input
+          <CampoFicheiro
             ref={ficheiroRef}
             id="receipt"
             name="receipt"
-            type="file"
+            fotografia
             accept="image/*,application/pdf"
-            onChange={() => setLeituraErro(null)}
+            aoEscolher={() => setLeituraErro(null)}
             className="block w-full text-sm text-fg-muted file:mr-3 file:rounded-lg file:border-0 file:bg-panel2 file:px-3 file:py-2 file:text-sm file:text-fg hover:file:bg-panel2/70"
           />
           {/* Ler o recibo e preencher: o modelo propõe, os campos ficam à

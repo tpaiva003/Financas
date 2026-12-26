@@ -9,6 +9,7 @@ import {
   type ImportPreviewState,
 } from "@/app/(app)/actions/importacao";
 import type { ActionState } from "@/app/(app)/actions/_tipos";
+import { CampoFicheiro } from "@/components/CampoFicheiro";
 import { formatCents } from "@/lib/domain";
 import { findSimilar } from "@/lib/import/similar";
 import {
@@ -98,10 +99,10 @@ export function ImportWizard({
 
         <div>
           <label className="label" htmlFor="imp-file">Ficheiro</label>
-          <input
+          <CampoFicheiro
             id="imp-file"
             name="file"
-            type="file"
+            seNaoCouber="Exporta do banco um período mais curto, ou em Excel ou CSV em vez de PDF."
             required
             multiple
             accept=".xlsx,.xls,.csv,.txt,.tsv,.pdf"
@@ -627,6 +628,13 @@ function PreviewStep({
         <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.04em] text-fg-faint">
           {preview.mappingLabel}
         </p>
+        {preview.failedFiles.length > 0 ? (
+          <p role="alert" className="mt-2 text-sm text-debt">
+            {preview.failedFiles.length === 1 ? "Este ficheiro não foi lido" : "Estes ficheiros não foram lidos"}{" "}
+            e não entra nada dele{preview.failedFiles.length === 1 ? "" : "s"} nesta importação:{" "}
+            {preview.failedFiles.join(", ")}. Tenta importar cada um à parte.
+          </p>
+        ) : null}
         {preview.knownTemplate ? (
           <p className="mt-2 text-xs text-credit">
             Formato conhecido: <span className="font-medium">{preview.knownTemplate}</span>. Foi

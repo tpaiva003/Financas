@@ -6,6 +6,7 @@ import { getRepository } from "@/lib/data";
 import { lerAtivos, lerMovimentos, lerSplits } from "@/lib/data/leituras";
 import type { Asset } from "@/lib/data";
 import {
+  hojeEmPortugal,
   ASSET_KIND_LABELS,
   RATE_KIND_LABELS,
   annualInterestCents,
@@ -232,7 +233,7 @@ export async function PatrimonioContent({
    * é o caso normal, porque num imóvel o valor de hoje é uma coisa que ninguém
    * tem, ao contrário do que custou.
    */
-  const hoje0 = new Date().toISOString().slice(0, 10);
+  const hoje0 = hojeEmPortugal();
   const valorDeImovel = await estimarValoresDeImoveis(stored, hoje0).catch(() => new Map());
 
   const assets = stored.map((a) => {
@@ -423,14 +424,14 @@ export async function PatrimonioContent({
       exDividendDate: a.exDividendDate,
       dividendDate: a.dividendDate,
     })),
-    new Date().toISOString().slice(0, 10),
+    hojeEmPortugal(),
   );
   const datasPorConsultar = investimentosEmCarteira.filter(
     (a) => a.symbol && !a.marketDatesAt,
   ).length;
   const podeSugerir = tickerSuggestAvailable();
   const podeLerContrato = creditContractExtractAvailable();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = hojeEmPortugal();
   const rates = summariseRates(assets, today);
   /**
    * Os juros seguem o foco no resumo.

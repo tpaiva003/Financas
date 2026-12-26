@@ -24,7 +24,7 @@ import { useEffect, useRef, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { addAssetTradeAction } from "@/app/(app)/actions/movimentos";
 import type { ActionState } from "@/app/(app)/actions/_tipos";
-import { formatCents } from "@/lib/domain";
+import { hojeEmPortugal, formatCents } from "@/lib/domain";
 
 const empty: ActionState = {};
 
@@ -123,7 +123,7 @@ export function QuickTradeForm({
           name="date"
           type="date"
           required
-          defaultValue={new Date().toISOString().slice(0, 10)}
+          defaultValue={hojeEmPortugal()}
           className="input h-9 text-xs"
         />
       </div>

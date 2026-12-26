@@ -46,7 +46,14 @@ function Criar({ quantos }: { quantos: number }) {
   );
 }
 
-export function MovimentosEmFalta({ bens }: { bens: BemSemMovimento[] }) {
+export function MovimentosEmFalta({
+  bens,
+  hoje,
+}: {
+  bens: BemSemMovimento[];
+  /** Vem do servidor, para o ecrã e o servidor aceitarem as mesmas datas. */
+  hoje: string;
+}) {
   const [aberto, setAberto] = useState(false);
   const [state, criar] = useFormState(criarMovimentosEmFaltaAction, vazio);
 
@@ -89,8 +96,6 @@ export function MovimentosEmFalta({ bens }: { bens: BemSemMovimento[] }) {
   }
 
   if (!aberto || bens.length === 0) return null;
-
-  const hoje = new Date().toISOString().slice(0, 10);
 
   return (
     <Modal

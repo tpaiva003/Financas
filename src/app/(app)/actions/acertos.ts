@@ -8,7 +8,7 @@ import { normalizeAmount } from "@/lib/form-helpers";
 import { ESCRITA_CONGELADA } from "@/lib/congelamento";
 import { getRepository } from "@/lib/data";
 import { getSpaceBalance } from "@/lib/services/balance-service";
-import { toCents, type Split } from "@/lib/domain";
+import { hojeEmPortugal, toCents, type Split } from "@/lib/domain";
 import { semEspaco } from "./_partilhado";
 import type { ActionState } from "./_tipos";
 
@@ -43,7 +43,9 @@ export async function createSettlementAction(
   // Como no pagador de uma despesa: um id vindo do formulário não é prova de
   // nada. Um acerto entre ids que não são participantes deste ambiente
   // distorcia o saldo — e o saldo tem de ser sempre explicável.
-  const idsDeMembros = ctx.members.map((m) => m.id);
+  // Só os plenos: quem submete não entra no saldo, e um acerto com essa pessoa
+  // punha lá uma parcela que nenhuma despesa explica.
+  const idsDeMembros = ctx.fullMembers.map((m) => m.id);
   if (!idsDeMembros.includes(data.fromUserId) || !idsDeMembros.includes(data.toUserId)) {
     return { error: "Participante inválido." };
   }
@@ -79,7 +81,7 @@ export async function settleAndPayAction(): Promise<void> {
   if (ctx.viewerRole === "submitter") return;
   if (ctx.congelado) return;
   const { transfers } = await getSpaceBalance(ctx.space.id, ctx.fullMembers, ctx.viewerMemberId);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = hojeEmPortugal();
 
   for (const t of transfers) {
     if (t.amountCents <= 0) continue;
@@ -163,14 +165,16 @@ export async function transferBalanceToSpaceAction(
   }
 
   const targetSpace = target.space;
-  const targetMembers = target.members;
+  // Plenos também lá: 100% de uma despesa em cima de quem só submete não é uma
+  // dívida transferida, é uma despesa que ninguém deve.
+  const targetMembers = target.fullMembers;
   const debtorY = targetMembers.find((m) => m.linkedUserId === debtorX.linkedUserId);
   const creditorY = targetMembers.find((m) => m.linkedUserId === creditorX.linkedUserId);
   if (!debtorY || !creditorY) {
     return { error: `O ambiente "${targetSpace.name}" não tem os mesmos participantes.` };
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = hojeEmPortugal();
 
   // Recria a dívida no destino: despesa paga por quem é credor, 100% do devedor.
   const split: Split = { type: "PERCENT", weights: { [debtorY.id]: 100, [creditorY.id]: 0 } };

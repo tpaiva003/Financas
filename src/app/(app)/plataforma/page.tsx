@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/session";
 import { isAdmin, householdUsers } from "@/lib/users";
 import { getRepository } from "@/lib/data";
 import type { SpaceSummary } from "@/lib/data";
-import type { Crescimento as CrescimentoData } from "@/lib/domain";
+import { FUSO, type Crescimento as CrescimentoData } from "@/lib/domain";
 import { InviteUserForm } from "@/components/InviteUserForm";
 import { AccountRow } from "@/components/AccountRow";
 import { QuoteDiagnostic } from "@/components/QuoteDiagnostic";
@@ -501,7 +501,7 @@ function Stat({ label, value }: { label: string; value: number | null }) {
 function SpaceRow({ space, cutoff }: { space: SpaceSummary; cutoff: string }) {
   const active = space.lastActivity !== null && space.lastActivity >= cutoff;
   const fmt = (iso: string | null) =>
-    iso ? new Date(iso).toLocaleDateString("pt-PT") : "sem movimento";
+    iso ? new Date(iso).toLocaleDateString("pt-PT", { timeZone: FUSO }) : "sem movimento";
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">

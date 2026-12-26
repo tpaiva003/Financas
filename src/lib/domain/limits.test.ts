@@ -7,6 +7,7 @@ import {
   checkLimit,
   limitsFor,
   planForNewSpace,
+  recusaPorLimite,
 } from "@/lib/domain/limits";
 
 describe("limitsFor", () => {
@@ -188,5 +189,28 @@ describe("checkAnexo", () => {
 
   it("nenhum plano passa dos dez por bem: é guarda-corpos, não comércio", () => {
     expect(checkAnexo({ ...base, plan: "full", porBem: 10 }).allowed).toBe(false);
+  });
+});
+
+describe("recusaPorLimite", () => {
+  const pedir = (atuais: number, novos: number, plan: "free" | "full" = "free") =>
+    recusaPorLimite({ kind: "expenses", current: atuais, novos, plan, onde: "Casa" });
+
+  it("deixa passar o que cabe, até à última", () => {
+    expect(pedir(60, 40)).toBeNull();
+    expect(pedir(100, 0)).toBeNull();
+    expect(pedir(5000, 5000, "full")).toBeNull();
+  });
+
+  it("diz quantas cabem, em bom português", () => {
+    expect(pedir(60, 41)).toContain("Em Casa ainda cabem 40 despesas e esta importação traz 41 novas.");
+    expect(pedir(99, 2)).toContain("ainda cabe 1 despesa e esta importação traz 2 novas");
+    expect(
+      recusaPorLimite({ kind: "assets", current: 10, novos: 1, plan: "free", onde: "Casa" }),
+    ).toContain("não cabem mais bens e esta importação traz 1 novo");
+  });
+
+  it("um ambiente que já passou o limite não perde nada, só não cresce", () => {
+    expect(pedir(140, 1)).toContain("O que já lá está mantém-se");
   });
 });

@@ -11,7 +11,8 @@
  * por conta. Cada um é lido por si, e um que falhe não estraga os outros.
  */
 
-import { readUploadToGrid, MAX_IMPORT_BYTES } from "@/lib/import/read-file";
+import { FicheiroRecusado, readUploadToGrid } from "@/lib/import/read-file";
+import { naoCabeNoEnvio } from "@/lib/limites-envio.mjs";
 import {
   describeTradeMapping,
   detectTradeMapping,
@@ -48,6 +49,14 @@ export interface TradeGroup {
   trades: TradeRow[];
   existingAssetId: string | null;
   duplicates: number;
+  /**
+   * Os ids dos movimentos já gravados que esta leitura descontou.
+   *
+   * A gravação volta a comparar com o que lá está, e tem de saber que estes já
+   * fizeram a sua parte: com três parcelas iguais no ficheiro e duas gravadas,
+   * a que sobra era comparada outra vez com as mesmas duas e não entrava nunca.
+   */
+  jaDescontados: string[];
 }
 
 export interface BrokerFilePreview {
@@ -101,13 +110,15 @@ const VAZIO = {
 
 async function readGrid(file: File): Promise<{ grid: Grid | null; problem: string | null }> {
   if (!file || file.size === 0) return { grid: null, problem: "Ficheiro vazio." };
-  if (file.size > MAX_IMPORT_BYTES) {
-    return { grid: null, problem: "Ficheiro demasiado grande (máximo 8 MB)." };
-  }
+  const grande = naoCabeNoEnvio([file]);
+  if (grande) return { grid: null, problem: grande };
   try {
     return { grid: await readUploadToGrid(file), problem: null };
-  } catch {
-    return { grid: null, problem: "Não consegui ler o ficheiro." };
+  } catch (e) {
+    return {
+      grid: null,
+      problem: e instanceof FicheiroRecusado ? e.message : "Não consegui ler o ficheiro.",
+    };
   }
 }
 
@@ -180,6 +191,7 @@ export async function buildBrokerPreview(params: {
               ? existingTrades
                   .filter((t) => t.assetId === existing.id)
                   .map((t) => ({
+                    id: t.id,
                     date: t.date,
                     kind: t.kind as string,
                     quantity: t.quantity ?? 0,
@@ -189,12 +201,13 @@ export async function buildBrokerPreview(params: {
                     amountCents: t.originalAmountCents ?? t.amountCents,
                   }))
               : [];
-            const { fresh, duplicates } = newTradesOnly(g.trades, mine);
+            const { fresh, duplicates, matched } = newTradesOnly(g.trades, mine);
             return {
               name: g.name,
               trades: fresh,
               existingAssetId: existing?.id ?? null,
               duplicates,
+              jaDescontados: matched.map((m) => m.id),
             };
           });
 

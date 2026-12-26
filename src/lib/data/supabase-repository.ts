@@ -5,6 +5,7 @@
  * despesas pessoais é aplicada aqui (camada de aplicação), ver server.ts.
  */
 
+import type { AlcunhaGuardada } from "@/lib/domain";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { buildCrescimento, isTicketStatus, lerCenarios, normalizeText, stableUid } from "@/lib/domain";
 import type { EtapaAvaliacao, SpacePlan, TicketStatus } from "@/lib/domain";
@@ -16,11 +17,14 @@ import type {
   ContactMessage,
   RetentionRow,
   WaitlistEntry,
+  CreateExpensesResult,
   CreateImportBatchInput,
+  UpdateImportBatchInput,
   ImportBatch,
   ImportTemplate,
   ImportReminder,
   SpendingGoal,
+  MerchantAlias,
   Asset,
   AssetTrade,
   StoredQuote,
@@ -63,7 +67,12 @@ import type {
   UpdateMemberInput,
   UpdateRecurringInput,
 } from "./repository";
+import { EscritaIncertaError } from "./repository";
 import { randomUUID } from "node:crypto";
+import { tabelaInexistente } from "./tabela-inexistente";
+
+/** O código do Postgres para uma linha que choca com um índice único. */
+const UID_REPETIDO = "23505";
 
 /** O tecto de linhas por pedido da API do Supabase. Não é configurável daqui. */
 const PAGINA = 1000;
@@ -199,6 +208,69 @@ function rowToExpense(r: any): Expense {
     approvalStatus: r.approval_status ?? null,
     approverId: r.approver_id ?? null,
     submittedBy: r.submitted_by ?? null,
+  };
+}
+
+/**
+ * A despesa como linha da tabela, igual quer entre sozinha quer num bloco.
+ *
+ * Sem o ambiente, de propósito: quem grava escreve o `space_id` à vista, no
+ * próprio método. Ver `fronteira-de-ambiente.test.ts`.
+ */
+function despesaParaLinha(input: Omit<CreateExpenseInput, "spaceId">) {
+  // O import passa o UID calculado a partir da transação do extrato; nos
+  // restantes casos derivamos dos campos da despesa.
+  const uid =
+    input.uid ??
+    stableUid({
+      source: input.origin,
+      description: input.description,
+      amountCents: input.amountCents,
+      currency: input.currency,
+      transactionDate: input.transactionDate,
+      account: null,
+    });
+  return {
+    uid,
+    description: input.description,
+    amount_cents: input.amountCents,
+    currency: input.currency,
+    transaction_date: input.transactionDate,
+    posted_date: input.postedDate ?? null,
+    category_id: input.categoryId ?? null,
+    payer_id: input.payerId,
+    kind: input.kind,
+    split: input.split,
+    origin: input.origin,
+    status: input.status ?? "confirmed",
+    owner_id: input.ownerId,
+    visible_to_partner: input.visibleToPartner ?? false,
+    created_by: input.createdBy,
+    recurring_id: input.recurringId ?? null,
+    // Só enviamos a coluna quando há lote, para a app continuar a importar
+    // mesmo que a migração dos lotes ainda não esteja aplicada.
+    ...(input.importBatchId ? { import_batch_id: input.importBatchId } : {}),
+    approval_status: input.approvalStatus ?? null,
+    approver_id: input.approverId ?? null,
+    submitted_by: input.submittedBy ?? null,
+  };
+}
+
+/** O movimento como linha da tabela, também sem o ambiente. */
+function movimentoParaLinha(input: Omit<CreateAssetTradeInput, "spaceId">) {
+  return {
+    id: `atr_${randomUUID()}`,
+    asset_id: input.assetId,
+    trade_date: input.date,
+    kind: input.kind,
+    quantity: input.quantity ?? null,
+    unit_price_cents: input.unitPriceCents ?? null,
+    amount_cents: input.amountCents,
+    currency: input.currency ?? null,
+    original_amount_cents: input.originalAmountCents ?? null,
+    fx_rate: input.fxRate ?? null,
+    notes: input.notes ?? null,
+    created_by: input.createdBy ?? null,
   };
 }
 
@@ -462,49 +534,82 @@ export class SupabaseRepository implements Repository {
 
   async createExpense(input: CreateExpenseInput): Promise<Expense> {
     const db = getSupabaseAdmin();
-    // O import passa o UID calculado a partir da transação do extrato; nos
-    // restantes casos derivamos dos campos da despesa.
-    const uid =
-      input.uid ??
-      stableUid({
-        source: input.origin,
-        description: input.description,
-        amountCents: input.amountCents,
-        currency: input.currency,
-        transactionDate: input.transactionDate,
-        account: null,
-      });
     const { data, error } = await db
       .from("expenses")
-      .insert({
-        space_id: input.spaceId,
-        uid,
-        description: input.description,
-        amount_cents: input.amountCents,
-        currency: input.currency,
-        transaction_date: input.transactionDate,
-        posted_date: input.postedDate ?? null,
-        category_id: input.categoryId ?? null,
-        payer_id: input.payerId,
-        kind: input.kind,
-        split: input.split,
-        origin: input.origin,
-        status: input.status ?? "confirmed",
-        owner_id: input.ownerId,
-        visible_to_partner: input.visibleToPartner ?? false,
-        created_by: input.createdBy,
-        recurring_id: input.recurringId ?? null,
-        // Só enviamos a coluna quando há lote, para a app continuar a importar
-        // mesmo que a migração dos lotes ainda não esteja aplicada.
-        ...(input.importBatchId ? { import_batch_id: input.importBatchId } : {}),
-        approval_status: input.approvalStatus ?? null,
-        approver_id: input.approverId ?? null,
-        submitted_by: input.submittedBy ?? null,
-      })
+      .insert({ space_id: input.spaceId, ...despesaParaLinha(input) })
       .select("*")
       .single();
     if (error) throw new Error(error.message);
     return rowToExpense(data);
+  }
+
+  /**
+   * Um `insert` com várias linhas é uma instrução só: ou entram todas, ou
+   * nenhuma.
+   *
+   * **Porque não é um `upsert` que ignore repetidas.** O índice único
+   * (`expenses_space_uid_unique`, 0023) é parcial, só conta as não eliminadas, e
+   * o `on conflict` só o reconhece se levar a mesma condição, que a API não
+   * deixa escrever. Por isso grava-se, e se houver choque vai-se ver quais já
+   * lá estão e gravam-se as outras.
+   *
+   * O id de cada linha é gerado aqui, e não na base de dados, para se poder
+   * responder a "isto entrou?" quando a ligação cai antes da resposta.
+   */
+  async createExpenses(
+    spaceId: string,
+    inputs: Omit<CreateExpenseInput, "spaceId">[],
+  ): Promise<CreateExpensesResult> {
+    const db = getSupabaseAdmin();
+    const linhas = new Map<
+      string,
+      ReturnType<typeof despesaParaLinha> & { id: string; space_id: string }
+    >();
+    for (const input of inputs) {
+      const linha = despesaParaLinha(input);
+      if (!linhas.has(linha.uid)) {
+        linhas.set(linha.uid, { id: randomUUID(), space_id: spaceId, ...linha });
+      }
+    }
+    const resultado = (noAmbiente: { id: string; uid: string }[]): CreateExpensesResult => {
+      const criadas = noAmbiente.filter((e) => linhas.get(e.uid)?.id === e.id).map((e) => e.uid);
+      return { criadas, repetidas: inputs.length - criadas.length };
+    };
+
+    let existentes: { id: string; uid: string }[] = [];
+    for (let tentativa = 1; ; tentativa++) {
+      const jaLa = new Set(existentes.map((e) => e.uid));
+      const porGravar = [...linhas.values()].filter((l) => !jaLa.has(l.uid));
+      if (porGravar.length === 0) return resultado(existentes);
+
+      const { error } = await db.from("expenses").insert(porGravar);
+      if (!error) return resultado([...existentes, ...porGravar]);
+
+      // Só o choque de UID tem remédio aqui, e não para sempre.
+      const choque = error.code === UID_REPETIDO;
+      if (choque && tentativa === 3) throw new Error(error.message);
+
+      try {
+        existentes = await todasAsLinhas<{ id: string; uid: string }>((de, ate) =>
+          db
+            .from("expenses")
+            .select("id, uid")
+            .eq("space_id", spaceId)
+            .in("uid", [...linhas.keys()])
+            .is("deleted_at", null)
+            .order("id")
+            .range(de, ate),
+        );
+      } catch {
+        throw choque ? new Error(error.message) : new EscritaIncertaError(error.message);
+      }
+      // Outro erro qualquer: ou o bloco está lá e só se perdeu a resposta, ou
+      // não entrou e não se insiste.
+      if (!choque) {
+        const ids = new Set(existentes.map((e) => e.id));
+        if (!porGravar.every((l) => ids.has(l.id))) throw new Error(error.message);
+      }
+    }
   }
 
   async updateExpense(
@@ -1423,6 +1528,66 @@ export class SupabaseRepository implements Repository {
     if (error) throw new Error(error.message);
   }
 
+  async listMerchantAliases(spaceId: string): Promise<MerchantAlias[]> {
+    const db = getSupabaseAdmin();
+    let data: any[];
+    try {
+      data = await todasAsLinhas<any>((de, ate) =>
+        db
+          .from("merchant_aliases")
+          .select("*")
+          .eq("space_id", spaceId)
+          .order("origin_key")
+          .range(de, ate),
+      );
+    } catch (e) {
+      // Só enquanto a 0047 não correr: sem tabela não há junções nenhumas, e os
+      // relatórios são os de sempre. Qualquer outro erro sobe, senão uma falha
+      // de rede desfazia as junções no ecrã sem dizer nada.
+      if (tabelaInexistente(e, "merchant_aliases")) return [];
+      throw e;
+    }
+    return data.map((r) => ({
+      spaceId: r.space_id as string,
+      originKey: r.origin_key as string,
+      targetKey: r.target_key as string,
+      targetName: r.target_name as string,
+      createdBy: (r.created_by as string | null) ?? null,
+      createdAt: r.created_at as string,
+    }));
+  }
+
+  async upsertMerchantAliases(
+    spaceId: string,
+    rows: AlcunhaGuardada[],
+    createdBy: string | null,
+  ): Promise<void> {
+    if (rows.length === 0) return;
+    const db = getSupabaseAdmin();
+    const { error } = await db.from("merchant_aliases").upsert(
+      rows.map((a) => ({
+        space_id: spaceId,
+        origin_key: a.originKey,
+        target_key: a.targetKey,
+        target_name: a.targetName,
+        created_by: createdBy,
+      })),
+      { onConflict: "space_id,origin_key" },
+    );
+    if (error) throw new Error(error.message);
+  }
+
+  async deleteMerchantAliases(spaceId: string, originKeys: string[]): Promise<void> {
+    if (originKeys.length === 0) return;
+    const db = getSupabaseAdmin();
+    const { error } = await db
+      .from("merchant_aliases")
+      .delete()
+      .eq("space_id", spaceId)
+      .in("origin_key", originKeys);
+    if (error) throw new Error(error.message);
+  }
+
   async listAssets(spaceId: string): Promise<Asset[]> {
     const db = getSupabaseAdmin();
     const data = await todasAsLinhas<any>((de, ate) =>
@@ -1701,28 +1866,35 @@ export class SupabaseRepository implements Repository {
 
   async createAssetTrade(input: CreateAssetTradeInput): Promise<AssetTrade> {
     const db = getSupabaseAdmin();
-    const id = `atr_${randomUUID()}`;
     const { data, error } = await db
       .from("asset_trades")
-      .insert({
-        id,
-        space_id: input.spaceId,
-        asset_id: input.assetId,
-        trade_date: input.date,
-        kind: input.kind,
-        quantity: input.quantity ?? null,
-        unit_price_cents: input.unitPriceCents ?? null,
-        amount_cents: input.amountCents,
-        currency: input.currency ?? null,
-        original_amount_cents: input.originalAmountCents ?? null,
-        fx_rate: input.fxRate ?? null,
-        notes: input.notes ?? null,
-        created_by: input.createdBy ?? null,
-      })
+      .insert({ space_id: input.spaceId, ...movimentoParaLinha(input) })
       .select("*")
       .single();
     if (error) throw new Error(error.message);
     return rowToAssetTrade(data);
+  }
+
+  async createAssetTrades(
+    spaceId: string,
+    inputs: Omit<CreateAssetTradeInput, "spaceId">[],
+  ): Promise<void> {
+    if (inputs.length === 0) return;
+    const db = getSupabaseAdmin();
+    const linhas = inputs.map((input) => ({ space_id: spaceId, ...movimentoParaLinha(input) }));
+    const { error } = await db.from("asset_trades").insert(linhas);
+    if (!error) return;
+
+    // Pode ter-se perdido só a resposta: vai-se ver se entrou. Como a escrita é
+    // uma só, basta uma linha para saber de todas.
+    const { data, error: naoSei } = await db
+      .from("asset_trades")
+      .select("id")
+      .eq("space_id", spaceId)
+      .eq("id", linhas[0]!.id)
+      .maybeSingle();
+    if (naoSei) throw new EscritaIncertaError(error.message);
+    if (!data) throw new Error(error.message);
   }
 
   async deleteAssetTrade(id: string, spaceId: string): Promise<void> {
@@ -2105,6 +2277,15 @@ export class SupabaseRepository implements Repository {
     if (e2) throw new Error(e2.message);
     if (!marcado || marcado.length === 0) return null;
 
+    // As outras ligações por usar da mesma conta morrem com esta: quem pediu
+    // duas e já escolheu a palavra-chave não quer a segunda viva no email. O
+    // token em si já está gasto, por isso um erro aqui não trava a reposição.
+    await db
+      .from("password_reset_tokens")
+      .update({ used_at: new Date().toISOString() })
+      .eq("user_id", data.user_id as string)
+      .is("used_at", null);
+
     return { userId: data.user_id as string };
   }
 
@@ -2307,6 +2488,25 @@ export class SupabaseRepository implements Repository {
       .single();
     if (error) throw new Error(error.message);
     return rowToImportBatch(data);
+  }
+
+  async updateImportBatch(
+    id: string,
+    spaceId: string,
+    patch: UpdateImportBatchInput,
+  ): Promise<void> {
+    const db = getSupabaseAdmin();
+    const row: Record<string, unknown> = {};
+    row.imported_count = patch.importedCount;
+    row.duplicate_count = patch.duplicateCount;
+    // Como na criação: só se envia quando há data, porque a coluna é da 0011.
+    if (patch.lastTransactionDate) row.last_transaction_date = patch.lastTransactionDate;
+    const { error } = await db
+      .from("import_batches")
+      .update(row)
+      .eq("id", id)
+      .eq("space_id", spaceId);
+    if (error) throw new Error(error.message);
   }
 
   async listImportBatches(spaceId: string): Promise<ImportBatch[]> {

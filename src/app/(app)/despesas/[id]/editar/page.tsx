@@ -2,12 +2,19 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSpaceContext } from "@/lib/space";
 import { getRepository } from "@/lib/data";
+import { AvisoDoRecibo } from "@/components/AvisoDoRecibo";
 import { EditExpenseForm } from "@/components/EditExpenseForm";
 
 export const metadata = { title: "Editar despesa · Rachar" };
 export const dynamic = "force-dynamic";
 
-export default async function EditarDespesaPage({ params }: { params: { id: string } }) {
+export default async function EditarDespesaPage({
+  params,
+  searchParams,
+}: {
+  params: { id: string };
+  searchParams?: { aviso?: string | string[] };
+}) {
   const ctx = await getSpaceContext();
   if (ctx.viewerRole === "submitter") redirect("/despesas");
   const repo = getRepository();
@@ -45,6 +52,16 @@ export default async function EditarDespesaPage({ params }: { params: { id: stri
         <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight">Editar despesa</h1>
         <p className="mt-1 text-sm text-fg-muted">em {ctx.space.name}</p>
       </div>
+
+      <AvisoDoRecibo
+        codigo={searchParams?.aviso}
+        vez={Date.now()}
+        saida={
+          expense.receiptPath
+            ? "O recibo anterior continua guardado. Escolhe o novo outra vez em baixo e guarda."
+            : "Escolhe-o outra vez em baixo e guarda."
+        }
+      />
 
       <EditExpenseForm
         id={expense.id}

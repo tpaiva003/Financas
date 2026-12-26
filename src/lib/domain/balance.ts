@@ -11,7 +11,7 @@
  *  - "Quem pagou" é independente da divisão.
  */
 
-import { computeShares } from "./split";
+import { computeShares, nomeadosNaDivisao } from "./split";
 import type { Expense, Settlement, UserId } from "./types";
 
 export interface BalanceContribution {
@@ -75,6 +75,21 @@ function participantsFor(
   return elegiveis.length > 0 ? elegiveis : [e.payerId];
 }
 
+/**
+ * A parte de cada um NESTA despesa, tal como o saldo a cobra.
+ *
+ * É a única porta para esta conta. Quem precisar de "a tua parte" noutro ecrã
+ * usa esta: ir direto ao `computeShares` esquece-se de quem ainda não tinha
+ * entrado, e o ecrã passa a dizer um valor que o saldo não confirma.
+ */
+export function quotasDaDespesa(
+  e: Expense,
+  users: UserId[],
+  participatesFrom?: Record<UserId, string | null>,
+): Record<UserId, number> {
+  return computeShares(e.amountCents, e.split, participantsFor(e, users, participatesFrom));
+}
+
 /** Uma despesa entra no saldo? */
 export function countsTowardsBalance(e: Expense): boolean {
   const approved = e.approvalStatus !== "pending" && e.approvalStatus !== "rejected";
@@ -90,10 +105,15 @@ export function computeBalance(params: ComputeBalanceParams): BalanceResult {
    * Inclui quem pagou mesmo que não conste nos membros. Antes não incluía, e o
    * crédito de quem tinha pago era simplesmente descartado enquanto as quotas
    * continuavam a ser debitadas — o saldo deixava de somar zero e as duas
-   * pessoas apareciam a dever dinheiro a ninguém.
+   * pessoas apareciam a dever dinheiro a ninguém. Pela mesma razão inclui quem
+   * tem uma parte escrita numa despesa e já não é membro pleno.
    */
   const chaves = new Set<UserId>(users);
-  for (const e of expenses) if (countsTowardsBalance(e)) chaves.add(e.payerId);
+  for (const e of expenses) {
+    if (!countsTowardsBalance(e)) continue;
+    chaves.add(e.payerId);
+    for (const u of nomeadosNaDivisao(e.split)) chaves.add(u);
+  }
   for (const s of settlements) {
     chaves.add(s.fromUserId);
     chaves.add(s.toUserId);
@@ -106,11 +126,7 @@ export function computeBalance(params: ComputeBalanceParams): BalanceResult {
 
   for (const e of expenses) {
     if (!countsTowardsBalance(e)) continue;
-    const shares = computeShares(
-      e.amountCents,
-      e.split,
-      participantsFor(e, users, participatesFrom),
-    );
+    const shares = quotasDaDespesa(e, users, participatesFrom);
 
     const deltas: Record<UserId, number> = {};
     for (const u of chaves) deltas[u] = 0;

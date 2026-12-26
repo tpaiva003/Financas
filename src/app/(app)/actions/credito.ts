@@ -8,8 +8,10 @@ import {
   extractCreditContract,
 } from "@/lib/services/credit-contract-service";
 import { readPdfText } from "@/lib/import/read-file";
+import { naoCabeNoEnvio } from "@/lib/limites-envio.mjs";
 import { getInePriceTable } from "@/lib/services/ine-service";
 import {
+  hojeEmPortugal,
   INDEXANTES,
   type Indexante,
   type ContratoRevisto,
@@ -24,9 +26,6 @@ export interface ContractExtractState extends ActionState {
   /** O que o modelo percebeu do documento, para se ver que leu o ficheiro certo. */
   notas?: string;
 }
-
-/** Uma escritura em PDF anda pelos 2 MB. Acima disto é outra coisa qualquer. */
-const MAX_CONTRATO_BYTES = 15 * 1024 * 1024;
 
 /**
  * Lê o contrato do crédito e devolve os campos propostos.
@@ -53,9 +52,8 @@ export async function extractCreditContractAction(
   if (!(file instanceof File) || file.size === 0) {
     return { error: "Escolhe o ficheiro do contrato." };
   }
-  if (file.size > MAX_CONTRATO_BYTES) {
-    return { error: "O ficheiro é demasiado grande: o máximo são 15 MB." };
-  }
+  const grande = naoCabeNoEnvio([file]);
+  if (grande) return { error: grande };
 
   const nome = (file.name ?? "").toLowerCase();
   let texto = "";
@@ -156,7 +154,7 @@ export async function lookupPropertyPriceAction(
     indice: compra
       ? {
           naCompra: precoNaData(table.periodos, c.row.geocod, compra),
-          hoje: precoNaData(table.periodos, c.row.geocod, new Date().toISOString().slice(0, 10)),
+          hoje: precoNaData(table.periodos, c.row.geocod, hojeEmPortugal()),
         }
       : undefined,
   });

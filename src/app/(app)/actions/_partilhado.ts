@@ -11,13 +11,15 @@
 import { normalizeAmount } from "@/lib/form-helpers";
 import { getRepository } from "@/lib/data";
 import { captureNetWorthSnapshot } from "@/lib/services/networth-history-service";
+import { estimarValoresDeImoveis } from "@/lib/services/imovel-service";
 import {
+  hojeEmPortugal,
   validateSplit,
   type Split,
   checkLimit,
   type SpacePlan,
   buildNetWorth,
-  derivePosition,
+  comPosicaoDeHoje,
 } from "@/lib/domain";
 
 interface SplitChoice {
@@ -52,6 +54,22 @@ export function buildSplit(
   }
 
   return { split: { type: "EQUAL" } };
+}
+
+/**
+ * A categoria é mesmo deste ambiente (ou uma das padrão)?
+ *
+ * Um id vindo do formulário não é prova de nada, e a chave estrangeira só
+ * confirma que a categoria existe algures. Devolve a mensagem a mostrar quando
+ * não serve, e `null` quando serve. Sem categoria também serve.
+ */
+export async function categoriaInvalida(
+  spaceId: string,
+  categoryId: string | null | undefined,
+): Promise<string | null> {
+  if (!categoryId) return null;
+  const categorias = await getRepository().listCategories(spaceId);
+  return categorias.some((c) => c.id === categoryId) ? null : "Categoria inválida.";
 }
 
 /**
@@ -111,21 +129,23 @@ export function parseNumber(raw: unknown): number | null {
 export async function fotografarDepoisDoMovimento(spaceId: string): Promise<void> {
   try {
     const repo = getRepository();
-    const [stored, trades] = await Promise.all([
+    const hoje = hojeEmPortugal();
+    const [stored, trades, splits] = await Promise.all([
       repo.listAssets(spaceId),
       repo.listAssetTrades(spaceId),
+      repo.listAssetSplits(spaceId),
     ]);
-    const porAtivo = new Map<string, typeof trades>();
-    for (const t of trades) porAtivo.set(t.assetId, [...(porAtivo.get(t.assetId) ?? []), t]);
-    const assets = stored.map((a) => {
-      const d = derivePosition(a, porAtivo.get(a.id) ?? []);
-      return d.derived ? { ...a, quantity: d.quantity, unitCostCents: d.unitCostCents } : a;
+    // A página grava esta mesma linha do dia, por isso a conta tem de ser a
+    // mesma: desdobramentos aplicados, e o imóvel sem valor escrito ao preço da
+    // zona. Sem isso, registar um movimento tirava a casa do gráfico.
+    const estimados = await estimarValoresDeImoveis(stored, hoje).catch(() => new Map());
+    const assets = comPosicaoDeHoje(stored, trades, splits).map((a) => {
+      const estimado = estimados.get(a.id);
+      return estimado && (a.valueCents ?? null) === null
+        ? { ...a, valueCents: estimado.valueCents }
+        : a;
     });
-    await captureNetWorthSnapshot(
-      spaceId,
-      buildNetWorth(assets),
-      new Date().toISOString().slice(0, 10),
-    );
+    await captureNetWorthSnapshot(spaceId, buildNetWorth(assets), hoje);
   } catch {
     // Ver o cabeçalho.
   }

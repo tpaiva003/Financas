@@ -9,7 +9,8 @@
  * A abordagem, por ordem:
  *
  *  1. **Apelidos confirmados pelo utilizador.** Se alguém já disse que duas
- *     coisas são a mesma, é isso e acabou. Ganha a tudo o resto.
+ *     coisas são a mesma, é isso e acabou. Ganha a tudo o resto. As regras de
+ *     juntar e separar vivem em `juntar-comerciantes.ts`.
  *  2. **Marcas conhecidas.** Uma lista de marcas com as suas variantes resolve
  *     a maior parte dos casos portugueses sem adivinhar nada.
  *  3. **Primeiras palavras**, como antes, para o que não é reconhecido.
@@ -112,27 +113,18 @@ export interface Merchant {
   source: "alias" | "brand" | "words";
 }
 
-/** Apelidos confirmados: chave gerada por palavras -> comerciante escolhido. */
+/** Apelidos confirmados: chave do grupo (palavras ou marca) -> comerciante escolhido. */
 export type MerchantAliases = Record<string, { key: string; label: string }>;
 
 /**
- * Identifica o comerciante de uma descrição.
+ * O comerciante antes de qualquer apelido: marca conhecida, senão palavras.
  *
- * Os apelidos ganham às marcas, e as marcas ganham às palavras: quanto mais
- * humano for o sinal, mais peso tem.
+ * É esta a unidade que se junta e se separa.
  */
-export function identifyMerchant(
-  description: string,
-  aliases: MerchantAliases = {},
-): Merchant {
+export function baseMerchant(description: string): Merchant {
   const normalized = normalizeDescription(description);
   const stripped = stripNoise(normalized);
   if (!stripped) return { key: "", label: description.trim() || "Sem descrição", source: "words" };
-
-  const wordKey = stripped.split(" ").slice(0, 2).join(" ");
-
-  const alias = aliases[wordKey] ?? aliases[stripped];
-  if (alias) return { ...alias, source: "alias" };
 
   // A marca procura-se na descrição inteira: o nome pode vir depois do ruído
   // ("compra 4471 continente matosinhos").
@@ -142,7 +134,32 @@ export function identifyMerchant(
     }
   }
 
-  return { key: wordKey, label: stripped, source: "words" };
+  return { key: stripped.split(" ").slice(0, 2).join(" "), label: stripped, source: "words" };
+}
+
+/**
+ * Identifica o comerciante de uma descrição.
+ *
+ * Os apelidos ganham às marcas, e as marcas ganham às palavras: quanto mais
+ * humano for o sinal, mais peso tem.
+ *
+ * **O apelido procura-se pela chave do GRUPO, e não pelas palavras da
+ * descrição.** Uma marca tem dezenas de descrições com palavras diferentes:
+ * pela chave dela, juntar "Continente" a outra coisa leva-as todas. E ao
+ * contrário, juntar o grupo "loja online" não rouba à Worten uma "LOJA ONLINE
+ * WORTEN" que nunca esteve nesse grupo. Move-se o que se viu, nem mais nem
+ * menos.
+ */
+export function identifyMerchant(
+  description: string,
+  aliases: MerchantAliases = {},
+): Merchant {
+  const base = baseMerchant(description);
+  // `hasOwn` porque a chave vem de texto livre: "constructor" não é apelido.
+  if (base.key && Object.prototype.hasOwnProperty.call(aliases, base.key)) {
+    return { ...aliases[base.key]!, source: "alias" };
+  }
+  return base;
 }
 
 /** Compatibilidade com o agrupamento antigo (só a chave). */
@@ -177,6 +194,38 @@ export interface MergeSuggestion {
 }
 
 /**
+ * Palavras que dizem o tipo de sítio e não que sítio é.
+ *
+ * "restaurante cais" e "restaurante mar" partilham a primeira palavra e nada
+ * mais. Uma pergunta disparatada por cada par de restaurantes ensinava a
+ * carregar em "Não" sem ler.
+ */
+const GENERICAS = new Set(
+  (
+    "loja lojas cafe restaurante pastelaria padaria leitaria confeitaria gelataria " +
+    "pizzaria hamburgueria churrasqueira cervejaria marisqueira tasca taberna bar " +
+    "mercearia mercado minimercado supermercado hipermercado talho peixaria frutaria " +
+    "farmacia clinica hospital laboratorio hotel posto estacao parque estacionamento " +
+    "garagem oficina cabeleireiro barbearia papelaria livraria florista sapataria " +
+    "lavandaria ginasio escola colegio centro casa quinta banco camara junta " +
+    "jantar almoco lanche bilhete bilhetes renda seguro mensalidade comissao imposto " +
+    "estorno devolucao reembolso servico servicos"
+  ).split(" "),
+);
+
+/** Um é o outro com mais palavras à frente. "bar" não é prefixo de "barbearia". */
+function prefixoPorPalavras(a: string, b: string): boolean {
+  const [curto, longo] = a.length <= b.length ? [a, b] : [b, a];
+  return longo.startsWith(`${curto} `) && !GENERICAS.has(curto);
+}
+
+/** Letras trocadas que se toleram: em nomes curtos, uma já é outro nome ("bp", "cp"). */
+function gralhasToleradas(a: string, b: string): number {
+  const n = Math.min(a.length, b.length);
+  return n >= 8 ? 2 : n >= 5 ? 1 : 0;
+}
+
+/**
  * Propõe juntas prováveis entre comerciantes ainda não reconhecidos.
  *
  * Nunca junta nada sozinha: devolve propostas para o utilizador confirmar. Um
@@ -198,12 +247,13 @@ export function suggestMerges(labels: string[]): MergeSuggestion[] {
       const b = unique[j]!;
       if (used.has(b)) continue;
 
-      if (a.startsWith(b) || b.startsWith(a)) {
+      if (prefixoPorPalavras(a, b)) {
         group.push(b);
         reason = reason ?? "prefixo";
         continue;
       }
-      if (editDistance(a, b) <= 2) {
+      const gralhas = gralhasToleradas(a, b);
+      if (gralhas > 0 && editDistance(a, b, gralhas) <= gralhas) {
         group.push(b);
         reason = reason ?? "quase igual";
         continue;
@@ -212,7 +262,7 @@ export function suggestMerges(labels: string[]): MergeSuggestion[] {
       const firstB = b.split(" ")[0]!;
       // A primeira palavra só chega se for específica: "loja", "cafe" e afins
       // apanhariam meio mundo.
-      if (firstA.length >= 5 && firstA === firstB) {
+      if (firstA.length >= 5 && firstA === firstB && !GENERICAS.has(firstA)) {
         group.push(b);
         reason = reason ?? "primeira palavra";
       }

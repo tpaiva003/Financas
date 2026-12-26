@@ -5,16 +5,88 @@
  * Devolve sempre `string[][]` cru: a interpretação (que coluna é o quê) fica
  * em `columns.ts`, que é puro e testado.
  *
- * NOTA DE SEGURANÇA: lemos as folhas em modo de arrays (`header: 1`), sem
- * construir objetos a partir dos cabeçalhos do ficheiro. Isso evita a via de
- * prototype pollution conhecida em xlsx@0.18.5 (a última publicada no npm).
- * Só os dois utilizadores autenticados podem carregar ficheiros.
+ * NOTA DE SEGURANÇA: o `xlsx` do npm não tem correção para as falhas conhecidas,
+ * e ler a folha em arrays (`header: 1`) **não** chega: protege o que nós fazemos
+ * com as células, não o que a biblioteca faz a abrir o ficheiro. Por isso cada
+ * leitura corre dentro de `comPrototiposGuardados`, que repõe os objetos de base
+ * do JavaScript e recusa o ficheiro que lhes tenha mexido.
  */
 
+import type { Range, WorkSheet } from "xlsx";
 import type { Grid } from "./columns";
 import { universoLinesToGrid } from "./pdf-universo";
 
-export const MAX_IMPORT_BYTES = 8 * 1024 * 1024; // 8 MB
+/** Linhas por folha de cálculo. Décadas de extratos cabem aqui. */
+export const MAX_IMPORT_ROWS = 50_000;
+
+/**
+ * Quantas linhas se lêem para lá do limite, só para saber que existem.
+ *
+ * Uma folha com linhas em branco logo a seguir ao limite parecia acabar ali; a
+ * folga é o que deixa ver que continua.
+ */
+const FOLGA_DE_LINHAS = 1_000;
+
+/**
+ * O ficheiro foi lido e recusado, com um motivo que se pode mostrar a quem o
+ * carregou. Os outros erros são da biblioteca e não dizem nada a ninguém.
+ */
+export class FicheiroRecusado extends Error {
+  override name = "FicheiroRecusado";
+}
+
+/** Os objetos de que tudo o resto herda, e que nenhum ficheiro pode mudar. */
+const OBJETOS_DE_BASE: object[] = [
+  ...[
+    Object, Array, Function, String, Number, Boolean, Date, RegExp, Map, Set, Promise, Error,
+  ].flatMap((c) => [c, c.prototype as object]),
+  // Os métodos que qualquer objeto herda (`toString` e companhia) também são
+  // objetos, e alcançam-se a partir de um objeto qualquer.
+  ...Object.values(Object.getOwnPropertyDescriptors(Object.prototype))
+    .map((d) => d.value as unknown)
+    .filter((v): v is object => typeof v === "function" && v !== Object),
+];
+
+/**
+ * Corre uma leitura e garante que os objetos de base saem dela como entraram.
+ *
+ * Repõe o que mudou mesmo que a leitura rebente, e nesse caso o motivo que se dá
+ * é este e não o do erro. Só serve para trabalho **síncrono**: com um `await` lá
+ * dentro, outro pedido corria a meio e via os objetos já mexidos.
+ */
+export function comPrototiposGuardados<T>(ler: () => T): T {
+  const antes = OBJETOS_DE_BASE.map(
+    (o) => new Map(Reflect.ownKeys(o).map((k) => [k, Reflect.getOwnPropertyDescriptor(o, k)!])),
+  );
+  let mexido = false;
+  try {
+    return ler();
+  } finally {
+    // Primeiro sai o que é novo: enquanto lá estiver, até os descritores que se
+    // usam a seguir para repor o resto o herdavam.
+    OBJETOS_DE_BASE.forEach((o, i) => {
+      for (const k of Reflect.ownKeys(o)) {
+        if (antes[i]!.has(k)) continue;
+        mexido = true;
+        Reflect.deleteProperty(o, k);
+      }
+    });
+    OBJETOS_DE_BASE.forEach((o, i) => {
+      for (const [k, era] of antes[i]!) {
+        const e = Reflect.getOwnPropertyDescriptor(o, k);
+        if (e && Object.is(e.value, era.value) && e.get === era.get && e.set === era.set) continue;
+        mexido = true;
+        Reflect.defineProperty(o, k, era);
+      }
+    });
+    if (mexido) {
+      // Num `finally`, este erro toma o lugar do resultado e do erro da leitura.
+      throw new FicheiroRecusado(
+        "Este ficheiro tem conteúdo que não é de um extrato e foi recusado. Exporta-o outra vez do banco, ou guarda-o como CSV.",
+      );
+    }
+  }
+}
 
 /** Divide uma linha de CSV respeitando aspas ("a,b" fica numa só célula). */
 function splitCsvLine(line: string, sep: string): string[] {
@@ -67,6 +139,29 @@ function readCsv(buf: Buffer): Grid {
 }
 
 /**
+ * Recusa a folha que passa do limite de linhas.
+ *
+ * Ler só as primeiras e seguir era pior do que não ler: o extrato parecia
+ * inteiro e faltavam-lhe despesas sem nada o dizer. Olha-se para o tamanho que a
+ * folha declara (`!fullref`, que só existe quando se parou antes do fim) e para
+ * as células que chegaram mesmo, porque nem todos os formatos o declaram.
+ */
+function recusarSeNaoCabe(sheet: WorkSheet, decodeRange: (ref: string) => Range): void {
+  const declarado = sheet["!fullref"] as string | undefined;
+  let linhas = declarado ? decodeRange(declarado).e.r + 1 : 0;
+  for (const ref of Object.keys(sheet)) {
+    const m = /^[A-Z]+(\d+)$/.exec(ref);
+    if (m) linhas = Math.max(linhas, Number(m[1]));
+  }
+  if (linhas > MAX_IMPORT_ROWS) {
+    const n = (x: number) => String(x).replace(/\B(?=(\d{3})+$)/g, " ");
+    throw new FicheiroRecusado(
+      `A folha vai até à linha ${n(linhas)} e o máximo são ${n(MAX_IMPORT_ROWS)}. Não importei nada, para não ficar a meio. Divide-a por períodos, ou copia só as linhas preenchidas para uma folha nova.`,
+    );
+  }
+}
+
+/**
  * Lê o VALOR da célula, não o texto que o Excel desenha.
  *
  * Isto era `raw: false`, que devolve a célula já formatada — ou seja, o que se
@@ -88,18 +183,25 @@ async function readXlsx(buf: Buffer): Promise<Grid> {
   // o import estático, todas as rotas que alcançavam este módulo (via
   // actions/importacao.ts) pagavam-no no arranque a frio.
   const XLSX = await import("xlsx");
-  const wb = XLSX.read(buf, { type: "buffer", cellDates: true, raw: true });
-  const sheetName = wb.SheetNames[0];
-  if (!sheetName) return [];
-  const sheet = wb.Sheets[sheetName];
-  if (!sheet) return [];
+  const rows = comPrototiposGuardados(() => {
+    const wb = XLSX.read(buf, {
+      type: "buffer",
+      cellDates: true,
+      raw: true,
+      sheetRows: MAX_IMPORT_ROWS + FOLGA_DE_LINHAS,
+    });
+    const sheetName = wb.SheetNames[0];
+    const sheet = sheetName ? wb.Sheets[sheetName] : undefined;
+    if (!sheet) return [];
+    recusarSeNaoCabe(sheet, XLSX.utils.decode_range);
 
-  // header: 1 => matriz de arrays (nunca objetos com chaves do ficheiro).
-  const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
-    header: 1,
-    raw: true,
-    defval: "",
-    blankrows: false,
+    // header: 1 => matriz de arrays (nunca objetos com chaves do ficheiro).
+    return XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+      header: 1,
+      raw: true,
+      defval: "",
+      blankrows: false,
+    });
   });
 
   return rows.map((row) =>

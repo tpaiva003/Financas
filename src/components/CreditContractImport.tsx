@@ -21,6 +21,7 @@
  */
 
 import { useFormState, useFormStatus } from "react-dom";
+import { CampoFicheiro } from "@/components/CampoFicheiro";
 import {
   extractCreditContractAction,
   type ContractExtractState,
@@ -75,10 +76,11 @@ export function CreditContractImport({ onUse }: { onUse: (r: ContratoRevisto) =>
         guardado. Nada é gravado: os campos ficam preenchidos e por confirmar.
       </p>
 
-      <form action={ler} className="mt-3 flex flex-wrap items-center gap-2">
-        <input
-          type="file"
+      <form action={ler} className="mt-3 space-y-2">
+        <CampoFicheiro
           name="contract"
+          aria-label="Contrato de crédito"
+          seNaoCouber="Separa do PDF só as páginas com as condições do empréstimo. Se for digitalizado, não tem texto para ler."
           accept=".pdf,.txt"
           required
           className="input text-xs file:mr-2 file:rounded-full file:border-0 file:bg-panel2 file:px-3 file:py-1 file:text-xs file:text-fg-muted"

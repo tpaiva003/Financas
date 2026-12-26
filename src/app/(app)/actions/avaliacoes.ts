@@ -9,6 +9,7 @@ import { getRepository } from "@/lib/data";
 import { buscarFundamentais } from "@/lib/services/fundamentais-service";
 import { descobrirMarcas } from "@/lib/services/marca-service";
 import {
+  hojeEmPortugal,
   avaliarCenarios,
   lerCenarios,
   etapaValida,
@@ -240,7 +241,7 @@ export async function guardarAvaliacaoAction(
   const etapaBruta = String(formData.get("stage") ?? "");
   const etapa = etapaValida(etapaBruta) ? etapaBruta : etapaSugerida(avaliacao.ok.atrativo);
 
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = hojeEmPortugal();
   const estudo = {
     fcfCents: Math.round(fcfCents),
     shares,
@@ -357,7 +358,7 @@ export async function criarAvaliacaoAction(
   const dataBruta = String(formData.get("studyDate") ?? "").trim();
   const data = /^\d{4}-\d{2}-\d{2}$/.test(dataBruta)
     ? dataBruta
-    : new Date().toISOString().slice(0, 10);
+    : hojeEmPortugal();
 
   const etapaBruta = String(formData.get("stage") ?? "");
   const etapa = etapaValida(etapaBruta) ? etapaBruta : "radar";

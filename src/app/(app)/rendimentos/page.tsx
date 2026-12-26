@@ -3,6 +3,7 @@ import { getSpaceContext } from "@/lib/space";
 import { getRepository } from "@/lib/data";
 import type { Income } from "@/lib/data";
 import {
+  hojeEmPortugal,
   buildSavingsRate,
   formatCents,
   INCOME_KIND_LABELS,
@@ -32,7 +33,8 @@ export default async function RendimentosPage() {
     repo.listExpenses({ spaceId: ctx.space.id, viewerId: ctx.viewerMemberId }).catch(() => []),
   ])) as [Income[], Awaited<ReturnType<typeof repo.listExpenses>>];
 
-  const month = new Date().toISOString().slice(0, 7);
+  const hoje = hojeEmPortugal();
+  const month = hoje.slice(0, 7);
   const monthExpenses = expenses
     .filter((e) => e.status === "confirmed" && !e.deletedAt && e.transactionDate.slice(0, 7) === month)
     .reduce((s, e) => s + e.amountCents, 0);
@@ -144,7 +146,7 @@ export default async function RendimentosPage() {
         </section>
       ) : null}
 
-      <IncomeForm />
+      <IncomeForm hoje={hoje} />
 
       <section className="space-y-3">
         <h2 className="eyebrow">Registados</h2>
@@ -191,6 +193,7 @@ export default async function RendimentosPage() {
                     sempre registar, não corrigir. */}
                 <div className="mt-1">
                   <IncomeForm
+                    hoje={hoje}
                     existente={{
                       id: i.id,
                       kind: i.kind,

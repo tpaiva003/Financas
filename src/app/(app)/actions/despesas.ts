@@ -7,20 +7,57 @@ import { getSpaceContext } from "@/lib/space";
 import { normalizeAmount } from "@/lib/form-helpers";
 import { ESCRITA_CONGELADA } from "@/lib/congelamento";
 import { getRepository } from "@/lib/data";
-import { uploadReceipt } from "@/lib/services/receipts-service";
+import type { AvisoRecibo } from "@/lib/aviso-recibo";
+import {
+  discardReceipt,
+  TipoDeReciboRecusado,
+  uploadReceipt,
+} from "@/lib/services/receipts-service";
 import { extractRecibo } from "@/lib/services/recibo-service";
 import { readPdfText } from "@/lib/import/read-file";
-import { toCents, classify } from "@/lib/domain";
-import { buildSplit, semEspaco } from "./_partilhado";
+import { naoCabeNoEnvio } from "@/lib/limites-envio.mjs";
+import { hojeEmPortugal, toCents, classify } from "@/lib/domain";
+import { buildSplit, categoriaInvalida, semEspaco } from "./_partilhado";
 import type { ActionState } from "./_tipos";
 
-async function handleReceipt(expenseId: string, spaceId: string, formData: FormData) {
+/**
+ * Junta o recibo a uma despesa **já gravada**, e diz o que falhou.
+ *
+ * Nunca atira: a despesa está gravada, e um erro aqui fazia a pessoa repeti-la.
+ */
+async function handleReceipt(
+  expenseId: string,
+  ctx: Awaited<ReturnType<typeof getSpaceContext>>,
+  formData: FormData,
+): Promise<AvisoRecibo | null> {
+  let enviado: string | null = null;
   try {
-    const path = await uploadReceipt(expenseId, spaceId, formData.get("receipt"));
-    if (path) await getRepository().setReceiptPath(expenseId, spaceId, path);
-  } catch {
-    // upload de recibo falhou: não bloqueia a gravação da despesa
+    enviado = await uploadReceipt(expenseId, ctx.space.id, formData.get("receipt"));
+    if (enviado) await getRepository().setReceiptPath(expenseId, ctx.space.id, enviado);
+    return null;
+  } catch (e) {
+    if (!enviado) return e instanceof TipoDeReciboRecusado ? "recibo-tipo" : "recibo-falhou";
   }
+  // O ficheiro subiu e a ligação deu erro. A resposta pode ter-se perdido depois
+  // de gravar, por isso confirma-se: só se apaga o que se sabe estar solto.
+  try {
+    const despesa = await despesaVisivel(ctx, expenseId);
+    if (despesa?.receiptPath === enviado) return null;
+    if (despesa) await discardReceipt(enviado);
+  } catch {
+    // Na dúvida fica um ficheiro a mais, e não um recibo a menos.
+  }
+  return "recibo-falhou";
+}
+
+/**
+ * Para onde se vai depois de gravar. Se o recibo falhou, é para a edição da
+ * própria despesa: é lá que se junta outra vez, sem criar uma segunda. Quem só
+ * submete não edita, e fica na lista.
+ */
+function depoisDeGravar(id: string, aviso: AvisoRecibo | null, podeEditar: boolean): string {
+  if (!aviso) return "/despesas";
+  return podeEditar ? `/despesas/${id}/editar?aviso=${aviso}` : `/despesas?aviso=${aviso}`;
 }
 
 /** O que a leitura de um recibo devolve ao formulário. Nada disto está gravado. */
@@ -40,7 +77,6 @@ export interface ReciboPreviewState {
 }
 
 const RECIBO_IMAGENS = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
-const RECIBO_MAX_BYTES = 8 * 1024 * 1024;
 
 /**
  * Lê o recibo e PROPÕE a despesa — não grava nada.
@@ -59,11 +95,10 @@ export async function previewReceiptAction(
   if (!(file instanceof File) || file.size === 0) {
     return { error: "Escolhe primeiro a fotografia do recibo." };
   }
-  if (file.size > RECIBO_MAX_BYTES) {
-    return { error: "O ficheiro é grande de mais (máximo 8 MB)." };
-  }
+  const grande = naoCabeNoEnvio([file]);
+  if (grande) return { error: grande };
 
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = hojeEmPortugal();
   let entrada: import("@/lib/services/recibo-service").ReciboInput;
   if ((RECIBO_IMAGENS as readonly string[]).includes(file.type)) {
     const bytes = Buffer.from(await file.arrayBuffer());
@@ -148,6 +183,8 @@ export async function createExpenseAction(
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   const data = parsed.data;
   if (!memberIds.includes(data.payerId)) return { error: "Pagador inválido." };
+  const semCategoria = await categoriaInvalida(ctx.space.id, data.categoryId);
+  if (semCategoria) return { error: semCategoria };
 
   /**
    * O `approverId` deixou de se pedir: era um campo que prometia um controlo
@@ -185,14 +222,26 @@ export async function createExpenseAction(
     approverId,
     submittedBy: isSubmitter ? ctx.viewerMemberId : null,
   });
-  await handleReceipt(created.id, ctx.space.id, formData);
+  const aviso = await handleReceipt(created.id, ctx, formData);
 
   revalidatePath("/dashboard");
   revalidatePath("/despesas");
-  redirect("/despesas");
+  redirect(depoisDeGravar(created.id, aviso, !isSubmitter));
 }
 
 // ---- Aprovação de despesas submetidas -------------------------------------
+
+/**
+ * A despesa, mas só se esta pessoa a puder ver.
+ *
+ * O `space_id` na escrita prova que a despesa é do ambiente; não prova que seja
+ * da conta de quem pede. Uma despesa pessoal que o dono não partilhou não
+ * existe para mais ninguém, e o que não se vê também não se edita, não se
+ * aprova nem se apaga. É a mesma leitura que a página de edição já faz.
+ */
+async function despesaVisivel(ctx: Awaited<ReturnType<typeof getSpaceContext>>, id: string) {
+  return getRepository().getExpense(id, ctx.space.id, ctx.viewerMemberId);
+}
 
 export async function approveExpenseAction(formData: FormData): Promise<void> {
   const ctx = await getSpaceContext();
@@ -200,6 +249,8 @@ export async function approveExpenseAction(formData: FormData): Promise<void> {
   if (ctx.congelado) return;
   const id = String(formData.get("id") ?? "");
   if (!id) return;
+  // Só o que foi submetido e ainda espera: o resto não passa por aqui.
+  if ((await despesaVisivel(ctx, id))?.approvalStatus !== "pending") return;
   await getRepository().setExpenseApproval(id, ctx.space.id, "approved");
   revalidatePath("/dashboard");
   revalidatePath("/despesas");
@@ -213,6 +264,8 @@ export async function rejectExpenseAction(formData: FormData): Promise<void> {
   if (ctx.congelado) return;
   const id = String(formData.get("id") ?? "");
   if (!id) return;
+  // Só o que foi submetido e ainda espera: o resto não passa por aqui.
+  if ((await despesaVisivel(ctx, id))?.approvalStatus !== "pending") return;
   await getRepository().setExpenseApproval(id, ctx.space.id, "rejected");
   revalidatePath("/dashboard");
   revalidatePath("/despesas");
@@ -230,6 +283,8 @@ export async function updateExpenseAction(
   const memberIds = ctx.fullMembers.map((m) => m.id);
   const id = String(formData.get("id") ?? "");
   if (!id) return { error: "Despesa inválida." };
+  const existente = await despesaVisivel(ctx, id);
+  if (!existente) return { error: "Despesa não encontrada." };
 
   const parsed = expenseSchema.safeParse({
     description: formData.get("description"),
@@ -246,11 +301,20 @@ export async function updateExpenseAction(
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   const data = parsed.data;
   if (!memberIds.includes(data.payerId)) return { error: "Pagador inválido." };
+  const semCategoria = await categoriaInvalida(ctx.space.id, data.categoryId);
+  if (semCategoria) return { error: semCategoria };
 
   const amountCents = toCents(data.amount);
   const built = buildSplit(data, memberIds, amountCents);
   if ("error" in built) return { error: built.error };
   const split = built.split;
+
+  // Uma pessoal que o dono tornou visível continua a ser dele depois de outra
+  // pessoa a corrigir. E é o dono que decide se se vê (REQ-PRIV-2).
+  const deOutraPessoa =
+    existente.kind === "personal" && existente.ownerId !== ctx.viewerMemberId;
+  const donoDaPessoal = deOutraPessoa ? existente.ownerId : ctx.viewerMemberId;
+  const visivel = deOutraPessoa ? existente.visibleToPartner : data.visibleToPartner;
 
   await getRepository().updateExpense(id, ctx.space.id, {
     description: data.description,
@@ -260,15 +324,15 @@ export async function updateExpenseAction(
     payerId: data.payerId,
     kind: data.kind,
     split,
-    ownerId: data.kind === "personal" ? ctx.viewerMemberId : data.payerId,
-    visibleToPartner: data.kind === "personal" ? Boolean(data.visibleToPartner) : false,
+    ownerId: data.kind === "personal" ? donoDaPessoal : data.payerId,
+    visibleToPartner: data.kind === "personal" ? Boolean(visivel) : false,
   });
-  await handleReceipt(id, ctx.space.id, formData);
+  const aviso = await handleReceipt(id, ctx, formData);
 
   revalidatePath("/dashboard");
   revalidatePath("/despesas");
   revalidatePath("/saldo");
-  redirect("/despesas");
+  redirect(depoisDeGravar(id, aviso, true));
 }
 
 export async function deleteExpenseAction(formData: FormData): Promise<void> {
@@ -277,6 +341,7 @@ export async function deleteExpenseAction(formData: FormData): Promise<void> {
   if (ctx.congelado) return;
   const id = String(formData.get("id") ?? "");
   if (!id) return;
+  if (!(await despesaVisivel(ctx, id))) return;
   await getRepository().softDeleteExpense(id, ctx.space.id, ctx.user.id);
   revalidatePath("/dashboard");
   revalidatePath("/despesas");
