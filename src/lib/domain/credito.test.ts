@@ -350,3 +350,36 @@ describe("buildCreditoPlano", () => {
     });
   });
 });
+
+describe("a taxa muda num dia que não é o da prestação", () => {
+  it("não perde a prestação do mês partido ao meio", () => {
+    const plano = buildCreditoPlano({
+      balanceCents: 500_000,
+      startDate: "2026-01-15",
+      maturityDate: "2026-06-15",
+      periods: [
+        { startsOn: "2026-01-15", kind: "fixa", ratePct: 3 },
+        { startsOn: "2026-03-01", kind: "fixa", ratePct: 4 },
+      ],
+      indexanteRates: {},
+    });
+    // De janeiro a junho são cinco: davam 1 + 3.
+    expect(plano.tramos.map((t) => t.months)).toEqual([2, 3]);
+    expect(plano.tramos.at(-1)!.closingBalanceCents).toBe(0);
+  });
+
+  it("um último período mais curto do que um mês não deixa cêntimos por pagar", () => {
+    const plano = buildCreditoPlano({
+      balanceCents: 1_000_001,
+      startDate: "2026-01-15",
+      maturityDate: "2027-01-15",
+      periods: [
+        { startsOn: "2026-01-15", kind: "fixa", ratePct: 3 },
+        { startsOn: "2027-01-01", kind: "fixa", ratePct: 4 },
+      ],
+      indexanteRates: {},
+    });
+    expect(plano.tramos).toHaveLength(1);
+    expect(plano.tramos[0]).toMatchObject({ months: 12, closingBalanceCents: 0 });
+  });
+});

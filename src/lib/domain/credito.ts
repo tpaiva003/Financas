@@ -206,7 +206,15 @@ export function buildCreditoPlano(input: {
 
     const seguinte = ordenados[k + 1];
     const fim = seguinte && seguinte.startsOn < maturidade ? seguinte.startsOn : maturidade;
-    const mesesTramo = monthsBetween(inicio, fim);
+    /**
+     * Os meses do troço são os que faltam até à maturidade, menos os que faltam
+     * depois dele. Contá-los entre as duas datas perdia o mês partido ao meio
+     * quando a taxa muda num dia que não é o da prestação: de 15/01 a 15/06 são
+     * cinco, e com uma mudança a 01/03 contavam-se um mais três.
+     */
+    const mesesAteMaturidade = monthsBetween(inicio, maturidade);
+    const mesesDepois = monthsBetween(fim, maturidade);
+    const mesesTramo = mesesAteMaturidade - mesesDepois;
     if (mesesTramo <= 0) continue;
 
     const taxa = effectiveRatePct(p, input.indexanteRates);
@@ -223,13 +231,12 @@ export function buildCreditoPlano(input: {
 
     // A prestação recalcula-se sobre o que falta pagar e os meses que faltam
     // ATÉ À MATURIDADE — é isso que o banco faz, e é o que cria o degrau.
-    const mesesAteMaturidade = monthsBetween(inicio, maturidade);
     const pagamento = prestacaoAnuidadeCents(saldo, taxa, mesesAteMaturidade);
 
     const abertura = saldo;
     let jurosTramo = 0;
     const i = taxa / 100 / 12;
-    const ateAoFim = fim === maturidade;
+    const ateAoFim = mesesDepois === 0;
 
     for (let m = 0; m < mesesTramo && saldo > 0; m++) {
       const juro = Math.round(saldo * i);
