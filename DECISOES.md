@@ -3319,3 +3319,27 @@ das funções são os mesmos, carácter a carácter. A regra daqui para a frente
   `"use server"`; se for puro e só tratar texto, para `lib/form-helpers.ts`.
 - **O `ActionState`** vem de `actions/_tipos.ts`, que não importa nada, para os
   componentes de cliente o usarem sem puxar código de servidor.
+
+### O que uma action confirma, além do ambiente
+
+O `space_id` em cada consulta prova que a linha é do ambiente. Não prova o
+resto, e o resto confirma-se na action:
+
+- **Uma despesa pessoal é do dono também na escrita.** Editar, apagar, confirmar
+  e aprovar passam pela mesma leitura que a esconde na lista. Se o dono a tornou
+  visível, outra pessoa ainda a pode corrigir (já podia), mas não fica com ela
+  nem decide se se vê.
+- **A aprovação só toca no que está à espera de aprovação.**
+- **A categoria gravada é do ambiente ou das padrão** (`categoriaInvalida`), como
+  já acontecia ao pagador e à divisão.
+- **Acertos e transferências de saldo são entre participantes plenos**, nos dois
+  ambientes que a transferência toca.
+- **O papel vale por ambiente.** O resumo do chat salta aqueles onde a pessoa só
+  submete, e o saldo que leva conta só os plenos, como o ecrã.
+- **Revogar a submissão só apaga a conta que não serve para mais nada.**
+- **Usar uma ligação de recuperação gasta as outras** da mesma conta.
+- **O CSV sai com o texto marcado como texto**, e um recibo que não seja
+  fotografia nem PDF guarda-se como ficheiro para descarregar.
+
+Guardam-no `despesas-privadas.test.ts` e `fronteiras-das-actions.test.ts`, que
+correm contra o `lib/space` verdadeiro: só a sessão é fingida.
