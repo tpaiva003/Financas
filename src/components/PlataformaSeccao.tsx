@@ -46,7 +46,7 @@ export function PlataformaSeccao({
         </span>
         <span className="flex shrink-0 items-center gap-2">
           {resumo ? (
-            <span className="font-mono text-[11px] tnum text-fg-muted">{resumo}</span>
+            <span className="font-mono text-[0.6875rem] tnum text-fg-muted">{resumo}</span>
           ) : null}
           <span
             aria-hidden="true"

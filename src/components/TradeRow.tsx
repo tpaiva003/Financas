@@ -131,7 +131,7 @@ export function TradeRow({
               </span>
             ) : null}
           </p>
-          <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-fg-faint">
+          <p className="mt-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
             {fmtDate(t.date)}
             {t.currency && t.originalAmountCents && t.fxRate
               ? ` · ${decimal(t.originalAmountCents)} ${t.currency} a ${formatRate(t.fxRate)}`
@@ -140,7 +140,7 @@ export function TradeRow({
           {t.notes ? <p className="mt-1 text-xs text-fg-faint">{t.notes}</p> : null}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 apertado:flex-wrap">
           <span className="text-right">
             <span className={`block font-mono text-sm tnum ${entrada ? "text-fg" : "text-credit"}`}>
               {entrada ? "" : "+"}
@@ -154,7 +154,7 @@ export function TradeRow({
             */}
             {lucro ? (
               <span
-                className={`block font-mono text-[11px] tnum ${lucro.gainCents >= 0 ? "text-credit" : "text-debt"}`}
+                className={`block font-mono text-[0.6875rem] tnum ${lucro.gainCents >= 0 ? "text-credit" : "text-debt"}`}
                 /* O balão é a única coisa aqui que o CSS não alcança: com os
                    valores tapados, dizia as unidades E o que valem hoje. */
                 title={

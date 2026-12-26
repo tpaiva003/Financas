@@ -52,7 +52,7 @@ export default async function AcertosPage() {
         ) : (
           <ul className="space-y-1.5">
             {transfers.map((t, i) => (
-              <li key={i} className="text-[15px] text-fg-muted">
+              <li key={i} className="text-[0.9375rem] text-fg-muted">
                 <span className="font-medium text-fg">{nameOf(t.fromUserId)}</span> paga{" "}
                 <span className="font-mono tnum text-fg"><span className="dinheiro">{formatCents(t.amountCents)}</span></span> a{" "}
                 <span className="font-medium text-fg">{nameOf(t.toUserId)}</span>
@@ -101,15 +101,15 @@ export default async function AcertosPage() {
               <li key={s.id} className="row">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-hair bg-panel2/50">↪</span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[15px] font-medium text-fg">
+                  <p className="truncate text-[0.9375rem] font-medium text-fg">
                     {nameOf(s.fromUserId)} → {nameOf(s.toUserId)}
                   </p>
-                  <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-fg-faint">
+                  <p className="mt-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
                     {new Date(s.date).toLocaleDateString("pt-PT")}
                     {s.note ? ` · ${s.note}` : ""}
                   </p>
                 </div>
-                <div className="shrink-0 font-mono text-[15px] tnum text-fg">
+                <div className="shrink-0 font-mono text-[0.9375rem] tnum text-fg">
                   <span className="dinheiro">{formatCents(s.amountCents, s.currency)}</span>
                 </div>
               </li>

@@ -172,7 +172,7 @@ export default async function PlataformaPage() {
       >
         <div className="space-y-6">
           <div>
-            <h3 className="label">Dar acesso a alguém</h3>
+            <h2 className="label">Dar acesso a alguém</h2>
             <p className="mb-3 text-sm text-fg-muted">
               Cria uma conta independente com ambiente próprio. A pessoa entra
               com o email indicado e define a palavra-chave na primeira entrada.
@@ -220,11 +220,11 @@ export default async function PlataformaPage() {
                       </p>
                     </div>
                     {w.invitedAt ? (
-                      <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-credit">
+                      <span className="shrink-0 font-mono text-[0.625rem] uppercase tracking-wide text-credit">
                         convidada {w.invitedAt.slice(0, 10)}
                       </span>
                     ) : (
-                      <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-fg-faint">
+                      <span className="shrink-0 font-mono text-[0.625rem] uppercase tracking-wide text-fg-faint">
                         à espera
                       </span>
                     )}
@@ -333,7 +333,7 @@ function Funcionalidades({
             <li key={f.id}>
               <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
                 <span className={f.spaces === 0 ? "text-fg-faint" : "text-fg"}>{f.label}</span>
-                <span className="shrink-0 font-mono text-[11px] tnum text-fg-faint">
+                <span className="shrink-0 font-mono text-[0.6875rem] tnum text-fg-faint apertado:shrink">
                   {f.spaces === 0 ? (
                     "ninguém"
                   ) : (
@@ -405,7 +405,7 @@ function Crescimento({ c }: { c: CrescimentoData }) {
             <p className="text-xs text-fg-muted">
               {j.ambientesAtivos === 1 ? "ambiente ativo" : "ambientes ativos"}
             </p>
-            <p className="mt-2 font-mono text-[11px] tnum text-fg-faint">
+            <p className="mt-2 font-mono text-[0.6875rem] tnum text-fg-faint">
               +{j.contasNovas} {j.contasNovas === 1 ? "conta" : "contas"} · +{j.ambientesNovos}{" "}
               {j.ambientesNovos === 1 ? "ambiente" : "ambientes"} · {j.registosNovos}{" "}
               {j.registosNovos === 1 ? "registo" : "registos"}
@@ -510,11 +510,11 @@ function SpaceRow({ space, cutoff }: { space: SpaceSummary; cutoff: string }) {
           {space.name}
           {active ? <span className="chip border-credit/30 text-credit">ativo</span> : null}
         </p>
-        <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-fg-faint">
+        <p className="mt-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
           criado a {fmt(space.createdAt)}
         </p>
       </div>
-      <div className="flex shrink-0 items-center gap-4 font-mono text-xs tnum text-fg-muted">
+      <div className="flex shrink-0 items-center gap-4 apertado:shrink apertado:flex-wrap font-mono text-xs tnum text-fg-muted">
         <span title="Participantes">{space.memberCount} 👤</span>
         <span title="Despesas registadas">{space.expenseCount} desp.</span>
         <span title="Data da despesa mais recente" className="text-fg-faint">

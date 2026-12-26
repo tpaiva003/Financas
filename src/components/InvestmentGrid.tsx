@@ -169,7 +169,7 @@ export function InvestmentGrid({ items }: { items: InvestmentCardData[] }) {
             id="inv-ordem"
             value={ordem}
             onChange={(e) => setOrdem(e.target.value as OrdemId)}
-            className="select h-9 w-auto text-sm"
+            className="select h-9 w-auto max-w-full text-sm"
           >
             {ORDENS.map((o) => (
               <option key={o.id} value={o.id}>
@@ -185,7 +185,7 @@ export function InvestmentGrid({ items }: { items: InvestmentCardData[] }) {
                 id="inv-bolsa"
                 value={bolsa}
                 onChange={(e) => setBolsa(e.target.value)}
-                className="select h-9 w-auto text-sm"
+                className="select h-9 w-auto max-w-full text-sm"
               >
                 <option value={TODAS}>Todas as bolsas</option>
                 {bolsas.map(([b, n]) => (

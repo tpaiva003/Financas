@@ -73,7 +73,7 @@ export function RemoverInvestimento({
         <input type="hidden" name="id" value={id} />
         <Apagar />
         {state.error ? (
-          <span role="alert" className="text-[11px] text-debt">
+          <span role="alert" className="text-[0.6875rem] text-debt">
             {state.error}
           </span>
         ) : null}

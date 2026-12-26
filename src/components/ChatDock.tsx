@@ -73,10 +73,17 @@ export function ChatDock() {
   const [state, enviar] = useFormState(conversarAction, vazio);
   const pathname = usePathname();
   const campo = useRef<HTMLTextAreaElement>(null);
+  const botao = useRef<HTMLButtonElement>(null);
   const fundo = useRef<HTMLDivElement>(null);
 
   const mensagens = state.mensagens ?? [];
   const porResponder = mensagens.length > 0 && mensagens[mensagens.length - 1]!.role === "user";
+
+  /** Fecha e devolve o foco a quem abriu: o painel leva-o consigo ao sair. */
+  function fechar() {
+    setAberto(false);
+    botao.current?.focus();
+  }
 
   // Limpar o campo e descer ao fim quando a conversa cresce.
   useEffect(() => {
@@ -87,8 +94,11 @@ export function ChatDock() {
   // Fechar com Escape é o que toda a gente tenta primeiro num painel destes.
   useEffect(() => {
     if (!aberto) return;
+    // Quem abre isto vai escrever. E sem o foco cá dentro, com teclado era
+    // preciso percorrer a página toda para chegar ao painel que se abriu.
+    campo.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setAberto(false);
+      if (e.key === "Escape") fechar();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -101,11 +111,12 @@ export function ChatDock() {
         botões redondos empilhados, o de baixo é o que se usa mais vezes.
       */}
       <button
+        ref={botao}
         type="button"
         onClick={() => setAberto((v) => !v)}
         aria-expanded={aberto}
         aria-controls="chat-dock"
-        className="fixed bottom-[10.5rem] right-5 z-30 flex h-12 w-12 items-center justify-center rounded-full border border-hair bg-panel text-fg shadow-glow transition hover:scale-105 active:scale-95 sm:bottom-[7rem]"
+        className="fixed bottom-[min(10.5rem,190px)] right-5 z-30 flex h-[min(3rem,56px)] w-[min(3rem,56px)] items-center justify-center rounded-full border border-hair bg-panel text-fg shadow-glow transition hover:scale-105 active:scale-95 sm:bottom-[7rem]"
         title="Perguntar sobre as tuas contas"
       >
         <span className="sr-only">Perguntar sobre as tuas contas</span>
@@ -126,7 +137,7 @@ export function ChatDock() {
           <div className="flex items-start justify-between gap-3 border-b border-hair px-4 py-3">
             <div className="min-w-0">
               <p className="eyebrow">Pergunta o que quiseres</p>
-              <p className="mt-0.5 text-[11px] leading-snug text-fg-faint">
+              <p className="mt-0.5 text-[0.6875rem] leading-snug text-fg-faint">
                 Vê as tuas contas todas: despesas, saldos, património, dívidas,
                 em todos os ambientes a que tens acesso. Os números são os que a
                 app calculou; aqui só se explicam. A conversa não fica guardada.
@@ -134,7 +145,7 @@ export function ChatDock() {
             </div>
             <button
               type="button"
-              onClick={() => setAberto(false)}
+              onClick={fechar}
               className="btn-ghost shrink-0 px-2 text-xs"
             >
               Fechar

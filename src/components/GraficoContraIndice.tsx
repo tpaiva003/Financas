@@ -89,7 +89,7 @@ export function GraficoContraIndice({
         />
       </svg>
 
-      <div className="flex justify-between font-mono text-[10px] text-fg-faint">
+      <div className="flex justify-between font-mono text-[0.625rem] text-fg-faint">
         <span>{mesLabel(pontos[0]!.mes)}</span>
         <span>{mesLabel(ultimo.mes)}</span>
       </div>

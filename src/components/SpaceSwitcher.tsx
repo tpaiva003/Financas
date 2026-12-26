@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { setCurrentSpaceAction } from "@/app/(app)/actions/ambientes";
+import { usePainelSuspenso } from "./usePainelSuspenso";
 
 interface SpaceOpt {
   id: string;
@@ -18,43 +18,38 @@ export function SpaceSwitcher({
   currentId: string;
   currentName: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const { aberto: open, setAberto: setOpen, caixa, botao, aoPerderFoco } = usePainelSuspenso();
 
   return (
-    <div className="relative min-w-0">
+    <div ref={caixa} className="relative min-w-0 apertado:order-last apertado:w-full" onBlur={aoPerderFoco}>
       <button
+        ref={botao}
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex min-w-0 items-center gap-1.5 rounded-full border border-hair px-3 py-1.5 text-sm text-fg transition hover:border-fg/30"
-        aria-haspopup="menu"
+        className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-hair px-3 py-1.5 text-sm text-fg transition hover:border-fg/30"
         aria-expanded={open}
+        aria-controls="menu-ambientes"
+        aria-label={`Ambiente: ${currentName}`}
       >
-        <span className="max-w-[9rem] truncate">{currentName}</span>
+        <span className="max-w-[9rem] truncate apertado:max-w-full">{currentName}</span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
           <path d="M6 9l6 6 6-6" />
         </svg>
       </button>
 
       {open ? (
-        <>
-          <button
-            type="button"
-            aria-hidden
-            tabIndex={-1}
-            className="fixed inset-0 z-30 cursor-default"
-            onClick={() => setOpen(false)}
-          />
-          <div role="menu" className="menu absolute left-0 z-40 mt-2 w-60">
+          <div id="menu-ambientes" className="menu absolute left-0 z-40 mt-2 w-60">
             <p className="eyebrow px-3 pb-1.5 pt-2">Ambientes</p>
             {spaces.map((s) => (
               <form action={setCurrentSpaceAction} key={s.id}>
                 <input type="hidden" name="spaceId" value={s.id} />
                 <button
                   type="submit"
+                  aria-current={s.id === currentId ? "true" : undefined}
                   className={`menu-item ${s.id === currentId ? "text-fg" : ""}`}
                 >
                   <span className="truncate">{s.name}</span>
-                  {s.id === currentId ? <span className="text-credit">✓</span> : null}
+                  {s.id === currentId ? <span aria-hidden className="text-credit">✓</span> : null}
                 </button>
               </form>
             ))}
@@ -66,7 +61,6 @@ export function SpaceSwitcher({
               + Novo ambiente
             </Link>
           </div>
-        </>
       ) : null}
     </div>
   );

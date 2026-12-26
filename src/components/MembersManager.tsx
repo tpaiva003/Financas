@@ -103,18 +103,18 @@ function MemberRow({
     <li className="px-4 py-3">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-hair font-mono text-[11px] text-fg">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-hair font-mono text-[0.6875rem] text-fg">
             {member.name.charAt(0)}
           </span>
           <div className="min-w-0">
-            <p className="truncate text-[15px] text-fg">{member.name}</p>
-            {member.email ? <p className="truncate font-mono text-[11px] text-fg-faint">{member.email}</p> : null}
+            <p className="truncate text-[0.9375rem] text-fg">{member.name}</p>
+            {member.email ? <p className="truncate font-mono text-[0.6875rem] text-fg-faint">{member.email}</p> : null}
             {inviteEmail && !member.linkedUserId ? (
-              <p className="truncate text-[11px] text-fg-muted">
+              <p className="truncate text-[0.6875rem] text-fg-muted">
                 Convite enviado para {inviteEmail}, à espera do aceite.
               </p>
             ) : null}
-            {delState.error ? <p role="alert" className="mt-0.5 text-[11px] text-debt">{delState.error}</p> : null}
+            {delState.error ? <p role="alert" className="mt-0.5 text-[0.6875rem] text-debt">{delState.error}</p> : null}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -163,7 +163,7 @@ function MemberRow({
       {accounts.length > 0 && member.role !== "submitter" ? (
         <form action={linkAction} className="mt-2 flex flex-wrap items-center gap-2">
           <input type="hidden" name="memberId" value={member.id} />
-          <label className="font-mono text-[10px] uppercase tracking-[0.1em] text-fg-faint" htmlFor={`acc-${member.id}`}>
+          <label className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-fg-faint" htmlFor={`acc-${member.id}`}>
             Conta
           </label>
           <select
@@ -187,9 +187,9 @@ function MemberRow({
           </select>
           <LinkButton />
           {linkState.error ? (
-            <span role="alert" className="text-[11px] text-debt">{linkState.error}</span>
+            <span role="alert" className="text-[0.6875rem] text-debt">{linkState.error}</span>
           ) : null}
-          {linkState.ok ? <span className="text-[11px] text-credit">Associada.</span> : null}
+          {linkState.ok ? <span className="text-[0.6875rem] text-credit">Associada.</span> : null}
         </form>
       ) : null}
 

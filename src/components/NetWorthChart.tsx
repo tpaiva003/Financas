@@ -261,7 +261,7 @@ export function NetWorthChart({
         e não há salto de altura ao passar o rato.
       */}
       {linhasPorTipo.length > 0 ? (
-        <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-fg-faint">
+        <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.6875rem] text-fg-faint">
           {linhasPorTipo.map((l) => (
             <span key={l.id} className="flex items-center gap-1.5">
               <span
@@ -276,7 +276,7 @@ export function NetWorthChart({
       ) : null}
 
       {linhasIndice.length > 0 ? (
-        <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-fg-faint">
+        <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.6875rem] text-fg-faint">
           {linhasIndice.map((l, k) => (
             <span key={l.id} className="flex items-center gap-1.5">
               <span
@@ -300,7 +300,7 @@ export function NetWorthChart({
         const anterior = i > 0 ? points[i - 1] : null;
         const delta = anterior ? p.netCents - anterior.netCents : null;
         return (
-          <p className="mb-2 flex flex-wrap items-baseline gap-x-2 text-xs">
+          <p aria-live="polite" className="mb-2 flex flex-wrap items-baseline gap-x-2 text-xs">
             <span className="font-mono uppercase tracking-[0.04em] text-fg-faint">
               {p.label}
             </span>
@@ -313,7 +313,7 @@ export function NetWorthChart({
             ) : null}
             {p.estimado ? <span className="text-fg-faint">reconstruído</span> : null}
             {sobre === null ? (
-              <span className="text-fg-faint">(passa o rato pelo gráfico)</span>
+              <span className="text-fg-faint">(passa pelo gráfico, ou usa as setas)</span>
             ) : null}
           </p>
         );
@@ -324,7 +324,17 @@ export function NetWorthChart({
         preserveAspectRatio="none"
         className="h-40 w-full overflow-visible"
         role="img"
-        aria-label={`Património líquido de ${points[0]!.label} a ${points.at(-1)!.label}`}
+        aria-label={`Património líquido de ${points[0]!.label} a ${points.at(-1)!.label}. As setas percorrem os meses.`}
+        // Os valores mês a mês só se viam com o rato ou com o dedo.
+        tabIndex={0}
+        onKeyDown={(e) => {
+          const passo = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+          if (passo === 0) return;
+          e.preventDefault();
+          const fim = points.length - 1;
+          setSobre((i) => Math.min(fim, Math.max(0, (i ?? (passo > 0 ? -1 : fim)) + passo)));
+        }}
+        onBlur={() => setSobre(null)}
         onMouseLeave={() => setSobre(null)}
         onPointerLeave={() => setSobre(null)}
       >
@@ -459,14 +469,14 @@ export function NetWorthChart({
         })}
       </svg>
 
-      <div className="mt-2 flex justify-between font-mono text-[10px] uppercase tracking-[0.04em] text-fg-faint">
+      <div className="mt-2 flex justify-between font-mono text-[0.625rem] uppercase tracking-[0.04em] text-fg-faint">
         <span>{points[0]!.label}</span>
         {points.length > 2 ? <span>{points[Math.floor(points.length / 2)]!.label}</span> : null}
         <span>{points.at(-1)!.label}</span>
       </div>
 
       {temEstimado ? (
-        <p className="mt-2 text-[11px] leading-snug text-fg-faint">
+        <p className="mt-2 text-[0.6875rem] leading-snug text-fg-faint">
           <span className="mr-1 inline-block h-[2px] w-4 border-t-2 border-dashed border-fg-faint align-middle" />
           A parte a tracejado é <span className="text-fg-muted">reconstruída</span>, não
           medida: os investimentos saem dos teus movimentos e das cotações, o
@@ -481,7 +491,7 @@ export function NetWorthChart({
       ) : null}
 
       {mostraZero ? (
-        <p className="mt-2 text-[11px] leading-snug text-fg-faint">
+        <p className="mt-2 text-[0.6875rem] leading-snug text-fg-faint">
           O tracejado horizontal é o zero: abaixo dele, as dívidas ainda são mais
           do que os bens.
         </p>

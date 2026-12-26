@@ -36,7 +36,7 @@ export function AccountRow({ account }: { account: AppUser }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-fg">{account.name}</p>
-          <p className="mt-0.5 font-mono text-[11px] text-fg-faint">{account.email}</p>
+          <p className="mt-0.5 font-mono text-[0.6875rem] text-fg-faint">{account.email}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

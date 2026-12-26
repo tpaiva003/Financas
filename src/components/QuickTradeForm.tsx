@@ -160,14 +160,14 @@ export function QuickTradeForm({
         <button
           type="button"
           onClick={() => setValor((sugestao / 100).toFixed(2).replace(".", ","))}
-          className="text-[11px] text-fg-muted underline underline-offset-2 hover:text-fg"
+          className="text-[0.6875rem] text-fg-muted underline underline-offset-2 hover:text-fg"
         >
           Usar <span className="dinheiro">{formatCents(sugestao)}</span>, à cotação de hoje
         </button>
       ) : null}
 
       {vendeAMais ? (
-        <p className="text-[11px] leading-snug text-debt">
+        <p className="text-[0.6875rem] leading-snug text-debt">
           <span className="so-aberto">Só há {maxQuantity} unidades registadas.</span>
           <span className="so-privado">Estás a vender mais do que está registado.</span>{" "}
           Se vendeste mais, falta uma compra por lançar, e sem ela a mais-valia
@@ -176,12 +176,12 @@ export function QuickTradeForm({
       ) : null}
 
       {state.error ? (
-        <p role="alert" className="text-[11px] leading-snug text-debt">{state.error}</p>
+        <p role="alert" className="text-[0.6875rem] leading-snug text-debt">{state.error}</p>
       ) : null}
 
       <Submit vender={vender} />
 
-      <p className="text-[11px] leading-snug text-fg-faint">
+      <p className="text-[0.6875rem] leading-snug text-fg-faint">
         Dividendos, comissões e moeda estrangeira ficam no investimento, que é
         onde se pode conferir o câmbio.
       </p>

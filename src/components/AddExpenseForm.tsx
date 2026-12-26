@@ -120,11 +120,11 @@ export function AddExpenseForm({
             value={amountStr}
             onChange={(e) => setAmountStr(e.target.value)}
             placeholder="0,00"
-            className="w-full border-0 bg-transparent p-0 font-display text-5xl font-semibold tracking-tight tnum text-fg placeholder:text-fg-faint/40 focus:outline-none focus:ring-0"
+            className="w-full border-0 bg-transparent p-0 font-display text-5xl font-semibold tracking-tight tnum text-fg placeholder:text-fg-faint/40 focus:outline-none focus:ring-0 focus-visible:shadow-[0_2px_0_0_rgb(var(--c-fg)/0.6)]"
           />
         </div>
         <p
-          className={`mt-2 font-mono text-[11px] uppercase tracking-[0.04em] ${
+          className={`mt-2 font-mono text-[0.6875rem] uppercase tracking-[0.04em] ${
             entrada ? "text-credit" : "text-fg-faint"
           }`}
         >

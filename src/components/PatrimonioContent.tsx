@@ -1066,7 +1066,7 @@ async function PortfolioReturnSection({
               de posições já vendidas. No resumo é o custo do que ainda se tem.
               Chamar "investido" às duas fazia o resumo e esta página parecerem
               contradizer-se. */}
-          <p className="mt-0.5 text-[11px] leading-snug text-fg-faint">
+          <p className="mt-0.5 text-[0.6875rem] leading-snug text-fg-faint">
             Todas as compras, incluindo as de posições já vendidas.
           </p>
         </div>
@@ -1086,7 +1086,7 @@ async function PortfolioReturnSection({
             está garantido.
           */}
           {ret.proceedsCents > 0 ? (
-            <p className="mt-0.5 text-[11px] leading-snug text-fg-faint">
+            <p className="mt-0.5 text-[0.6875rem] leading-snug text-fg-faint">
               Mais <span className="dinheiro">{formatCents(ret.proceedsCents)}</span> que já saíram em vendas, com{" "}
               <span className={ret.realizedGainCents >= 0 ? "text-credit" : "text-debt"}>
                 {ret.realizedGainCents >= 0 ? "+" : ""}
@@ -1228,7 +1228,7 @@ async function PortfolioReturnSection({
               ) : null}
               {/* "Valeu a pena?" está acima; isto responde a "e agora?". */}
               <JanelasContraIndice janelas={b.janelas} label={b.label} />
-              <p className="mt-0.5 text-[11px] text-fg-faint">
+              <p className="mt-0.5 text-[0.6875rem] text-fg-faint">
                 {b.description}
                 {b.symbol && b.lastDate
                   ? ` Cotação ${b.symbol}, fecho de ${new Date(`${b.lastDate}T00:00:00Z`).toLocaleDateString("pt-PT")}.`
@@ -1238,7 +1238,7 @@ async function PortfolioReturnSection({
                   mistura. Dizê-lo evita que uma diferença vinda do dólar seja
                   lida como se viesse do mercado. */}
               {b.comparison && b.currency && b.currency !== "EUR" ? (
-                <p className="mt-1 text-[11px] text-fg-muted">
+                <p className="mt-1 text-[0.6875rem] text-fg-muted">
                   Este está cotado em {b.currency}, por isso a diferença acima
                   inclui o câmbio e não é só mercado. É a alternativa que havia:
                   o equivalente em euros não deu cotações.
@@ -1261,7 +1261,7 @@ async function PortfolioReturnSection({
  */
 function ResumoDoGrupo({ resumo }: { resumo: ResumoDoTipo }) {
   return (
-    <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 font-mono text-[11px] tnum text-fg-faint">
+    <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 font-mono text-[0.6875rem] tnum text-fg-faint">
       <span>
         {resumo.quantos} {resumo.quantos === 1 ? "bem" : "bens"}
       </span>
@@ -1518,7 +1518,7 @@ function AssetRow({
         ) : (
           <p className="truncate text-sm font-medium text-fg">{a.name}</p>
         )}
-        <p className="mt-0.5 font-mono text-[11px] text-fg-faint">
+        <p className="mt-0.5 font-mono text-[0.6875rem] text-fg-faint">
           {isInvestment ? (
             <>
               {/* Com os valores tapados, as unidades saem e fica só por quanto
@@ -1542,7 +1542,7 @@ function AssetRow({
                   270 dólares no telemóvel e é esse número que quer reconhecer
                   aqui. Vai a seguir e mais apagado — o euro é que manda. */}
               {quoteOriginal && !quoteProblem ? (
-                <span className="text-fg-faint/70">
+                <span className="text-fg-faint">
                   {" · "}
                   {formatForeignCents(quoteOriginal.cents, quoteOriginal.currency)}
                 </span>
@@ -1627,7 +1627,7 @@ function AssetRow({
               menos?" — e evita a resposta errada, que seria alguém corrigir o
               valor para o dobro e passar a contar a casa toda. */}
           {quota < 1 ? (
-            <p className="font-mono text-[11px] tnum text-fg-faint">
+            <p className="font-mono text-[0.6875rem] tnum text-fg-faint">
               {quotaLabel} de <span className="dinheiro">{formatCents(assetTotalValueCents(a))}</span>
             </p>
           ) : null}
@@ -1639,13 +1639,13 @@ function AssetRow({
               parecer que a estimativa era o dobro do que é. A percentagem não
               muda com a quota — divide-se dos dois lados. */}
           {zonaCents !== null ? (
-            <p className="font-mono text-[11px] tnum text-fg-faint">
+            <p className="font-mono text-[0.6875rem] tnum text-fg-faint">
               zona: <span className="dinheiro">{formatCents(Math.round(zonaCents * quota))}</span>
               {zona ? ` (${zona.ratio >= 1 ? "+" : ""}${Math.round((zona.ratio - 1) * 100)}%)` : ""}
             </p>
           ) : null}
           {a.gainCents !== null ? (
-            <p className={`font-mono text-[11px] tnum ${a.gainCents >= 0 ? "text-credit" : "text-debt"}`}>
+            <p className={`font-mono text-[0.6875rem] tnum ${a.gainCents >= 0 ? "text-credit" : "text-debt"}`}>
               {a.gainCents >= 0 ? "+" : ""}
               <span className="dinheiro">{formatCents(a.gainCents)}</span>
               {a.gainPct !== null ? ` (${a.gainPct >= 0 ? "+" : ""}${Math.round(a.gainPct)}%)` : ""}

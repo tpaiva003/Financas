@@ -49,16 +49,16 @@ export default async function AprovacoesPage() {
             <li key={e.id} className="card p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-[15px] font-medium text-fg">{e.description}</p>
-                  <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-fg-faint">
+                  <p className="truncate text-[0.9375rem] font-medium text-fg">{e.description}</p>
+                  <p className="mt-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
                     {new Date(e.transactionDate).toLocaleDateString("pt-PT")} · {catName(e.categoryId)} · paga {nameOf(e.payerId)}
                   </p>
-                  <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-fg-faint">
+                  <p className="mt-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
                     submetida por {nameOf(e.submittedBy)}
                     {e.approverId ? ` · aprovador: ${nameOf(e.approverId)}` : ""}
                   </p>
                 </div>
-                <div className="shrink-0 font-mono text-[15px] tnum text-fg">
+                <div className="shrink-0 font-mono text-[0.9375rem] tnum text-fg">
                   <span className="dinheiro">{formatCents(e.amountCents, e.currency)}</span>
                 </div>
               </div>

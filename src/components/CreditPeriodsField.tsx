@@ -585,10 +585,10 @@ function BuscarEuribor({
         {aPedir ? "A ir buscar…" : "BCE"}
       </button>
       {estado?.nota ? (
-        <span className="basis-full text-[11px] leading-snug text-fg-faint">{estado.nota}</span>
+        <span className="basis-full text-[0.6875rem] leading-snug text-fg-faint">{estado.nota}</span>
       ) : null}
       {estado?.erro ? (
-        <span role="alert" className="basis-full text-[11px] leading-snug text-debt">
+        <span role="alert" className="basis-full text-[0.6875rem] leading-snug text-debt">
           {estado.erro} O campo continua a poder ser escrito à mão.
         </span>
       ) : null}

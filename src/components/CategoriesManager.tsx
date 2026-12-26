@@ -45,15 +45,15 @@ export function CategoriesManager({
         ) : null}
         <div className="flex items-end gap-2">
           <label className="w-12 shrink-0">
-            <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.06em] text-fg-faint">Ícone</span>
+            <span className="mb-1 block font-mono text-[0.625rem] uppercase tracking-[0.06em] text-fg-faint">Ícone</span>
             <input name="icon" maxLength={4} placeholder="🎉" className="input px-2 text-center" />
           </label>
           <label className="min-w-0 flex-1">
-            <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.06em] text-fg-faint">Nome</span>
+            <span className="mb-1 block font-mono text-[0.625rem] uppercase tracking-[0.06em] text-fg-faint">Nome</span>
             <input name="name" required maxLength={40} placeholder="Casamento" className="input" />
           </label>
           <label className="shrink-0">
-            <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.06em] text-fg-faint">Cor</span>
+            <span className="mb-1 block font-mono text-[0.625rem] uppercase tracking-[0.06em] text-fg-faint">Cor</span>
             <input name="color" type="color" defaultValue="#7c3aed" className="h-10 w-12 cursor-pointer rounded-lg border border-hair bg-panel2 p-1" />
           </label>
         </div>
@@ -62,7 +62,7 @@ export function CategoriesManager({
 
       {/* Categorias padrão (não editáveis) */}
       <div>
-        <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.06em] text-fg-faint">
+        <p className="mb-2 font-mono text-[0.625rem] uppercase tracking-[0.06em] text-fg-faint">
           Padrão (em todos os ambientes)
         </p>
         <div className="flex flex-wrap gap-1.5">

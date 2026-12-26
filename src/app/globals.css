@@ -18,7 +18,7 @@
     --c-hair2: rgba(255, 255, 255, 0.06);
     --c-fg: 243 242 238;
     --c-fg-muted: 163 162 156;
-    --c-fg-faint: 109 108 103;
+    --c-fg-faint: 131 130 124;
     --c-credit: 98 209 150;
     --c-debt: 240 116 111;
     /*
@@ -64,7 +64,7 @@
     --c-hair2: rgba(23, 22, 26, 0.07);
     --c-fg: 23 22 26;
     --c-fg-muted: 93 91 85;
-    --c-fg-faint: 138 136 127;
+    --c-fg-faint: 108 106 98;
     /* Verde e vermelho mais escuros: sobre fundo claro os originais não tinham
        contraste suficiente para texto. */
     --c-credit: 15 122 69;
@@ -104,6 +104,36 @@
     body {
       overflow-x: clip;
     }
+  }
+
+  /*
+   * Uma grelha sem colunas declaradas tem UMA coluna, e do tamanho que há.
+   *
+   * A coluna implícita é `auto`: cresce com o conteúdo em vez de se limitar à
+   * largura do pai, e com a letra aumentada empurrava cartões para fora do
+   * ecrã. `grid gap-3 sm:grid-cols-2` parece declarar tudo e no telemóvel não
+   * declara nada. Escrever `grid-cols-1` em cada uma é a regra que se esquece;
+   * as `grid-cols-*` são utilitários e ganham a isto na mesma.
+   */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Uma palavra que não cabe na linha parte-se. Só atua no que ia sair da
+     caixa: o que já cabia fica exatamente onde estava. */
+  body {
+    overflow-wrap: break-word;
+  }
+
+  /*
+   * Quem mede a largura para o `apertado:` (ver tailwind.config.ts). Só pode
+   * ir em caixas sem nada `fixed` lá dentro: há browsers em que um contentor
+   * passa a ser a referência do `fixed`, e uma caixa por cima de tudo ficava
+   * presa a ele. As de confirmação são `<dialog>`, na camada de topo, e não
+   * dependem disto.
+   */
+  .mede-pagina {
+    container: pagina / inline-size;
   }
 
   body {
@@ -343,7 +373,7 @@
 
 @layer components {
   .eyebrow {
-    @apply font-mono text-[11px] uppercase tracking-[0.18em] text-fg-faint;
+    @apply font-mono text-[0.6875rem] uppercase tracking-[0.18em] text-fg-faint;
   }
 
   /*
@@ -385,7 +415,7 @@
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-fg/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-fg/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:opacity-50;
   }
   .btn-primary {
     @apply btn bg-fg text-bg hover:opacity-90 active:scale-[0.98];
@@ -423,14 +453,26 @@
    */
   .input,
   .select {
-    @apply w-full rounded-inner border border-hair bg-panel2/60 px-3.5 py-2.5 text-sm text-fg placeholder:text-fg-faint transition focus:border-fg/30 focus:outline-none focus:ring-2 focus:ring-fg/10;
+    @apply w-full rounded-inner border border-hair bg-panel2/60 px-3.5 py-2.5 text-sm text-fg placeholder:text-fg-faint transition focus:border-fg/60 focus:outline-none focus:ring-2 focus:ring-fg/20;
   }
   .select {
     @apply appearance-none bg-[length:1rem] bg-[right_0.75rem_center] bg-no-repeat pr-9;
     background-image: var(--select-arrow);
   }
+  /*
+   * O iPhone aproxima a página sozinho quando se carrega num campo com letra
+   * abaixo de 16 px. Quem o impedia era o `maximum-scale=1`, que de caminho
+   * proibia toda a gente de aproximar com os dedos. Aqui resolve-se a causa, e
+   * só no iOS, que é o único a ter este `-webkit-touch-callout`.
+   */
+  @supports (-webkit-touch-callout: none) {
+    .input,
+    .select {
+      font-size: max(1rem, 16px);
+    }
+  }
   .label {
-    @apply mb-1.5 block font-mono text-[11px] uppercase tracking-[0.12em] text-fg-faint;
+    @apply mb-1.5 block font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-fg-faint;
   }
 
   /*
@@ -452,9 +494,20 @@
   }
 
   .chip {
-    @apply inline-flex items-center rounded-full border border-hair px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-fg-muted;
+    @apply inline-flex items-center rounded-full border border-hair px-2.5 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-fg-muted;
   }
 
+  /*
+   * Nome de um lado, número do outro: quando não cabem na mesma linha, o número
+   * desce. É só no `pagina` apertado (letra muito aumentada), onde a escolha era
+   * entre isto e o número sair do ecrã. Vai na folha, e não linha a linha,
+   * porque a app tem dezenas destas e a que se esquecesse era a que cortava.
+   */
+  @container pagina (max-width: 17.4rem) {
+    .justify-between {
+      flex-wrap: wrap;
+    }
+  }
   .hairline {
     @apply border-hair;
   }
@@ -585,7 +638,7 @@
     --c-hair2: rgba(23, 22, 26, 0.07);
     --c-fg: 23 22 26;
     --c-fg-muted: 93 91 85;
-    --c-fg-faint: 138 136 127;
+    --c-fg-faint: 108 106 98;
     --c-credit: 15 122 69;
     --c-debt: 192 52 44;
     --c-marca-tinta: 26 82 146;
@@ -602,7 +655,7 @@
     --c-hair2: rgba(255, 255, 255, 0.06);
     --c-fg: 243 242 238;
     --c-fg-muted: 163 162 156;
-    --c-fg-faint: 109 108 103;
+    --c-fg-faint: 131 130 124;
     --c-credit: 98 209 150;
     --c-debt: 240 116 111;
     --c-marca-tinta: 122 178 235;
@@ -642,6 +695,18 @@
     background: rgb(var(--c-bg) / 0.72);
     backdrop-filter: blur(16px) saturate(140%);
     box-shadow: 0 12px 30px -22px rgba(0, 0, 0, 0.85);
+  }
+  /*
+   * O cabeçalho da app deixa de colar quando passa a duas linhas.
+   *
+   * Com a letra a 200% ocupava um quarto do telemóvel, sempre por cima do que
+   * se estava a ler. O `top` é zero enquanto a janela tiver 19,9 letras de
+   * largura (o limite do `apertado:` mais as margens da página); abaixo disso a
+   * conta dá um número muito negativo, e um `sticky` com esse `top` anda com a
+   * página. Não há container query que sirva: quem mede está lá dentro.
+   */
+  .cabecalho-app {
+    top: min(0px, calc((100vw - 19.9rem) * 999));
   }
   /* A barra de baixo faz o mesmo, com a sombra a subir em vez de descer. */
   nav[data-sticky] {
@@ -1276,5 +1341,20 @@
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+  }
+}
+
+/*
+ * Duas colunas passam a uma quando cada uma dava para meia palavra ("Partilh",
+ * "Percenta"). Fora das camadas de propósito: tem de vir depois do utilitário
+ * `grid-cols-2` para lhe ganhar. A condição é a do `apertado:`.
+ */
+@container pagina (max-width: 17.4rem) {
+  .grid-cols-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Quem ocupava as duas criava outra vez a segunda, e do tamanho que quisesse. */
+  .grid-cols-2 > .col-span-2 {
+    grid-column: auto;
   }
 }

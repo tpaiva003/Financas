@@ -199,7 +199,7 @@ export function AnaliseSetores({
                 <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm">
                   <span className={g.porClassificar ? "text-fg-faint" : "text-fg"}>
                     {g.nome}
-                    <span className="ml-2 font-mono text-[11px] text-fg-faint">
+                    <span className="ml-2 font-mono text-[0.6875rem] text-fg-faint">
                       {g.posicoes.length}
                     </span>
                   </span>
@@ -230,7 +230,7 @@ export function AnaliseSetores({
                 */}
                 {g.pesoDoReforcoPct !== null &&
                 Math.abs(g.pesoDoReforcoPct - g.pesoPct) >= 3 ? (
-                  <p className="mt-1 text-[11px] text-fg-faint">
+                  <p className="mt-1 text-[0.6875rem] text-fg-faint">
                     Do dinheiro que entrou, este setor levou{" "}
                     {String(g.pesoDoReforcoPct).replace(".", ",")}%
                     {g.pesoDoReforcoPct < g.pesoPct
@@ -299,7 +299,7 @@ export function AnaliseSetores({
                   <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm">
                     <span className={g.porClassificar ? "text-fg-faint" : "text-fg"}>
                       {g.nome}
-                      <span className="ml-2 font-mono text-[11px] text-fg-faint">
+                      <span className="ml-2 font-mono text-[0.6875rem] text-fg-faint">
                         {g.posicoes.length}
                       </span>
                     </span>
@@ -330,7 +330,7 @@ export function AnaliseSetores({
                   </div>
                   {g.pesoDoReforcoPct !== null &&
                   Math.abs(g.pesoDoReforcoPct - g.pesoPct) >= 3 ? (
-                    <p className="mt-1 text-[11px] text-fg-faint">
+                    <p className="mt-1 text-[0.6875rem] text-fg-faint">
                       Do dinheiro que entrou, {g.nome === FUNDOS ? "o cabaz" : "este lado"}{" "}
                       levou {String(g.pesoDoReforcoPct).replace(".", ",")}%
                       {g.pesoDoReforcoPct < g.pesoPct
@@ -357,7 +357,7 @@ export function AnaliseSetores({
           <div className="scroll-x">
             <table className="w-full min-w-[32rem] text-sm">
               <thead>
-                <tr className="text-right text-[11px] text-fg-muted">
+                <tr className="text-right text-[0.6875rem] text-fg-muted">
                   <th className="pb-2 text-left font-normal">Empresa</th>
                   <th className="pb-2 pl-3 font-normal">Entrou</th>
                   <th className="pb-2 pl-3 font-normal">Vale hoje</th>
@@ -374,7 +374,7 @@ export function AnaliseSetores({
                       >
                         {e.nome}
                       </Link>
-                      <span className="ml-2 text-[11px] text-fg-faint">{e.setorPorExtenso}</span>
+                      <span className="ml-2 text-[0.6875rem] text-fg-faint">{e.setorPorExtenso}</span>
                     </td>
                     <td className="py-1.5 pl-3 text-right font-mono tnum text-xs text-fg-muted">
                       <span className="dinheiro">{formatCents(e.reforcoCents)}</span>
@@ -409,7 +409,7 @@ export function AnaliseSetores({
           {/* A mesma nota que o resumo do património já faz: "entrou" soma
               todas as compras, e o ganho é sobre o custo do que ainda se tem.
               São contas diferentes e sem isto pareciam contradizer-se. */}
-          <p className="mt-3 text-[11px] leading-snug text-fg-faint">
+          <p className="mt-3 text-[0.6875rem] leading-snug text-fg-faint">
             &ldquo;Entrou&rdquo; é todo o dinheiro que alguma vez foi para lá,
             menos o que saiu em vendas. O ganho é sobre o custo do que ainda
             tens, por isso os dois não têm de bater um com o outro. Um traço no

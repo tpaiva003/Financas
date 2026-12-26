@@ -12,7 +12,7 @@ export function QuickAdd() {
   return (
     <Link
       href="/despesas/nova"
-      className="group fixed bottom-24 right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-fg text-bg shadow-glow transition hover:scale-105 active:scale-95 sm:bottom-10"
+      className="group fixed bottom-[min(6rem,112px)] right-5 z-30 flex h-[min(3.5rem,64px)] w-[min(3.5rem,64px)] items-center justify-center rounded-full bg-fg text-bg shadow-glow transition hover:scale-105 active:scale-95 sm:bottom-10"
       aria-label="Adicionar despesa"
       title="Adicionar despesa"
     >

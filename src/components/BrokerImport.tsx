@@ -32,7 +32,7 @@ export function BrokerImport() {
   if (commitState.ok) {
     return (
       <div className="card p-8 text-center">
-        <p className="text-[15px] font-medium text-credit">{commitState.message}</p>
+        <p className="text-[0.9375rem] font-medium text-credit">{commitState.message}</p>
         <p className="mt-1 text-sm text-fg-muted">
           Onde há movimentos, a posição passa a sair deles.
         </p>
@@ -142,7 +142,7 @@ function ColumnPanel({ file }: { file: BrokerFilePreview }) {
     <div className="space-y-4 rounded-xl border border-hair bg-panel2/40 p-4">
       <input type="hidden" name="manual" value="1" />
       <div>
-        <h3 className="label">{file.kind ? "Corrigir as colunas" : "Ensinar este formato"}</h3>
+        <h2 className="label">{file.kind ? "Corrigir as colunas" : "Ensinar este formato"}</h2>
         <p className="text-sm text-fg-muted">
           {file.kind ? (
             <>
@@ -168,7 +168,7 @@ function ColumnPanel({ file }: { file: BrokerFilePreview }) {
                 className={`border-t border-hair2 ${r === headerRow ? "bg-panel2 text-fg" : "text-fg-muted"}`}
               >
                 <td className="py-1">
-                  <label className="flex cursor-pointer items-center gap-1 font-mono text-[10px]">
+                  <label className="flex cursor-pointer items-center gap-1 font-mono text-[0.625rem]">
                     <input
                       type="radio"
                       name="headerRow"
@@ -343,7 +343,7 @@ function FileCard({
           {file.problem ? (
             <p className="mt-1 text-xs text-debt">{file.problem}</p>
           ) : (
-            <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.04em] text-fg-faint">
+            <p className="mt-0.5 font-mono text-[0.625rem] uppercase tracking-[0.04em] text-fg-faint">
               {file.mappingLabel}
             </p>
           )}

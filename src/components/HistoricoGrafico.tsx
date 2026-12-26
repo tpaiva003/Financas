@@ -175,7 +175,7 @@ export function HistoricoGrafico({ historico }: { historico: AnoFundamental[] })
             type="button"
             onClick={() => setEscolhida(m.id)}
             aria-pressed={m.id === metrica.id}
-            className={`rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
+            className={`rounded-full border px-2.5 py-1 text-[0.6875rem] transition-colors ${
               m.id === metrica.id
                 ? "border-fg/30 bg-panel2 text-fg"
                 : "border-hair text-fg-faint hover:text-fg-muted"
@@ -186,7 +186,7 @@ export function HistoricoGrafico({ historico }: { historico: AnoFundamental[] })
         ))}
       </div>
 
-      <p className="text-xs text-fg-muted">
+      <p className="text-xs text-fg-muted" aria-live="polite">
         {sobre !== null && activo !== null ? (
           <>
             <span className="text-fg-faint">{historico[sobre]!.rotulo}:</span>{" "}
@@ -200,7 +200,7 @@ export function HistoricoGrafico({ historico }: { historico: AnoFundamental[] })
             <span className="font-mono tnum text-fg">
               {formatar(primeiro, metrica.unidade)} → {formatar(ultimo, metrica.unidade)}
             </span>{" "}
-            <span className="text-fg-faint">(passa o rato pelo gráfico)</span>
+            <span className="text-fg-faint">(passa pelo gráfico, ou usa as setas)</span>
           </>
         )}
       </p>
@@ -210,7 +210,17 @@ export function HistoricoGrafico({ historico }: { historico: AnoFundamental[] })
         preserveAspectRatio="none"
         className="h-28 w-full overflow-visible"
         role="img"
-        aria-label={`${metrica.label} de ${historico[0]!.rotulo} a ${historico[historico.length - 1]!.rotulo}`}
+        aria-label={`${metrica.label} de ${historico[0]!.rotulo} a ${historico[historico.length - 1]!.rotulo}. As setas percorrem os anos.`}
+        // Os valores ano a ano só se viam com o rato.
+        tabIndex={0}
+        onKeyDown={(e) => {
+          const passo = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+          if (passo === 0) return;
+          e.preventDefault();
+          const fim = historico.length - 1;
+          setSobre((i) => Math.min(fim, Math.max(0, (i ?? (passo > 0 ? -1 : fim + 1)) + passo)));
+        }}
+        onBlur={() => setSobre(null)}
         onMouseLeave={() => setSobre(null)}
         onPointerLeave={() => setSobre(null)}
       >
@@ -254,7 +264,7 @@ export function HistoricoGrafico({ historico }: { historico: AnoFundamental[] })
         ))}
       </svg>
 
-      <div className="flex justify-between font-mono text-[10px] text-fg-faint">
+      <div className="flex justify-between font-mono text-[0.625rem] text-fg-faint">
         {historico.map((a) => (
           <span key={a.rotulo}>{a.rotulo}</span>
         ))}

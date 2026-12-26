@@ -313,7 +313,7 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
                     : (asset.unitPriceCents / 100).toFixed(2).replace(".", ",")
                 }
                 placeholder="125,00"
-                className="input w-36"
+                className="input w-36 max-w-full"
               />
             </div>
             <button type="submit" className="btn-ghost h-11 px-3 text-xs">Gravar</button>
@@ -335,7 +335,7 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
                 placeholder="edp.pt"
                 autoCapitalize="none"
                 spellCheck={false}
-                className="input w-40 font-mono"
+                className="input w-40 max-w-full font-mono"
               />
             </div>
             <button type="submit" className="btn-ghost h-11 px-3 text-xs">
@@ -437,7 +437,7 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
                   ? "por calcular"
                   : `${ret.annualPct >= 0 ? "+" : ""}${ret.annualPct.toFixed(1).replace(".", ",")}% ao ano`}
               </p>
-              <p className="mt-0.5 text-[11px] leading-snug text-fg-faint">
+              <p className="mt-0.5 text-[0.6875rem] leading-snug text-fg-faint">
                 Conta com <strong className="font-normal text-fg-muted">quando</strong> meteste o
                 dinheiro. Reforçar antes de uma subida melhora-a.
               </p>
@@ -464,7 +464,7 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
                   ? "por calcular"
                   : `${twr.annualPct >= 0 ? "+" : ""}${twr.annualPct.toFixed(1).replace(".", ",")}% ao ano`}
               </p>
-              <p className="mt-0.5 text-[11px] leading-snug text-fg-faint">
+              <p className="mt-0.5 text-[0.6875rem] leading-snug text-fg-faint">
                 {twr?.problem
                   ? twr.problem
                   : twr && twr.totalPct !== null
@@ -496,7 +496,7 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="eyebrow">Movimentos</h2>
           {asset.unitPriceCents ? (
-            <p className="text-[11px] leading-snug text-fg-faint">
+            <p className="text-[0.6875rem] leading-snug text-fg-faint">
               O número por baixo de cada linha é o que essa entrada valeu a pena
               até hoje, ao preço de agora. Não é mais-valia realizada nem serve
               para o IRS: a posição aqui é a custo médio, e em Portugal a regra

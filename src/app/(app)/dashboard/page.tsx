@@ -121,6 +121,10 @@ export default async function DashboardPage() {
   const registeredByOther = myPaid ? myPaid.createdBy !== ctx.user.id : false;
 
   return (
+    <>
+    {/* O maior texto do ecrã é um número; o nome da página fica para quem a
+        percorre pelos cabeçalhos. Fora da pilha, para não lhe somar um espaço. */}
+    <h1 className="sr-only">Saldo</h1>
     <div className="space-y-10">
       {/* Só se houver: a caixa não aparece a quem não tem nada por arranjar,
           e quem a fechar não a vê outra vez nesta visita. */}
@@ -226,36 +230,36 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-2 gap-3">
         <div className="card p-4">
           <p className="eyebrow">Último registo teu</p>
-          <p className="mt-1 text-[15px] font-medium tnum text-fg">
+          <p className="mt-1 text-[0.9375rem] font-medium tnum text-fg">
             {myRegistered ? fmtDate(myRegistered.createdAt ?? myRegistered.transactionDate) : "-"}
           </p>
           {myRegistered ? (
             <>
               <p className="mt-0.5 truncate text-xs text-fg-muted">{myRegistered.description}</p>
-              <p className="mt-1 text-[11px] text-fg-faint">
+              <p className="mt-1 text-[0.6875rem] text-fg-faint">
                 Dia em que meteste dados na app · despesa de{" "}
                 {fmtDate(myRegistered.transactionDate)}
               </p>
             </>
           ) : (
-            <p className="mt-1 text-[11px] text-fg-faint">Ainda não registaste nada aqui.</p>
+            <p className="mt-1 text-[0.6875rem] text-fg-faint">Ainda não registaste nada aqui.</p>
           )}
         </div>
         <div className="card p-4">
           <p className="eyebrow">Última que pagaste</p>
-          <p className="mt-1 text-[15px] font-medium tnum text-fg">
+          <p className="mt-1 text-[0.9375rem] font-medium tnum text-fg">
             {myPaid ? fmtDate(myPaid.transactionDate) : "-"}
           </p>
           {myPaid ? (
             <>
               <p className="mt-0.5 truncate text-xs text-fg-muted">{myPaid.description}</p>
-              <p className="mt-1 text-[11px] text-fg-faint">
+              <p className="mt-1 text-[0.6875rem] text-fg-faint">
                 Despesas em que és o pagador, tenha sido quem tenha sido a registá-las
                 {registeredByOther ? " (esta foi registada por outra pessoa)" : ""}.
               </p>
             </>
           ) : (
-            <p className="mt-1 text-[11px] text-fg-faint">Ainda não há despesas pagas por ti.</p>
+            <p className="mt-1 text-[0.6875rem] text-fg-faint">Ainda não há despesas pagas por ti.</p>
           )}
         </div>
       </div>
@@ -288,6 +292,7 @@ export default async function DashboardPage() {
         )}
       </section>
     </div>
+    </>
   );
 }
 
@@ -321,7 +326,7 @@ function BalanceHero({
         <p className="mt-3 font-display text-6xl font-semibold tracking-tightest tnum sm:text-7xl">
           <span className="dinheiro">{formatCents(t.amountCents)}</span>
         </p>
-        <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] text-fg-muted">
+        <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.9375rem] text-fg-muted">
           <span className="font-medium text-fg">{nameOf(t.fromUserId)}</span>
           <span>deve a</span>
           <span className="font-medium text-fg">{nameOf(t.toUserId)}</span>
@@ -338,7 +343,7 @@ function BalanceHero({
       <p className="mt-3 font-display text-6xl font-semibold tracking-tightest tnum sm:text-7xl">
         <span className="dinheiro">{formatCents(totalToSettle)}</span>
       </p>
-      <p className="mt-4 text-[15px] text-fg-muted">
+      <p className="mt-4 text-[0.9375rem] text-fg-muted">
         {transfers.length} pagamento(s) sugerido(s) para zerar o saldo.
         <span className="ml-1 text-xs text-fg-faint">· ver detalhe →</span>
       </p>

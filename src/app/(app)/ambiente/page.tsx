@@ -60,7 +60,7 @@ export default async function AmbientePage() {
           accounts={accounts}
           pendingInvites={Object.fromEntries(convites.map((c) => [c.memberId, c.email]))}
         />
-        <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.06em] text-fg-faint">
+        <p className="mt-2 font-mono text-[0.625rem] uppercase tracking-[0.06em] text-fg-faint">
           Participantes com despesas ou acertos não podem ser eliminados.
         </p>
       </section>

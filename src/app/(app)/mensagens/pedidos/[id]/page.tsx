@@ -47,7 +47,7 @@ export default async function PedidoAdminPage({ params }: { params: { id: string
         <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight">
           {pedido.subject}
         </h1>
-        <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.04em] text-fg-faint">
+        <p className="mt-1 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
           {TICKET_STATUS_LABELS[pedido.status]} · {espaco?.name ?? pedido.spaceId} ·{" "}
           {pedido.createdBy} · aberto a{" "}
           {new Date(pedido.createdAt).toLocaleDateString("pt-PT")}
@@ -60,12 +60,12 @@ export default async function PedidoAdminPage({ params }: { params: { id: string
           if (m.internal) {
             return (
               <li key={m.id} className="rounded-xl border border-warn/40 bg-warn/10 p-4">
-                <p className="mb-1 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.04em] text-warn">
+                <p className="mb-1 flex items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-warn">
                   <span>Nota interna</span>
                   <span className="text-fg-faint">{quando(m.createdAt)}</span>
                 </p>
                 <p className="whitespace-pre-wrap text-sm leading-relaxed text-fg">{m.body}</p>
-                <p className="mt-2 text-[11px] text-fg-faint">
+                <p className="mt-2 text-[0.6875rem] text-fg-faint">
                   Não é visível para quem abriu o pedido.
                 </p>
               </li>
@@ -73,7 +73,7 @@ export default async function PedidoAdminPage({ params }: { params: { id: string
           }
           return (
             <li key={m.id} className={`card p-4 ${daEquipa ? "border-fg/15 bg-panel2/40" : ""}`}>
-              <p className="mb-1 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.04em] text-fg-faint">
+              <p className="mb-1 flex items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
                 <span className={daEquipa ? "text-fg" : "text-fg-muted"}>
                   {daEquipa ? "Tu" : "Utilizador"}
                 </span>

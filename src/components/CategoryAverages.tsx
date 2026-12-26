@@ -90,7 +90,7 @@ export function CategoryAverages({
         </p>
         {/* Legenda das marcas da barra. */}
         {hasReference ? (
-          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[10px] uppercase tracking-[0.06em] text-fg-faint">
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[0.625rem] uppercase tracking-[0.06em] text-fg-faint">
             <span className="flex items-center gap-1.5">
               <span className="inline-block h-2 w-4 rounded-sm bg-fg/60" /> este período
             </span>
@@ -165,7 +165,7 @@ function BarRow({
           ) : null}
           <span className="truncate">{row.label}</span>
         </p>
-        <p className="flex shrink-0 items-baseline gap-3 font-mono text-sm tnum">
+        <p className="flex shrink-0 items-baseline gap-3 font-mono text-sm tnum apertado:shrink apertado:flex-wrap">
           <span className="text-fg"><span className="dinheiro">{formatCents(row.currentCents)}</span></span>
           <YoyDelta row={row} />
         </p>
@@ -195,7 +195,7 @@ function BarRow({
       </div>
 
       {hasReference ? (
-        <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 font-mono text-[11px] tnum text-fg-faint">
+        <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 font-mono text-[0.6875rem] tnum text-fg-faint">
           {averages.monthsCounted > 0 ? (
             <span>
               média <span className="text-fg-muted"><span className="dinheiro">{formatCents(row.averageCents)}</span></span>
@@ -239,7 +239,7 @@ function BarRow({
 
       {editable ? (
         <details className="mt-1.5">
-          <summary className="cursor-pointer font-mono text-[11px] uppercase tracking-[0.06em] text-fg-faint hover:text-fg-muted">
+          <summary className="cursor-pointer font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-fg-faint hover:text-fg-muted">
             {row.goalCents === null ? "Definir meta mensal" : "Alterar meta"}
           </summary>
           <form action={saveSpendingGoalAction} className="mt-2 flex flex-wrap items-center gap-2">

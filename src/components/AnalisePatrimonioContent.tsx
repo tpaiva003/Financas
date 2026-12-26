@@ -191,7 +191,7 @@ export async function AnalisePatrimonioContent() {
                 <li key={m.mes} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
                   <span className="min-w-0">
                     <span className="block text-sm text-fg">{mes(m.mes)}</span>
-                    <span className="mt-0.5 block font-mono text-[11px] text-fg-faint">
+                    <span className="mt-0.5 block font-mono text-[0.6875rem] text-fg-faint">
                       <span className="dinheiro">{formatCents(m.netCents)}</span>
                       {m.compras > 0
                         ? ` · ${m.compras} ${m.compras === 1 ? "compra" : "compras"}`
@@ -210,7 +210,7 @@ export async function AnalisePatrimonioContent() {
                           <span className="dinheiro">{formatCents(m.variacaoCents)}</span>
                         </span>
                         {m.reforcoCents !== 0 ? (
-                          <span className="block font-mono text-[11px] text-fg-faint">
+                          <span className="block font-mono text-[0.6875rem] text-fg-faint">
                             <span className="dinheiro">{formatCents(m.reforcoCents)}</span> de reforço
                           </span>
                         ) : null}

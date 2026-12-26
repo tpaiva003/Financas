@@ -73,11 +73,11 @@ export function JanelasContraIndice({
   if (comNumeros.length === 0) {
     return (
       <div className="mt-2">
-        <p className="text-[11px] text-fg-faint">
+        <p className="text-[0.6875rem] text-fg-faint">
           Sem períodos comparáveis com o {label} por agora:
         </p>
         {[...porMotivo.entries()].map(([motivo, labels]) => (
-          <p key={motivo} className="mt-1 text-[11px] text-fg-faint">
+          <p key={motivo} className="mt-1 text-[0.6875rem] text-fg-faint">
             <span className="text-fg-muted">{listaLegivel(labels)}:</span> {motivo}
           </p>
         ))}
@@ -129,7 +129,7 @@ export function JanelasContraIndice({
         </tbody>
       </table>
       {[...porMotivo.entries()].map(([motivo, labels]) => (
-        <p key={motivo} className="mt-1 text-[11px] text-fg-faint">
+        <p key={motivo} className="mt-1 text-[0.6875rem] text-fg-faint">
           <span className="text-fg-muted">{listaLegivel(labels)}:</span> {motivo}
         </p>
       ))}

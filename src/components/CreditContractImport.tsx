@@ -53,7 +53,7 @@ function Periodo({
       ? `${String(p.ratePct ?? "").replace(".", ",")}%`
       : `${p.indexante ? INDEXANTES[p.indexante] : "indexante por dizer"} + ${String(p.spreadPct ?? "").replace(".", ",")}%`;
   return (
-    <li className="text-[11px] leading-snug text-fg-faint">
+    <li className="text-[0.6875rem] leading-snug text-fg-faint">
       <span className="text-fg-muted">{p.startsOn}</span> · {PERIODO_TIPO_LABELS[p.kind]}, {taxa}
     </li>
   );
@@ -101,7 +101,7 @@ export function CreditContractImport({ onUse }: { onUse: (r: ContratoRevisto) =>
               {r.avisos.map((a) => (
                 <li
                   key={a}
-                  className="rounded-lg border border-debt/30 bg-debt/10 px-3 py-2 text-[11px] leading-snug text-fg-muted"
+                  className="rounded-lg border border-debt/30 bg-debt/10 px-3 py-2 text-[0.6875rem] leading-snug text-fg-muted"
                 >
                   {a}
                 </li>
@@ -111,7 +111,7 @@ export function CreditContractImport({ onUse }: { onUse: (r: ContratoRevisto) =>
 
           {r.confirmacao ? (
             <p
-              className={`rounded-lg px-3 py-2 text-[11px] leading-snug ${
+              className={`rounded-lg px-3 py-2 text-[0.6875rem] leading-snug ${
                 r.confirmacao.bate
                   ? "border border-credit/30 bg-credit/10 text-fg-muted"
                   : "border border-debt/30 bg-debt/10 text-fg-muted"
@@ -161,7 +161,7 @@ export function CreditContractImport({ onUse }: { onUse: (r: ContratoRevisto) =>
           {/* O montante do contrato é o que foi emprestado, não o que falta
               pagar. Num crédito com anos, a diferença são dezenas de milhares
               de euros — e é o erro mais fácil de deixar passar aqui. */}
-          <p className="text-[11px] leading-snug text-fg-faint">
+          <p className="text-[0.6875rem] leading-snug text-fg-faint">
             O montante vai para o campo do que falta pagar, que é o que a app usa.
             Se o crédito já tem anos, corrige-o para o capital em dívida de hoje.
           </p>

@@ -161,13 +161,13 @@ export default async function RendimentosPage() {
                   {/* O `truncate` tem de estar na descrição e não na linha:
                       posto na linha, era o crachá que ficava cortado, e com a
                       letra do sistema aumentada saía do ecrã. */}
-                  <p className="flex items-center gap-2 text-sm font-medium text-fg">
+                  <p className="flex items-center gap-2 text-sm font-medium text-fg apertado:flex-wrap">
                     <span className="truncate">{i.description}</span>
                     {i.recurring ? (
                       <span className="chip shrink-0 border-hair text-fg-faint">todos os meses</span>
                     ) : null}
                   </p>
-                  <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-fg-faint">
+                  <p className="mt-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
                     {new Date(i.date).toLocaleDateString("pt-PT")} ·{" "}
                     {INCOME_KIND_LABELS[i.kind as IncomeKind] ?? i.kind}
                   </p>

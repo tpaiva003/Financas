@@ -63,11 +63,11 @@ export function DatasAProximar({
         <form action={atualizar} className="mt-2 flex flex-wrap items-center gap-2">
           <Botao label="Ver as datas" />
           {state.error ? (
-            <span role="alert" className="text-[11px] leading-snug text-debt">
+            <span role="alert" className="text-[0.6875rem] leading-snug text-debt">
               {state.error}
             </span>
           ) : state.ok ? (
-            <span className="text-[11px] text-fg-faint">{state.message}</span>
+            <span className="text-[0.6875rem] text-fg-faint">{state.message}</span>
           ) : null}
         </form>
       </div>
@@ -86,7 +86,7 @@ export function DatasAProximar({
         {datas.map((d) => (
           <li key={`${d.assetId}-${d.tipo}`} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span
-              className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] ${
+              className={`shrink-0 rounded-full border px-2 py-0.5 text-[0.6875rem] ${
                 d.tipo === "ex-dividendo"
                   ? "border-warn/50 text-warn"
                   : "border-hair text-fg-muted"
@@ -102,7 +102,7 @@ export function DatasAProximar({
                 ({new Date(`${d.data}T00:00:00Z`).toLocaleDateString("pt-PT")})
               </span>
             </span>
-            <span className="basis-full text-[11px] leading-snug text-fg-faint">
+            <span className="basis-full text-[0.6875rem] leading-snug text-fg-faint">
               {DATA_PORQUE[d.tipo]}
             </span>
           </li>
@@ -112,13 +112,13 @@ export function DatasAProximar({
       <form action={atualizar} className="mt-3 flex flex-wrap items-center gap-2">
         <Botao label="Atualizar datas" />
         {state.error ? (
-          <span role="alert" className="text-[11px] leading-snug text-debt">
+          <span role="alert" className="text-[0.6875rem] leading-snug text-debt">
             {state.error}
           </span>
         ) : state.ok ? (
-          <span className="text-[11px] text-fg-faint">{state.message}</span>
+          <span className="text-[0.6875rem] text-fg-faint">{state.message}</span>
         ) : porConsultar > 0 ? (
-          <span className="text-[11px] text-fg-faint">
+          <span className="text-[0.6875rem] text-fg-faint">
             {porConsultar === 1 ? "Falta um investimento" : `Faltam ${porConsultar} investimentos`} por
             consultar.
           </span>

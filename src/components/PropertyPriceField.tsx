@@ -302,7 +302,7 @@ export function PropertyPriceField({
             <p className="font-mono text-base tnum text-fg">
               <span className="dinheiro">{formatCents(pelosIndices.valueCents)}</span>
             </p>
-            <p className="mt-1 text-[11px] leading-snug text-fg-faint">
+            <p className="mt-1 text-[0.6875rem] leading-snug text-fg-faint">
               <span className="dinheiro">{formatCents(pelosIndices.custoCents)}</span> de custo, e a zona subiu{" "}
               {Math.round((pelosIndices.fator - 1) * 100)}% de{" "}
               {pelosIndices.periodoCompra} para {pelosIndices.periodoHoje} (

@@ -93,7 +93,7 @@ export function PlataformaGrafico({ meses }: { meses: MesDaPlataforma[] }) {
             type="button"
             onClick={() => setEscolhida(m.id)}
             aria-pressed={m.id === metrica.id}
-            className={`rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
+            className={`rounded-full border px-2.5 py-1 text-[0.6875rem] transition-colors ${
               m.id === metrica.id
                 ? "border-fg/30 bg-panel2 text-fg"
                 : "border-hair text-fg-faint hover:text-fg-muted"
@@ -104,7 +104,7 @@ export function PlataformaGrafico({ meses }: { meses: MesDaPlataforma[] }) {
         ))}
       </div>
 
-      <p className="font-mono text-[11px] tnum text-fg-faint">
+      <p className="font-mono text-[0.6875rem] tnum text-fg-faint">
         Máximo {maximo} · {total} ao todo nestes {meses.length} meses
       </p>
 
@@ -122,8 +122,8 @@ export function PlataformaGrafico({ meses }: { meses: MesDaPlataforma[] }) {
                   desenho colapsado denunciar-se em vez de passar por "não há
                   dados". Um zero fica apagado para não competir com o resto. */}
               <span
-                className={`block text-center font-mono text-[10px] tnum ${
-                  v > 0 ? "text-fg-muted" : "text-fg-faint/50"
+                className={`block text-center font-mono text-[0.625rem] tnum ${
+                  v > 0 ? "text-fg-muted" : "text-fg-faint"
                 }`}
               >
                 {v}
@@ -142,7 +142,7 @@ export function PlataformaGrafico({ meses }: { meses: MesDaPlataforma[] }) {
         {meses.map((m) => (
           <li
             key={m.mes}
-            className="flex-1 truncate text-center font-mono text-[10px] text-fg-faint"
+            className="flex-1 truncate text-center font-mono text-[0.625rem] text-fg-faint"
           >
             {mesLabel(m.mes)}
           </li>

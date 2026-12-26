@@ -83,11 +83,11 @@ export function EditExpenseForm({
               required
               value={amountStr}
               onChange={(e) => setAmountStr(e.target.value)}
-              className="w-full border-0 bg-transparent p-0 font-display text-5xl font-semibold tracking-tight tnum text-fg placeholder:text-fg-faint/40 focus:outline-none focus:ring-0"
+              className="w-full border-0 bg-transparent p-0 font-display text-5xl font-semibold tracking-tight tnum text-fg placeholder:text-fg-faint/40 focus:outline-none focus:ring-0 focus-visible:shadow-[0_2px_0_0_rgb(var(--c-fg)/0.6)]"
             />
           </div>
           <p
-            className={`mt-2 font-mono text-[11px] uppercase tracking-[0.04em] ${
+            className={`mt-2 font-mono text-[0.6875rem] uppercase tracking-[0.04em] ${
               entrada ? "text-credit" : "text-fg-faint"
             }`}
           >
@@ -150,7 +150,7 @@ export function EditExpenseForm({
               accept="image/*,application/pdf"
               className="block w-full text-sm text-fg-muted file:mr-3 file:rounded-lg file:border-0 file:bg-panel2 file:px-3 file:py-2 file:text-sm file:text-fg hover:file:bg-panel2/70"
             />
-            <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.06em] text-fg-faint">
+            <p className="mt-1 font-mono text-[0.625rem] uppercase tracking-[0.06em] text-fg-faint">
               {hasReceipt ? "Anexar substitui o atual" : "Foto ou PDF, opcional"}
             </p>
           </div>

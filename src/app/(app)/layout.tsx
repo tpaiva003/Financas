@@ -44,8 +44,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         Sem borda: o cabeçalho ganha fundo e sombra quando a página sai do
         topo, e no topo não há linha nenhuma a cortar o ecrã ao meio.
       */}
-      <header data-sticky className="sticky top-0 z-20">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-5 py-4">
+      <header data-sticky className="cabecalho-app sticky z-20">
+        {/*
+          Com a letra muito aumentada isto não cabe numa linha, e os botões
+          ficavam por cima do nome. Aí (`apertado:`) o ambiente desce para uma
+          linha dele. O `contents` é o que lhe permite sair do grupo da marca.
+        */}
+        <div className="mede-pagina mx-auto max-w-3xl px-5 py-4">
+        <div className="flex items-center justify-between gap-2 apertado:flex-wrap">
           {/*
             `min-w-0` para o nome do ambiente poder encolher.
 
@@ -56,10 +62,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             aumentada — o Android escala o tipo de letra e a largura máxima do
             nome está em `rem`.
           */}
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3 apertado:contents">
             <Link
               href="/dashboard"
-              className="flex items-center gap-2 font-display text-[15px] font-semibold tracking-tight"
+              className="flex items-center gap-[min(0.5rem,8px)] font-display text-[0.9375rem] font-semibold tracking-tight"
             >
               <BrandMark />
               Rachar
@@ -73,7 +79,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             ) : null}
           </div>
           {/* Os botões não encolhem: o que dá lugar é o nome do ambiente. */}
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-[min(0.5rem,8px)]">
             {/* Ao lado do tema: as duas são preferências do aparelho, e é
                 aqui que se procura "como é que isto se mostra". */}
             <PrivacyToggle />
@@ -87,9 +93,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             />
           </div>
         </div>
+        </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-5 pb-32 pt-7 sm:pb-14">
+      <main className="mede-pagina mx-auto max-w-3xl px-5 pb-32 pt-7 sm:pb-14">
         {/* Páginas da secção atual (ex.: Lista, Importar, Recorrentes). */}
         <div className="mb-6 empty:hidden">
           <SectionNav />
@@ -101,6 +108,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <PageTransition>{children}</PageTransition>
       </main>
 
+      <aside aria-label="Atalhos">
       <QuickAdd />
 
       {/*
@@ -112,9 +120,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         nem o saldo, que é metade do que o resumo leva.
       */}
       {!isSubmitter && conversaAvailable() ? <ChatDock /> : null}
+      </aside>
 
       {/* Navegação inferior (mobile). Sombra a subir, em vez de uma borda. */}
-      <nav data-sticky className="fixed inset-x-0 bottom-0 z-20 bg-bg/80 pb-safe backdrop-blur-xl sm:hidden">
+      <nav aria-label="Secções" data-sticky className="fixed inset-x-0 bottom-0 z-20 bg-bg/80 pb-safe backdrop-blur-xl sm:hidden">
         <div className="mx-auto flex max-w-3xl items-stretch justify-around">
           {isSubmitter ? (
             <BottomLink href="/despesas" label="Despesas" icon={<IconList />} />

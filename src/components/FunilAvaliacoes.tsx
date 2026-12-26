@@ -136,7 +136,7 @@ function Cartao({
             <span className="font-mono tnum text-lg text-fg">
               <span className="dinheiro">{formatCents(a.precoPonderadoCents)}</span>
             </span>
-            <span className="block text-[11px] text-fg-faint">preço a que compras</span>
+            <span className="block text-[0.6875rem] text-fg-faint">preço a que compras</span>
           </p>
         ) : null}
       </div>
@@ -327,7 +327,7 @@ function Emblema({
   const { letters, hue } = monogramFor(simbolo, nome);
   return (
     <span
-      className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-hair text-[11px] font-medium"
+      className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-hair text-[0.6875rem] font-medium"
       style={
         temLogo
           ? undefined

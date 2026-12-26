@@ -40,7 +40,7 @@ export function FocoPatrimonio({
               className={`card px-4 py-3 text-left transition ${
                 ativo
                   ? "border-fg/40 bg-panel2"
-                  : "opacity-70 hover:border-fg/20 hover:opacity-100"
+                  : "opacity-[0.85] hover:border-fg/20 hover:opacity-100"
               }`}
             >
               <p className="text-xs font-medium text-fg">{f.label}</p>

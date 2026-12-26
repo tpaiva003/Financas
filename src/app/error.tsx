@@ -45,7 +45,7 @@ export default function AppError({
       </div>
 
       {error.digest ? (
-        <p className="mt-6 font-mono text-[11px] text-fg-muted">
+        <p className="mt-6 font-mono text-[0.6875rem] text-fg-muted">
           Referência: {error.digest}
         </p>
       ) : null}

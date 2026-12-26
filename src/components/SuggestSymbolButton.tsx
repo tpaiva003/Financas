@@ -79,7 +79,7 @@ export function SuggestSymbolButton({ assetId }: { assetId: string }) {
               o id com os ativos do ambiente antes de tocar em nada. */}
           <input type="hidden" name="apply" value={`${p.assetId}:${p.symbol}`} />
           <Botao label={`Gravar ${p.symbol} e buscar preço`} aDecorrer="A gravar…" />
-          <span className="text-[11px] text-fg-faint">
+          <span className="text-[0.6875rem] text-fg-faint">
             Confere que é mesmo esta empresa: o símbolo manda em todos os preços
             daqui para a frente.
           </span>

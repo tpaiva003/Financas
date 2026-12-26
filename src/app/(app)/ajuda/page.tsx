@@ -90,7 +90,7 @@ function Lista({
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-fg">{p.subject}</span>
-                  <span className="mt-0.5 block font-mono text-[11px] text-fg-faint">
+                  <span className="mt-0.5 block font-mono text-[0.6875rem] text-fg-faint">
                     {new Date(p.updatedAt).toLocaleDateString("pt-PT")}
                   </span>
                 </span>

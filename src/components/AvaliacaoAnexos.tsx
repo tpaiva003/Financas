@@ -115,10 +115,10 @@ export function AvaliacaoAnexos({
               <span className="min-w-0 flex-1 truncate text-xs text-fg" title={a.fileName}>
                 {a.fileName}
               </span>
-              <span className="font-mono text-[11px] text-fg-faint">{tamanho(a.sizeBytes)}</span>
+              <span className="font-mono text-[0.6875rem] text-fg-faint">{tamanho(a.sizeBytes)}</span>
               <form action={apagarAnexoAvaliacaoAction}>
                 <input type="hidden" name="id" value={a.id} />
-                <button type="submit" className="btn-ghost px-1.5 text-[11px] text-debt">
+                <button type="submit" className="btn-ghost px-1.5 text-[0.6875rem] text-debt">
                   Remover
                 </button>
               </form>
@@ -141,9 +141,9 @@ export function AvaliacaoAnexos({
             const f = e.target.files?.[0];
             if (f) void enviar(f);
           }}
-          className="input text-xs file:mr-2 file:rounded-full file:border-0 file:bg-panel2 file:px-2.5 file:py-1 file:text-[11px] file:text-fg-muted"
+          className="input text-xs file:mr-2 file:rounded-full file:border-0 file:bg-panel2 file:px-2.5 file:py-1 file:text-[0.6875rem] file:text-fg-muted"
         />
-        <p className="mt-1 text-[11px] text-fg-faint">
+        <p className="mt-1 text-[0.6875rem] text-fg-faint">
           Relatórios, apresentações, notas. Até {tamanho(ANEXO_MAX_BYTES)} por ficheiro.
         </p>
         {aEnviar ? <p className="mt-1 text-xs text-fg-muted">A enviar…</p> : null}
@@ -159,11 +159,11 @@ export function AvaliacaoAnexos({
           <input type="hidden" name="id" value={avaliacaoId} />
           <BotaoResumir jaHa={Boolean(resumo)} />
           {estadoResumo.error ? (
-            <span role="alert" className="text-[11px] leading-snug text-debt">
+            <span role="alert" className="text-[0.6875rem] leading-snug text-debt">
               {estadoResumo.error}
             </span>
           ) : (
-            <span className="text-[11px] leading-snug text-fg-faint">
+            <span className="text-[0.6875rem] leading-snug text-fg-faint">
               Lê os documentos e escreve o que percebeu. Não tira números para o
               cálculo: esses continuas a ser tu a pô-los.
             </span>
@@ -173,7 +173,7 @@ export function AvaliacaoAnexos({
 
       {resumo ? (
         <div className="rounded-lg border border-hair bg-panel2/40 p-3">
-          <p className="mb-1.5 text-[11px] text-fg-faint">
+          <p className="mb-1.5 text-[0.6875rem] text-fg-faint">
             Resumo dos documentos
             {resumoEm ? (
               <> · {new Date(resumoEm).toLocaleDateString("pt-PT")}</>

@@ -66,7 +66,7 @@ export function BuscarFundamentais({
         <input type="hidden" name="symbol" value={simbolo} />
         <Botao desativado={semSimbolo} />
         {semSimbolo ? (
-          <span className="text-[11px] text-fg-faint">Escreve o símbolo para poder buscar.</span>
+          <span className="text-[0.6875rem] text-fg-faint">Escreve o símbolo para poder buscar.</span>
         ) : null}
       </form>
 

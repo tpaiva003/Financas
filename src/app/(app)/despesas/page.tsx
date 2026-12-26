@@ -162,7 +162,7 @@ export default async function DespesasPage({ searchParams }: { searchParams: Sea
             <div className="space-y-5">
               {groups.map((g) => (
                 <section key={g.date}>
-                  <h2 className="mb-1.5 px-1 font-mono text-[11px] uppercase tracking-[0.1em] text-fg-faint">
+                  <h2 className="mb-1.5 px-1 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-fg-faint">
                     {dateHeader(g.date)}
                   </h2>
                   <ul>
@@ -192,7 +192,7 @@ export default async function DespesasPage({ searchParams }: { searchParams: Sea
               <Link
                 href={maisHref}
                 prefetch={false}
-                className="font-mono text-[11px] uppercase tracking-[0.1em] text-fg-faint transition-colors hover:text-fg-muted"
+                className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-fg-faint transition-colors hover:text-fg-muted"
               >
                 mais {abertasEscondidas} em aberto · mostrar mais
               </Link>
@@ -203,12 +203,12 @@ export default async function DespesasPage({ searchParams }: { searchParams: Sea
             showSettled ? (
               <section className="mt-6">
                 <div className="mb-1.5 flex items-center justify-between px-1">
-                  <h2 className="font-mono text-[11px] uppercase tracking-[0.1em] text-fg-faint">
+                  <h2 className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-fg-faint">
                     {settledExpenses.length} liquidada(s) · período fechado
                   </h2>
                   <Link
                     href={hideSettledHref}
-                    className="font-mono text-[11px] uppercase tracking-[0.1em] text-fg-faint hover:text-fg"
+                    className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-fg-faint hover:text-fg"
                   >
                     ocultar
                   </Link>
@@ -229,7 +229,7 @@ export default async function DespesasPage({ searchParams }: { searchParams: Sea
                     <Link
                       href={maisHref}
                       prefetch={false}
-                      className="font-mono text-[11px] uppercase tracking-[0.1em] text-fg-faint transition-colors hover:text-fg-muted"
+                      className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-fg-faint transition-colors hover:text-fg-muted"
                     >
                       mais {settledExpenses.length - limite} liquidada(s) · mostrar mais
                     </Link>
@@ -241,7 +241,7 @@ export default async function DespesasPage({ searchParams }: { searchParams: Sea
               <p className="pt-2 text-center">
                 <Link
                   href={showSettledHref}
-                  className="font-mono text-[11px] uppercase tracking-[0.1em] text-fg-faint transition-colors hover:text-fg-muted"
+                  className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-fg-faint transition-colors hover:text-fg-muted"
                 >
                   {settledExpenses.length} liquidada(s) · mostrar
                 </Link>

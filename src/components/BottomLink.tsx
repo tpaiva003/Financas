@@ -51,7 +51,7 @@ export function BottomLink({
         }`}
       />
       <span aria-hidden>{icon}</span>
-      <span className="font-mono text-[10px] uppercase tracking-[0.1em]">{label}</span>
+      <span className="font-mono text-[min(0.625rem,3.1vw)] uppercase tracking-[0.1em]">{label}</span>
     </Link>
   );
 }

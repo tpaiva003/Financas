@@ -70,7 +70,7 @@ export function QuoteDiagnostic() {
                     <span className="text-fg-muted">{FONTES[p.source] ?? p.source}</span>{" "}
                     <span className="font-mono">{p.querySymbol}</span>
                   </span>
-                  <span className="font-mono text-[11px] tnum text-fg-faint">
+                  <span className="font-mono text-[0.6875rem] tnum text-fg-faint">
                     {p.httpStatus !== null ? `HTTP ${p.httpStatus} · ` : ""}
                     {p.ms} ms
                   </span>
@@ -79,7 +79,7 @@ export function QuoteDiagnostic() {
                   {p.message}
                 </p>
                 {p.firstLine ? (
-                  <p className="mt-1 truncate font-mono text-[11px] text-fg-faint">
+                  <p className="mt-1 truncate font-mono text-[0.6875rem] text-fg-faint">
                     {p.firstLine}
                   </p>
                 ) : null}

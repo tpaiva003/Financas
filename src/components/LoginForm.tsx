@@ -46,7 +46,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
       <button type="submit" disabled={loading} className="btn-primary w-full">
         {loading ? "A entrar…" : "Entrar"}
       </button>
-      <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-fg-faint">
+      <p className="font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-fg-faint">
         Primeira vez? A palavra-chave que escreveres fica a ser a tua.
       </p>
     </form>

@@ -238,7 +238,7 @@ export function SeriesFundamentais({
                 type="button"
                 onClick={() => setVista(v)}
                 aria-pressed={vista === v}
-                className={`rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
+                className={`rounded-full border px-2.5 py-1 text-[0.6875rem] transition-colors ${
                   vista === v
                     ? "border-fg/30 bg-panel2 text-fg"
                     : "border-hair text-fg-faint hover:text-fg-muted"
@@ -289,7 +289,7 @@ export function SeriesFundamentais({
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
                 <span className="text-sm font-medium text-fg">{tema.titulo}</span>
-                <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-fg-faint">
+                <span className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-fg-faint">
                   {uteis.length} {uteis.length === 1 ? "indicador" : "indicadores"}
                   <span className="ml-2 inline-block transition-transform group-open:rotate-90">
                     ›
@@ -302,7 +302,7 @@ export function SeriesFundamentais({
               <div className="scroll-x mt-3">
                 <table className="w-full min-w-[34rem] text-sm">
                   <thead>
-                    <tr className="text-right text-[11px] text-fg-muted">
+                    <tr className="text-right text-[0.6875rem] text-fg-muted">
                       <th className="pb-2 text-left font-normal">Indicador</th>
                       <th className="pb-2 font-normal" />
                       {periodos.map((p) => (
@@ -363,7 +363,7 @@ export function SeriesFundamentais({
 
               <ul className="mt-3 space-y-1 border-t border-hair2 pt-2.5">
                 {uteis.map((ind) => (
-                  <li key={ind.id} className="text-[11px] leading-snug text-fg-faint">
+                  <li key={ind.id} className="text-[0.6875rem] leading-snug text-fg-faint">
                     <span className="text-fg-muted">{ind.label}:</span> {ind.nota}
                   </li>
                 ))}
@@ -373,7 +373,7 @@ export function SeriesFundamentais({
         })}
       </div>
 
-      <p className="mt-3 text-[11px] leading-snug text-fg-faint">
+      <p className="mt-3 text-[0.6875rem] leading-snug text-fg-faint">
         Os valores em milhares de milhões são da moeda em que a empresa relata as
         contas, que nem sempre é a moeda em que a ação cota. Um período em branco
         é um dado que a fonte não trouxe, não é um zero.

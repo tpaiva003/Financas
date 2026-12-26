@@ -74,7 +74,7 @@ function Grupo({ grupo }: { grupo: GrupoDuplicado }) {
 
   return (
     <div className="rounded-lg border border-hair bg-panel2/40 p-3">
-      <p className="font-mono text-[11px] uppercase text-fg-faint">{grupo.simbolo}</p>
+      <p className="font-mono text-[0.6875rem] uppercase text-fg-faint">{grupo.simbolo}</p>
 
       <fieldset className="mt-2 space-y-1.5">
         <legend className="sr-only">Qual dos registos fica</legend>
@@ -102,7 +102,7 @@ function Grupo({ grupo }: { grupo: GrupoDuplicado }) {
         <input type="hidden" name="manterId" value={manterId} />
         <input type="hidden" name="removerId" value={remover.ativo.id} />
         <Botao nome={manter.ativo.name} />
-        <span className="text-[11px] leading-snug text-fg-faint">
+        <span className="text-[0.6875rem] leading-snug text-fg-faint">
           Os {remover.movimentos} movimentos e os anexos de &ldquo;{remover.ativo.name}
           &rdquo; passam para o outro. Não se apaga movimento nenhum.
         </span>

@@ -1,4 +1,17 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
+
+/**
+ * Um tamanho em `rem` com um tecto em `vw`.
+ *
+ * Com a letra do sistema a 200%, tudo o que se mede em `rem` dobra, e o que
+ * dobra pior é o ar: 20 px de margem da página mais 24 de cartão, de cada lado,
+ * passavam a 176 dos 390 px de um telemóvel, e era o texto que ficava sem
+ * sítio. O tecto é a fatia que a medida já ocupava num ecrã de `largura` px com
+ * a letra normal, por isso **a 16 px não muda nada** dessa largura para cima.
+ */
+const comTecto = (px: number, largura = 320) =>
+  `min(${px / 16}rem, ${+((px / largura) * 100).toFixed(4)}vw)`;
 
 const config: Config = {
   content: ["./src/**/*.{ts,tsx,mdx}"],
@@ -57,6 +70,20 @@ const config: Config = {
          */
         inner: "0.625rem",
       },
+      /** O respiro cresce com a letra até onde o ecrã deixa. Ver `comTecto`. */
+      padding: Object.fromEntries([3, 3.5, 4, 5, 6, 7, 8, 9, 10].map((n) => [n, comTecto(n * 4)])),
+      /**
+       * Os títulos e os números grandes também têm tecto: "Independência" ou
+       * "53 922,76 €" não se podem partir ao meio, e a 200% não cabiam numa
+       * linha. Continuam a crescer, só que menos do que o texto corrido, que é
+       * o que precisa. O 5xl e o 6xl são só números (e o título da landing).
+       */
+      fontSize: {
+        "3xl": [comTecto(30), { lineHeight: "1.2" }],
+        "4xl": [comTecto(36), { lineHeight: "1.1111" }],
+        "5xl": [comTecto(48, 360), { lineHeight: "1" }],
+        "6xl": [comTecto(60, 360), { lineHeight: "1" }],
+      },
       letterSpacing: {
         tightest: "-0.04em",
       },
@@ -80,7 +107,21 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    /**
+     * `apertado:` — quando cabe pouco texto por linha, seja pelo ecrã estreito
+     * seja pela letra aumentada.
+     *
+     * Os pontos de corte do Tailwind medem píxeis, e um telemóvel com a letra a
+     * 200% continua a ter 390. Aqui mede-se a largura **em letras**: o `rem` de
+     * uma container query é o da raiz já aumentada. A 16 px são 278 px de
+     * conteúdo, menos do que o telemóvel mais estreito que se usa, e por isso
+     * nada disto se vê com a letra normal.
+     */
+    plugin(({ addVariant }) => {
+      addVariant("apertado", "@container pagina (max-width: 17.4rem)");
+    }),
+  ],
 };
 
 export default config;

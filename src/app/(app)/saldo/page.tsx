@@ -37,7 +37,7 @@ export default async function SaldoPage() {
             <p className="eyebrow">Para acertar</p>
             <ul className="mt-3 space-y-2">
               {transfers.map((t, i) => (
-                <li key={i} className="flex items-center justify-between gap-3 text-[15px]">
+                <li key={i} className="flex items-center justify-between gap-3 text-[0.9375rem]">
                   <span>
                     <span className="font-medium text-fg">{nameOf(t.fromUserId)}</span>
                     <span className="text-fg-muted"> paga a </span>
@@ -59,7 +59,7 @@ export default async function SaldoPage() {
             const net = balance.netByUser[m.id] ?? 0;
             return (
               <li key={m.id} className="flex items-center justify-between px-4 py-3">
-                <span className="text-[15px] text-fg">{m.name}</span>
+                <span className="text-[0.9375rem] text-fg">{m.name}</span>
                 <span
                   className={`font-mono text-sm tnum ${
                     net > 0 ? "text-credit" : net < 0 ? "text-debt" : "text-fg-muted"
@@ -96,8 +96,8 @@ export default async function SaldoPage() {
                 {c.source === "settlement" ? "Acerto" : palavrasDoMontante(c.amountCents).substantivo}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-medium text-fg">{c.description}</p>
-                <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-fg-faint">
+                <p className="truncate text-[0.9375rem] font-medium text-fg">{c.description}</p>
+                <p className="mt-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
                   {new Date(c.date).toLocaleDateString("pt-PT")} · <span className="dinheiro">{formatCents(entrada ? Math.abs(c.amountCents) : c.amountCents)}</span>
                 </p>
               </div>

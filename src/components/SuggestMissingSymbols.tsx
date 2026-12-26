@@ -101,7 +101,7 @@ export function SuggestMissingSymbols() {
                         {p.symbol.toUpperCase()}
                       </span>
                     </span>
-                    <span className="mt-0.5 block text-[11px] leading-snug text-fg-faint">
+                    <span className="mt-0.5 block text-[0.6875rem] leading-snug text-fg-faint">
                       {p.bolsa}
                       {p.moeda ? ` · ${p.moeda}` : ""}
                       {p.lastDate ? ` · fecho de ${p.lastDate}` : ""}
@@ -127,7 +127,7 @@ export function SuggestMissingSymbols() {
           </p>
           <ul className="space-y-1">
             {falhas.map((f) => (
-              <li key={f.assetName} className="text-[11px] leading-snug text-fg-faint">
+              <li key={f.assetName} className="text-[0.6875rem] leading-snug text-fg-faint">
                 <span className="text-fg-muted">{f.assetName}</span>: {f.problem}
               </li>
             ))}

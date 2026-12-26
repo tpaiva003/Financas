@@ -133,7 +133,7 @@ export function AssetAttachments({
               >
                 {a.fileName}
               </a>
-              <span className="font-mono text-[11px] text-fg-faint">{tamanho(a.sizeBytes)}</span>
+              <span className="font-mono text-[0.6875rem] text-fg-faint">{tamanho(a.sizeBytes)}</span>
               <form action={apagarAnexoAction}>
                 <input type="hidden" name="id" value={a.id} />
                 <button type="submit" className="btn-ghost px-2 text-xs text-debt hover:text-debt">

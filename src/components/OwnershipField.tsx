@@ -73,7 +73,7 @@ export function OwnershipField({
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className="label" htmlFor={`own-pct-${uid}`}>A tua quota (%)</label>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 apertado:flex-wrap">
             <input
               id={`own-pct-${uid}`}
               name="ownershipPct"

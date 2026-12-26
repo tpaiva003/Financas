@@ -285,16 +285,18 @@ export function DcfCalculadora({
                 <tr key={c.id}>
                   <td className="py-1 pr-3 text-fg">{LABEL[c.id]}</td>
                   <td className="py-1 pr-2">
-                    <CampoTabela valor={c.crescimentoPct} onChange={(v) => mexer(c.id, "crescimentoPct", v)} />
+                    <CampoTabela nome={`${LABEL[c.id]}: crescimento nos primeiros anos, em %`} valor={c.crescimentoPct} onChange={(v) => mexer(c.id, "crescimentoPct", v)} />
                   </td>
                   <td className="py-1 pr-2">
                     <CampoTabela
+                      nome={`${LABEL[c.id]}: crescimento nos anos seguintes, em %`}
                       valor={c.crescimentoTardioPct}
                       onChange={(v) => mexer(c.id, "crescimentoTardioPct", v)}
                     />
                   </td>
                   <td className="py-1">
                     <CampoTabela
+                      nome={`${LABEL[c.id]}: probabilidade, em %`}
                       valor={c.probabilidadePct}
                       onChange={(v) => mexer(c.id, "probabilidadePct", v)}
                     />
@@ -734,9 +736,19 @@ function Linha({
   );
 }
 
-function CampoTabela({ valor, onChange }: { valor: number; onChange: (v: string) => void }) {
+function CampoTabela({
+  nome,
+  valor,
+  onChange,
+}: {
+  /** Linha e coluna, por palavras: numa grelha de campos o olho vê, o leitor não. */
+  nome: string;
+  valor: number;
+  onChange: (v: string) => void;
+}) {
   return (
     <input
+      aria-label={nome}
       inputMode="decimal"
       value={Number.isFinite(valor) ? String(valor).replace(".", ",") : ""}
       onChange={(e) => onChange(e.target.value)}

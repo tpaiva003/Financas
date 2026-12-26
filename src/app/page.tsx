@@ -59,6 +59,7 @@ export default function LandingPage() {
       />
       <ScrollState />
       <SiteHeader />
+      <main>
       <Hero />
       <Problema />
       <OQueSeOuve />
@@ -71,6 +72,7 @@ export default function LandingPage() {
       <EAinda />
       <ACaminho />
       <Contacto />
+      </main>
       <SiteFooter />
     </div>
   );
@@ -82,8 +84,8 @@ function SiteHeader() {
       <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
         <span className="flex items-center gap-2">
           <BrandMark />
-          <span className="font-display text-[15px] font-semibold tracking-tight">Rachar</span>
-          <span className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-fg-faint sm:inline">
+          <span className="font-display text-[0.9375rem] font-semibold tracking-tight">Rachar</span>
+          <span className="hidden font-mono text-[0.625rem] uppercase tracking-[0.14em] text-fg-faint sm:inline">
             Contas à moda do Porto
           </span>
         </span>
@@ -151,7 +153,7 @@ function Hero() {
             ))}
           </ul>
 
-          <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.14em] text-fg-faint">
+          <p className="mt-6 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-fg-faint">
             Nascido no Porto · Privado · Sem anúncios
           </p>
         </div>
@@ -253,11 +255,11 @@ function FichaFlutuante({
           : undefined
       }
     >
-      <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-fg-faint">{titulo}</p>
+      <p className="font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-fg-faint">{titulo}</p>
       <p className={`mt-1 font-mono text-sm tnum ${destaque ? "text-marca-tinta" : "text-fg"}`}>
         {valor}
       </p>
-      <p className="mt-0.5 text-[10px] leading-snug text-fg-faint">{nota}</p>
+      <p className="mt-0.5 text-[0.625rem] leading-snug text-fg-faint">{nota}</p>
     </div>
   );
 }
@@ -306,13 +308,13 @@ function Problema() {
           folha de cálculo, somar as colunas. No mês seguinte, tudo outra vez do
           zero.&rdquo;
         </p>
-        <p className="mt-8 text-[15px] leading-relaxed text-fg-muted text-pretty">
+        <p className="mt-8 text-[0.9375rem] leading-relaxed text-fg-muted text-pretty">
           Não é a matemática que custa, é o trabalho à mão. Copiar movimentos,
           corrigir enganos, lembrar quem pagou o quê, atualizar a folha do
           património noutro sítio qualquer. Acaba-se a passar mais tempo a
           manter as contas do que a olhar para elas.
         </p>
-        <p className="mt-4 text-[15px] leading-relaxed text-fg-muted text-pretty">
+        <p className="mt-4 text-[0.9375rem] leading-relaxed text-fg-muted text-pretty">
           E como são ferramentas separadas, nunca batem certo uma com a outra. O
           dinheiro do dia a dia e o dinheiro a longo prazo são o mesmo dinheiro.
           Aqui vivem no mesmo sítio, e mantêm-se quase sozinhos.
@@ -403,7 +405,7 @@ function OQueSeOuve() {
               <h2 className="mt-5 max-w-2xl font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
                 Se já disseste alguma destas, isto é para ti.
               </h2>
-              <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-fg-muted text-pretty">
+              <p className="mt-4 max-w-xl text-[0.9375rem] leading-relaxed text-fg-muted text-pretty">
                 Não são testemunhos e não têm dono: são as frases que aparecem
                 sempre que a conversa chega ao dinheiro, e que também já
                 dissemos.
@@ -420,7 +422,7 @@ function OQueSeOuve() {
                   <p className="anel-frase-texto font-display text-xl font-medium leading-snug tracking-tight text-fg text-balance sm:text-2xl">
                     &ldquo;{q.frase}&rdquo;
                   </p>
-                  <p className="mt-2.5 flex gap-3 text-[15px] leading-relaxed text-fg-muted text-pretty">
+                  <p className="mt-2.5 flex gap-3 text-[0.9375rem] leading-relaxed text-fg-muted text-pretty">
                     <span aria-hidden className="mt-2.5 h-px w-4 shrink-0 bg-marca-tinta/70" />
                     <span>{q.resposta}</span>
                   </p>
@@ -481,7 +483,7 @@ function OQueFaz() {
         <h2 className="mt-5 max-w-2xl font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
           Começa por dividir a conta. Acaba por gerir o património.
         </h2>
-        <p className="mt-4 max-w-xl text-[15px] text-fg-muted text-pretty">
+        <p className="mt-4 max-w-xl text-[0.9375rem] text-fg-muted text-pretty">
           Seis áreas, uma app. Cada uma resolve-se sozinha, e todas usam os
           mesmos dados: o que registas no dia a dia é o que alimenta o resto.
         </p>
@@ -498,7 +500,7 @@ function OQueFaz() {
             >
               {c.t}
             </p>
-            <p className="mt-2.5 text-[15px] leading-relaxed text-fg-muted text-pretty">{c.d}</p>
+            <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-fg-muted text-pretty">{c.d}</p>
           </article>
         ))}
       </Reveal>
@@ -518,13 +520,13 @@ function ProvaImportar() {
           <h2 className="mt-5 font-display text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
             Sete linhas de extrato, zero escritas à mão.
           </h2>
-          <p className="mt-4 text-[15px] leading-relaxed text-fg-muted text-pretty">
+          <p className="mt-4 text-[0.9375rem] leading-relaxed text-fg-muted text-pretty">
             O ficheiro chega como o banco o escreve, em maiúsculas e com códigos
             de terminal pelo meio. A app reconhece as colunas, percebe o que é
             cada compra, sugere a categoria e a divisão, e avisa quando uma
             transação já lá está. Confirmas e acabou.
           </p>
-          <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.12em] text-fg-faint">
+          <p className="mt-4 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-fg-faint">
             Nada é gravado antes de confirmares
           </p>
         </div>
@@ -592,7 +594,7 @@ function Investimentos() {
           <h2 className="mt-5 max-w-2xl font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
             A parte que a folha de cálculo nunca fez bem.
           </h2>
-          <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-fg-muted text-pretty">
+          <p className="mt-4 max-w-2xl text-[0.9375rem] leading-relaxed text-fg-muted text-pretty">
             Carregas o ficheiro da corretora e a posição deixa de ser escrita à
             mão: passa a ser calculada a partir das compras e vendas, com as
             datas e o custo médio ponderado. As cotações vêm sozinhas, e o que
@@ -604,13 +606,13 @@ function Investimentos() {
         <Reveal group className="mt-12 grid gap-4 sm:grid-cols-3 sm:gap-5">
           {PERGUNTAS.map((p) => (
             <article key={p.n} className="surface surface-lift p-6">
-              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-fg-faint">
+              <p className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-fg-faint">
                 {p.n}
               </p>
               <p className="mt-3 font-display text-lg font-semibold leading-snug tracking-tight">
                 {p.t}
               </p>
-              <p className="mt-2.5 text-[15px] leading-relaxed text-fg-muted text-pretty">{p.d}</p>
+              <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-fg-muted text-pretty">{p.d}</p>
             </article>
           ))}
         </Reveal>
@@ -642,7 +644,7 @@ function Investimentos() {
         </Reveal>
 
         <Reveal>
-          <p className="mt-10 max-w-2xl text-[15px] leading-relaxed text-fg-muted text-pretty">
+          <p className="mt-10 max-w-2xl text-[0.9375rem] leading-relaxed text-fg-muted text-pretty">
             E, para quem escolhe as ações uma a uma, há a avaliação por fluxos de
             caixa descontados: três cenários, valor terminal, margem de segurança
             e ponderação por probabilidade. O que estava numa folha de Excel, com
@@ -705,7 +707,7 @@ function PorqueEsta() {
               acrescenta nada: quem já usou reconhece a lista à segunda linha,
               e quem não usou não fica a saber mais por ler uma marca.
             */}
-            <p className="mt-4 text-[15px] text-fg-muted text-pretty">
+            <p className="mt-4 text-[0.9375rem] text-fg-muted text-pretty">
               Não as nomeamos: quem já dividiu uma conta sabe quais são. A
               lista à direita é o que elas fazem, e o que esta faz em vez
               disso.
@@ -723,13 +725,13 @@ function PorqueEsta() {
               <div>
                 {/* "Elas" dito uma vez por linha, para as duas frases se
                     lerem como um par e não como um parágrafo de duas alturas. */}
-                <p className="text-[13px] leading-relaxed text-fg-faint">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-fg-faint/70">
+                <p className="text-[0.8125rem] leading-relaxed text-fg-faint">
+                  <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-fg-faint">
                     Elas
                   </span>{" "}
                   {v.eles}
                 </p>
-                <p className="mt-1 text-[15px] font-medium leading-relaxed text-fg text-pretty">
+                <p className="mt-1 text-[0.9375rem] font-medium leading-relaxed text-fg text-pretty">
                   {v.nos}
                 </p>
               </div>
@@ -781,7 +783,7 @@ function ProvaAnalise() {
           </BrowserFrame>
         </div>
 
-        <p className="mx-auto mt-6 max-w-xl text-center font-mono text-[11px] uppercase leading-relaxed tracking-[0.12em] text-fg-faint">
+        <p className="mx-auto mt-6 max-w-xl text-center font-mono text-[0.6875rem] uppercase leading-relaxed tracking-[0.12em] text-fg-faint">
           Dados de exemplo, do ambiente de demonstração
         </p>
       </Reveal>
@@ -851,7 +853,7 @@ function EAinda() {
       <Reveal group as="ul" className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {DETALHES.map(([t, d]) => (
           <li key={t} className="surface surface-lift p-6">
-            <p className="font-display text-[15px] font-semibold tracking-tight">{t}</p>
+            <p className="font-display text-[0.9375rem] font-semibold tracking-tight">{t}</p>
             <p className="mt-2 text-sm leading-relaxed text-fg-muted text-pretty">{d}</p>
           </li>
         ))}
@@ -877,7 +879,7 @@ function ACaminho() {
         <h2 className="mt-5 font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
           Desenvolvimentos futuros
         </h2>
-        <p className="mt-4 max-w-xl text-[15px] text-fg-muted text-pretty">
+        <p className="mt-4 max-w-xl text-[0.9375rem] text-fg-muted text-pretty">
           Tudo o que está em cima nesta página já funciona hoje. Estas são as
           próximas peças, pela ordem em que fazem mais diferença no dia a dia.
         </p>
@@ -889,7 +891,7 @@ function ACaminho() {
             <span className="font-mono text-xs text-fg-faint">
               {String(i + 1).padStart(2, "0")}
             </span>
-            <span className="text-[15px] text-fg">{r}</span>
+            <span className="text-[0.9375rem] text-fg">{r}</span>
           </li>
         ))}
       </Reveal>
@@ -905,7 +907,7 @@ function Contacto() {
         <h2 className="mt-5 font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
           Queres usar com quem partilhas casa?
         </h2>
-        <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-fg-muted text-pretty">
+        <p className="mt-4 max-w-xl text-[0.9375rem] leading-relaxed text-fg-muted text-pretty">
           Deixa o teu contacto e uma palavra sobre o que precisas: dividir as
           contas da casa, pôr o património num sítio só, ou as duas coisas.
           Respondemos pessoalmente, sem compromisso.
@@ -924,13 +926,13 @@ function SiteFooter() {
       <span className="flex items-center gap-2">
         <BrandMark className="h-4 w-4" />
         <span className="font-display text-sm font-semibold tracking-tight">Rachar</span>
-        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-fg-faint">
+        <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-fg-faint">
           Feito no Porto
         </span>
       </span>
       {/* A Google exige estas duas páginas acessíveis sem sessão para
           aprovar o ecrã de consentimento do SSO. */}
-      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] uppercase tracking-[0.12em] text-fg-faint">
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-fg-faint">
         <Link href="/privacidade" className="hover:text-fg-muted">Privacidade</Link>
         <Link href="/termos" className="hover:text-fg-muted">Termos</Link>
         <span>Os teus dados são teus</span>

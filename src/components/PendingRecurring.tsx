@@ -37,8 +37,8 @@ function PendingRow({ item }: { item: PendingItem }) {
     <li className="card p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-[15px] font-medium text-fg">{item.description}</p>
-          <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-fg-faint">
+          <p className="truncate text-[0.9375rem] font-medium text-fg">{item.description}</p>
+          <p className="mt-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
             {new Date(item.date).toLocaleDateString("pt-PT")} · {item.categoryName} · paga {item.payerName}
           </p>
         </div>

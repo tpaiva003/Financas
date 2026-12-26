@@ -25,8 +25,8 @@ export function LegalLayout({
         <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
           <Link href="/" className="flex items-center gap-2">
             <BrandMark />
-            <span className="font-display text-[15px] font-semibold tracking-tight">Rachar</span>
-            <span className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-fg-faint sm:inline">
+            <span className="font-display text-[0.9375rem] font-semibold tracking-tight">Rachar</span>
+            <span className="hidden font-mono text-[0.625rem] uppercase tracking-[0.14em] text-fg-faint sm:inline">
               Contas à moda do Porto
             </span>
           </Link>
@@ -37,12 +37,12 @@ export function LegalLayout({
       <main className="mx-auto max-w-3xl px-6 py-12">
         <p className="eyebrow">Atualizado a {updated}</p>
         <h1 className="mt-3 font-display text-4xl font-semibold tracking-tightest">{title}</h1>
-        <p className="mt-4 text-[15px] leading-relaxed text-fg-muted">{intro}</p>
+        <p className="mt-4 text-[0.9375rem] leading-relaxed text-fg-muted">{intro}</p>
         <div className="mt-10 space-y-9">{children}</div>
       </main>
 
       <footer className="border-t border-hair">
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-5 gap-y-2 px-6 py-6 font-mono text-[11px] uppercase tracking-[0.1em] text-fg-faint">
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-5 gap-y-2 px-6 py-6 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-fg-faint">
           <Link href="/" className="hover:text-fg-muted">Início</Link>
           <Link href="/privacidade" className="hover:text-fg-muted">Privacidade</Link>
           <Link href="/termos" className="hover:text-fg-muted">Termos</Link>
@@ -63,7 +63,7 @@ export function LegalSection({
   return (
     <section>
       <h2 className="font-display text-xl font-semibold tracking-tight">{title}</h2>
-      <div className="mt-3 space-y-3 text-[15px] leading-relaxed text-fg-muted [&_li]:ml-5 [&_li]:list-disc [&_strong]:text-fg [&_ul]:space-y-2">
+      <div className="mt-3 space-y-3 text-[0.9375rem] leading-relaxed text-fg-muted [&_li]:ml-5 [&_li]:list-disc [&_strong]:text-fg [&_ul]:space-y-2">
         {children}
       </div>
     </section>

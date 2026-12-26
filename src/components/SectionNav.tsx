@@ -33,14 +33,14 @@ export function SectionNav() {
   }
 
   return (
-    <nav className="scroll-x flex items-center gap-1">
+    <nav aria-label="Páginas desta secção" className="scroll-x flex items-center gap-1">
       {blocos.map((b, i) => (
         <div key={b.grupo ?? `solto-${i}`} className="flex shrink-0 items-center gap-1">
           {b.grupo ? (
             <span
               // Cabeçalho e não separador: não se carrega nele, e por isso não
               // se parece com nada em que se possa carregar.
-              className={`shrink-0 whitespace-nowrap font-mono text-[11px] uppercase tracking-[0.04em] text-fg-faint ${
+              className={`shrink-0 whitespace-nowrap font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint ${
                 i > 0 ? "ml-3" : ""
               }`}
             >

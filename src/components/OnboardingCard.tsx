@@ -43,7 +43,7 @@ export function OnboardingCard({ onboarding }: { onboarding: Onboarding }) {
         {steps.map((s) => (
           <li key={s.id} className="flex items-start gap-3">
             <span
-              className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] ${
+              className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[0.6875rem] ${
                 s.done ? "bg-credit text-bg" : "border border-hair text-fg-faint"
               }`}
               aria-hidden

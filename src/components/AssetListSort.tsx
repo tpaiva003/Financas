@@ -72,7 +72,7 @@ export function AssetListSort({ listaId }: { listaId: string }) {
   }, [ordem, listaId]);
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex max-w-full items-center gap-2">
       <label className="sr-only" htmlFor={`ordem-${listaId}`}>
         Ordenar por
       </label>
@@ -80,7 +80,7 @@ export function AssetListSort({ listaId }: { listaId: string }) {
         id={`ordem-${listaId}`}
         value={ordem}
         onChange={(e) => setOrdem(e.target.value as OrdemId)}
-        className="select h-9 w-auto text-sm"
+        className="select h-9 w-auto max-w-full text-sm"
       >
         {ORDENS.map((o) => (
           <option key={o.id} value={o.id}>

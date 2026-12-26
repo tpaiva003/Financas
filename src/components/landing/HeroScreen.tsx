@@ -86,12 +86,12 @@ export function HeroScreen() {
       </p>
       <p className="mt-1 font-mono text-2xl tnum text-fg">{euros(TOTAL_CENTS)}</p>
 
-      <p className="mt-5 font-mono text-[10px] uppercase tracking-[0.14em] text-fg-faint">
+      <p className="mt-5 font-mono text-[0.625rem] uppercase tracking-[0.14em] text-fg-faint">
         Quem pagou
       </p>
       <p className="mt-1.5 text-sm text-fg">André, por inteiro</p>
 
-      <p className="mt-5 font-mono text-[10px] uppercase tracking-[0.14em] text-fg-faint">
+      <p className="mt-5 font-mono text-[0.625rem] uppercase tracking-[0.14em] text-fg-faint">
         Como se divide
       </p>
       <div className="mt-2 flex gap-2">
@@ -140,7 +140,7 @@ export function HeroScreen() {
         um buraco a meio do ecrã, que é o contrário do que uma app faz.
       */}
       <div className="mt-7 pb-4">
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-fg-faint">
+        <p className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-fg-faint">
           Fica a dever
         </p>
         <p className="mt-1 text-sm text-fg">
@@ -173,7 +173,7 @@ export function HeroScreen() {
               <span aria-hidden className="absolute -top-1 h-1 w-1 rounded-full bg-fg" />
             ) : null}
             <span aria-hidden className="h-3.5 w-3.5 rounded-[3px] border border-current opacity-70" />
-            <span className="font-mono text-[7px] uppercase tracking-[0.08em]">
+            <span className="font-mono text-[min(0.4375rem,2.2vw)] uppercase tracking-[0.08em]">
               {rotulo as string}
             </span>
           </span>

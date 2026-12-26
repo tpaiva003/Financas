@@ -120,7 +120,7 @@ export default async function MensagensPage({
                     <span className="block truncate text-sm font-medium text-fg">
                       {p.subject}
                     </span>
-                    <span className="mt-0.5 block font-mono text-[11px] text-fg-faint">
+                    <span className="mt-0.5 block font-mono text-[0.6875rem] text-fg-faint">
                       {p.createdBy} · {new Date(p.updatedAt).toLocaleDateString("pt-PT")}
                     </span>
                   </span>
@@ -173,7 +173,7 @@ function MessageCard({ m, archivedView }: { m: ContactMessage; archivedView: boo
     <li className={`card p-5 ${archivedView ? "opacity-80" : m.readAt ? "opacity-90" : ""}`}>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-[15px] font-medium text-fg">
+          <p className="text-[0.9375rem] font-medium text-fg">
             {m.name || "Sem nome"}
             {!m.readAt && !m.archivedAt ? (
               <span className="ml-2 chip border-credit/30 text-credit">Nova</span>
@@ -181,17 +181,17 @@ function MessageCard({ m, archivedView }: { m: ContactMessage; archivedView: boo
           </p>
           <a
             href={`mailto:${m.email}`}
-            className="font-mono text-[12px] text-fg-muted underline-offset-4 hover:underline"
+            className="font-mono text-[0.75rem] text-fg-muted underline-offset-4 hover:underline"
           >
             {m.email}
           </a>
         </div>
-        <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.06em] text-fg-faint">
+        <span className="shrink-0 font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-fg-faint">
           {new Date(m.createdAt).toLocaleDateString("pt-PT")}
         </span>
       </div>
 
-      <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-fg-muted">
+      <p className="mt-3 whitespace-pre-wrap text-[0.9375rem] leading-relaxed text-fg-muted">
         {m.message}
       </p>
 

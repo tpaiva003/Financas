@@ -28,7 +28,7 @@ export default function LoginPage({
               <br />
               <span className="text-fg-muted">está cheio.</span>
             </h1>
-            <p className="mt-5 max-w-sm animate-fade-up text-[15px] leading-relaxed text-fg-muted">
+            <p className="mt-5 max-w-sm animate-fade-up text-[0.9375rem] leading-relaxed text-fg-muted">
               Abrimos poucas contas por dia, de propósito: é o que nos deixa
               cuidar bem de cada uma. Deixa o teu email e avisamos-te quando for
               a tua vez.
@@ -53,7 +53,7 @@ export default function LoginPage({
       <header className="flex items-center justify-between px-6 py-6 sm:px-10">
         <Link href="/" className="flex items-baseline gap-2">
           <span className="font-display text-sm font-semibold tracking-tight">Rachar</span>
-          <span className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-fg-faint sm:inline">
+          <span className="hidden font-mono text-[0.625rem] uppercase tracking-[0.14em] text-fg-faint sm:inline">
             Contas à moda do Porto
           </span>
         </Link>
@@ -70,7 +70,7 @@ export default function LoginPage({
             <span className="text-fg-muted">de volta.</span>
           </h1>
           <p
-            className="mt-5 max-w-sm animate-fade-up text-[15px] leading-relaxed text-fg-muted"
+            className="mt-5 max-w-sm animate-fade-up text-[0.9375rem] leading-relaxed text-fg-muted"
             style={{ animationDelay: "60ms" }}
           >
             Entra para ver o saldo e registar despesas. O acesso é restrito.

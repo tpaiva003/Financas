@@ -54,7 +54,7 @@ export function ClassificarInvestimentos({ bens }: { bens: PorClassificar[] }) {
         Classificar à mão ({bens.length})
       </summary>
 
-      <p className="mt-2 text-[11px] leading-snug text-fg-faint">
+      <p className="mt-2 text-[0.6875rem] leading-snug text-fg-faint">
         A fonte não classifica fundos por setor e não conhece o que não tem
         símbolo. O que escreveres aqui fica: a consulta automática só preenche o
         que está vazio.
@@ -66,7 +66,7 @@ export function ClassificarInvestimentos({ bens }: { bens: PorClassificar[] }) {
             <span className="truncate text-xs text-fg">
               {b.nome}
               {b.temSimbolo ? null : (
-                <span className="ml-2 text-[10px] text-fg-faint">sem símbolo</span>
+                <span className="ml-2 text-[0.625rem] text-fg-faint">sem símbolo</span>
               )}
             </span>
 
@@ -110,9 +110,9 @@ export function ClassificarInvestimentos({ bens }: { bens: PorClassificar[] }) {
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <Guardar />
-          {state.ok ? <span className="text-[11px] text-fg-faint">{state.message}</span> : null}
+          {state.ok ? <span className="text-[0.6875rem] text-fg-faint">{state.message}</span> : null}
           {state.error ? (
-            <span role="alert" className="text-[11px] text-debt">
+            <span role="alert" className="text-[0.6875rem] text-debt">
               {state.error}
             </span>
           ) : null}

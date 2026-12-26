@@ -113,7 +113,7 @@ export function MovimentosEmFalta({ bens }: { bens: BemSemMovimento[] }) {
         {bens.map((b) => (
           <div key={b.id} className="rounded-xl border border-hair2 p-3">
             <p className="truncate text-sm font-medium text-fg">{b.nome}</p>
-            <p className="mt-0.5 font-mono text-[11px] text-fg-faint">
+            <p className="mt-0.5 font-mono text-[0.6875rem] text-fg-faint">
               <span className="so-aberto">{b.quantity} un. a </span>
               <span className="so-privado">comprado a </span>
               <span className="preco-un">{formatCents(b.unitCostCents)}</span>
@@ -132,7 +132,7 @@ export function MovimentosEmFalta({ bens }: { bens: BemSemMovimento[] }) {
           </div>
         ))}
 
-        <p className="text-[11px] leading-snug text-fg-faint">
+        <p className="text-[0.6875rem] leading-snug text-fg-faint">
           Sem data, fica como está: mais vale um investimento sem histórico do
           que um histórico com a data errada, que faz a rentabilidade mentir.
         </p>
@@ -143,7 +143,7 @@ export function MovimentosEmFalta({ bens }: { bens: BemSemMovimento[] }) {
             Agora não
           </button>
           {state.error ? (
-            <span role="alert" className="text-[11px] text-debt">
+            <span role="alert" className="text-[0.6875rem] text-debt">
               {state.error}
             </span>
           ) : null}

@@ -77,8 +77,7 @@ export function PrivacyToggle() {
     <button
       type="button"
       onClick={() => aplicar(seguinte)}
-      className="grid h-9 w-9 place-items-center rounded-full border border-hair text-fg-muted transition-colors hover:border-fg/30 hover:text-fg"
-      aria-pressed={privado}
+      className="grid h-[min(2.25rem,44px)] w-[min(2.25rem,44px)] shrink-0 place-items-center rounded-full border border-hair text-fg-muted transition-colors hover:border-fg/30 hover:text-fg"
       aria-label={seguinte ? "Esconder os valores em euros" : "Mostrar os valores em euros"}
       title={seguinte ? "Esconder valores" : "Mostrar valores"}
     >

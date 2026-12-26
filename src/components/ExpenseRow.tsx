@@ -71,15 +71,17 @@ export function ExpenseRow({
         // Sem prefetch: uma lista de 300 despesas disparava 300 renders de
         // fundo do formulário de edição.
         prefetch={false}
-        className="row group hover:border-hair"
+        className="row group hover:border-hair apertado:flex-wrap"
       >
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-hair bg-panel2/50 text-base">
           {emoji}
         </span>
 
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <p className="truncate text-[15px] font-medium text-fg">{expense.description}</p>
+        {/* Com a letra muito aumentada, o nome da despesa ficava em quatro
+            letras e reticências: passa para uma linha só dele, inteiro. */}
+        <div className="min-w-0 flex-1 apertado:order-last apertado:basis-full">
+          <div className="flex items-center gap-2 apertado:flex-wrap">
+            <p className="truncate apertado:whitespace-normal text-[0.9375rem] font-medium text-fg">{expense.description}</p>
             {entrada ? (
               <span className="chip shrink-0 border-credit/30 text-credit">{palavras.substantivo}</span>
             ) : null}
@@ -97,14 +99,14 @@ export function ExpenseRow({
               <span className="shrink-0 text-fg-faint" title="Tem recibo" aria-label="Tem recibo">📎</span>
             ) : null}
           </div>
-          <p className="mt-0.5 truncate font-mono text-[11px] uppercase tracking-[0.04em] text-fg-faint">
+          <p className="mt-0.5 truncate apertado:whitespace-normal font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
             {date} · {categoryName} · {payerName}
             {expense.kind === "shared" ? ` · ${splitLabel(expense)}` : ""}
           </p>
         </div>
 
         <div
-          className={`shrink-0 font-mono text-[15px] tnum ${entrada ? "text-credit" : "text-fg"}`}
+          className={`shrink-0 font-mono text-[0.9375rem] tnum ${entrada ? "text-credit" : "text-fg"}`}
         >
           <span className="dinheiro">{formatCents(expense.amountCents, expense.currency)}</span>
         </div>
