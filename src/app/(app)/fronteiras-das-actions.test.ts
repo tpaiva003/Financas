@@ -10,6 +10,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MockRepository } from "@/lib/data/mock-repository";
 import type { Member, Space } from "@/lib/data";
+import type { Situacao } from "@/lib/domain";
 
 const sessao = vi.hoisted(() => ({
   user: { id: "", name: "Ana", email: "ana@exemplo.pt" },
@@ -24,6 +25,16 @@ vi.mock("next/headers", () => ({
 vi.mock("next/navigation", () => ({
   redirect: () => {
     throw new Error("REDIRECT");
+  },
+}));
+/** O que chegaria ao modelo. Aqui não há serviço nenhum do outro lado. */
+const chat = vi.hoisted(() => ({ situacao: null as Situacao | null }));
+vi.mock("@/lib/services/conversa-service", () => ({
+  conversaAvailable: () => true,
+  limparHistorico: () => [],
+  conversar: async (situacao: Situacao) => {
+    chat.situacao = situacao;
+    return { reply: "Está bem.", problem: null };
   },
 }));
 vi.mock("@/lib/data", async () => {
@@ -204,5 +215,39 @@ describe("os acertos são entre quem participa no saldo", () => {
     const r = await transferBalanceToSpaceAction({}, form({ targetSpaceId: space.id }));
     expect(r.error).toMatch(/não tem os mesmos participantes/);
     expect(await repo.listExpenses({ spaceId: space.id, viewerId: membros[0]!.id })).toHaveLength(0);
+  });
+});
+
+describe("o resumo que o chat recebe", () => {
+  it("traz os outros ambientes onde se é pleno, e não aqueles onde só se submete", async () => {
+    const { conversarAction } = await import("./actions/conversa");
+    await ambiente("Empresa", [sessao.user.id]);
+    const { space, membros } = await ambiente("Pais", [sessao.user.id, "u-pais"]);
+    await repo.updateMember(membros[0]!.id, space.id, { role: "submitter" });
+
+    const r = await conversarAction({}, form({ pergunta: "Quanto há em cada ambiente?" }));
+    expect(r.ok).toBe(true);
+    expect(chat.situacao?.outrosAmbientes?.map((o) => o.nome)).toEqual(["Empresa"]);
+  });
+
+  it("diz o mesmo saldo que o ecrã: quem só submete não divide", async () => {
+    const { conversarAction } = await import("./actions/conversa");
+    const sub = await repo.addMember({ spaceId: casa.id, name: "Sub", linkedUserId: `u-sub-${n}` });
+    await repo.updateMember(sub.id, casa.id, { role: "submitter" });
+    await repo.createExpense({
+      spaceId: casa.id,
+      description: "Jantar",
+      amountCents: 3000,
+      currency: "EUR",
+      transactionDate: "2026-08-01",
+      payerId: ana.id,
+      kind: "shared",
+      split: { type: "EQUAL" },
+      origin: "manual",
+      ownerId: ana.id,
+      createdBy: sessao.user.id,
+    });
+    await conversarAction({}, form({ pergunta: "Quem me deve?" }));
+    expect(chat.situacao?.acertos).toEqual([{ de: rui.name, para: ana.name, cents: 1500 }]);
   });
 });

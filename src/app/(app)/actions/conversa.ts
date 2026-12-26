@@ -99,7 +99,9 @@ async function buildSituacaoDoAmbiente(
     getNetWorthHistory(spaceId),
     // Metade desta app é despesa partilhada. Um chat sobre "a minha situação"
     // que não saiba responder a "quem me deve o quê?" não serve para nada.
-    getSpaceBalance(spaceId, ctx.members, viewerId).catch(() => null),
+    // Só os plenos, como no ecrã do saldo: com os outros a contar, a divisão
+    // igual repartia-se por mais gente e o chat dizia um saldo que não existe.
+    getSpaceBalance(spaceId, ctx.fullMembers, viewerId).catch(() => null),
   ]);
 
   const tradesByAsset = new Map<string, typeof trades>();
@@ -251,10 +253,16 @@ async function resumoDosOutrosAmbientes(
   const resumos = await Promise.all(
     outros.map(async (espaco) => {
       try {
-        const [bens, movimentos, membros] = await Promise.all([
+        // O papel é o que a pessoa tem LÁ, não o do ambiente aberto. Quem só
+        // submete não vê o património nem o saldo desse ambiente em ecrã
+        // nenhum, e o resumo não pode ser a porta por onde os fica a saber.
+        const membros = await repo.listMembers(espaco.id);
+        const eu = membros.find((m) => m.linkedUserId === ctx.user.id);
+        if (!eu || eu.role === "submitter") return null;
+
+        const [bens, movimentos] = await Promise.all([
           repo.listAssets(espaco.id),
           repo.listAssetTrades(espaco.id),
-          repo.listMembers(espaco.id),
         ]);
         const porBem = new Map<string, typeof movimentos>();
         for (const t of movimentos) {
@@ -266,13 +274,10 @@ async function resumoDosOutrosAmbientes(
         });
         const n = buildNetWorth(comPosicao);
 
-        // O saldo desta pessoa naquele ambiente, se ela for lá participante.
-        const eu = membros.find((m) => m.linkedUserId === ctx.user.id);
+        // O saldo desta pessoa naquele ambiente.
         const cheios = membros.filter((m) => (m.role ?? "full") !== "submitter");
-        const saldo = eu
-          ? await getSpaceBalance(espaco.id, cheios, eu.id).catch(() => null)
-          : null;
-        const meuSaldoCents = saldo && eu ? Number(saldo.balance.netByUser[eu.id] ?? 0) : null;
+        const saldo = await getSpaceBalance(espaco.id, cheios, eu.id).catch(() => null);
+        const meuSaldoCents = saldo ? Number(saldo.balance.netByUser[eu.id] ?? 0) : null;
 
         return {
           nome: espaco.name,
