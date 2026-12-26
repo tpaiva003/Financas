@@ -14,8 +14,6 @@
 import type { Grid } from "./columns";
 import { universoLinesToGrid } from "./pdf-universo";
 
-export const MAX_IMPORT_BYTES = 8 * 1024 * 1024; // 8 MB
-
 /** Divide uma linha de CSV respeitando aspas ("a,b" fica numa só célula). */
 function splitCsvLine(line: string, sep: string): string[] {
   const out: string[] = [];

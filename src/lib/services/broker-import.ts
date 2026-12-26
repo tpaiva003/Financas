@@ -11,7 +11,8 @@
  * por conta. Cada um é lido por si, e um que falhe não estraga os outros.
  */
 
-import { readUploadToGrid, MAX_IMPORT_BYTES } from "@/lib/import/read-file";
+import { readUploadToGrid } from "@/lib/import/read-file";
+import { naoCabeNoEnvio } from "@/lib/limites-envio.mjs";
 import {
   describeTradeMapping,
   detectTradeMapping,
@@ -109,9 +110,8 @@ const VAZIO = {
 
 async function readGrid(file: File): Promise<{ grid: Grid | null; problem: string | null }> {
   if (!file || file.size === 0) return { grid: null, problem: "Ficheiro vazio." };
-  if (file.size > MAX_IMPORT_BYTES) {
-    return { grid: null, problem: "Ficheiro demasiado grande (máximo 8 MB)." };
-  }
+  const grande = naoCabeNoEnvio([file]);
+  if (grande) return { grid: null, problem: grande };
   try {
     return { grid: await readUploadToGrid(file), problem: null };
   } catch {

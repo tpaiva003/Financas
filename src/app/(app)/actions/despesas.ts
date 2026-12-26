@@ -10,6 +10,7 @@ import { getRepository } from "@/lib/data";
 import { uploadReceipt } from "@/lib/services/receipts-service";
 import { extractRecibo } from "@/lib/services/recibo-service";
 import { readPdfText } from "@/lib/import/read-file";
+import { naoCabeNoEnvio } from "@/lib/limites-envio.mjs";
 import { toCents, classify } from "@/lib/domain";
 import { buildSplit, categoriaInvalida, semEspaco } from "./_partilhado";
 import type { ActionState } from "./_tipos";
@@ -40,7 +41,6 @@ export interface ReciboPreviewState {
 }
 
 const RECIBO_IMAGENS = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
-const RECIBO_MAX_BYTES = 8 * 1024 * 1024;
 
 /**
  * Lê o recibo e PROPÕE a despesa — não grava nada.
@@ -59,9 +59,8 @@ export async function previewReceiptAction(
   if (!(file instanceof File) || file.size === 0) {
     return { error: "Escolhe primeiro a fotografia do recibo." };
   }
-  if (file.size > RECIBO_MAX_BYTES) {
-    return { error: "O ficheiro é grande de mais (máximo 8 MB)." };
-  }
+  const grande = naoCabeNoEnvio([file]);
+  if (grande) return { error: grande };
 
   const hoje = new Date().toISOString().slice(0, 10);
   let entrada: import("@/lib/services/recibo-service").ReciboInput;

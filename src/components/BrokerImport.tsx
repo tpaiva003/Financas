@@ -7,6 +7,7 @@ import {
   commitBrokerAction,
   type BrokerState,
 } from "@/app/(app)/patrimonio/importar/actions";
+import { CampoFicheiro } from "@/components/CampoFicheiro";
 import type { BrokerFilePreview } from "@/lib/services/broker-import";
 import { formatCents, toEurCents } from "@/lib/domain";
 
@@ -59,10 +60,10 @@ export function BrokerImport() {
 
         <div>
           <label className="label" htmlFor="broker-files">Ficheiros</label>
-          <input
+          <CampoFicheiro
             id="broker-files"
             name="files"
-            type="file"
+            seNaoCouber="Exporta da corretora um período mais curto, ou em CSV."
             multiple
             required
             accept=".xlsx,.xls,.csv,.txt,.tsv"
