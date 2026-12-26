@@ -1,0 +1,246 @@
+/**
+ * Importar um extrato em blocos, e o que acontece quando um deles falha.
+ *
+ * O que se mede é o que ficou gravado, comparado com o que a app disse que
+ * ficou gravado: uma contagem errada aqui é uma pessoa a importar outra vez o
+ * que já tem, ou a dar por importado o que se perdeu.
+ */
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { MockRepository } from "@/lib/data/mock-repository";
+import { EscritaIncertaError } from "@/lib/data/repository";
+import type { ImportCommitPayload, ImportCommitRow } from "@/lib/import/types";
+import type { TargetSpace } from "@/lib/space";
+
+vi.mock("@/lib/data", async () => {
+  const { MockRepository: M } = await import("@/lib/data/mock-repository");
+  const repo = new M();
+  return { getRepository: () => repo };
+});
+
+import { getRepository } from "@/lib/data";
+import { commitImport, descreverImportacao } from "./import-service";
+
+const repo = getRepository() as unknown as MockRepository;
+
+let n = 0;
+let CASA = "";
+let FERIAS = "";
+
+function ambiente(id: string, name: string): TargetSpace {
+  const membros = [
+    { id: `${id}-ana`, spaceId: id, name: "Ana", linkedUserId: "u-ana" },
+    { id: `${id}-rui`, spaceId: id, name: "Rui", linkedUserId: "u-rui" },
+  ];
+  return {
+    space: { id, name, createdAt: "2026-01-01T00:00:00Z" },
+    members: membros,
+    fullMembers: membros,
+    viewerMemberId: `${id}-ana`,
+    viewerRole: "full",
+    congelado: false,
+  };
+}
+
+/** Dez despesas por dia, da mais recente para a mais antiga, como no extrato. */
+function linhas(quantas: number, spaceId: string, prefixo = "tx"): ImportCommitRow[] {
+  return Array.from({ length: quantas }, (_, i) => ({
+    uid: `${prefixo}-${i}`,
+    description: `Compra ${i}`,
+    transactionDate: new Date(Date.UTC(2026, 0, 1 + Math.floor(i / 10))).toISOString().slice(0, 10),
+    amountCents: 100 + i,
+    categoryId: null,
+    kind: "shared" as const,
+    spaceId,
+  })).reverse();
+}
+
+function importar(rows: ImportCommitRow[], extra: Partial<ImportCommitPayload> = {}) {
+  return commitImport({
+    payload: {
+      defaultSpaceId: CASA,
+      source: "activo",
+      fileName: "extrato.csv",
+      rowCount: rows.length,
+      duplicateCount: 0,
+      payerId: `${CASA}-ana`,
+      splitType: "EQUAL",
+      rows,
+      ...extra,
+    },
+    targets: [ambiente(CASA, "Casa"), ambiente(FERIAS, "Férias")],
+    defaultSpaceId: CASA,
+    userId: "u-ana",
+  });
+}
+
+const gravadas = (spaceId: string) =>
+  repo.listExpenses({ spaceId, viewerId: `${spaceId}-ana` });
+
+/** Faz falhar a chamada número `qual` ao gravar um bloco. */
+function falharNoBloco(qual: number, erro: Error = new Error("ligação perdida")) {
+  const original = repo.createExpenses.bind(repo);
+  let chamada = 0;
+  return vi.spyOn(repo, "createExpenses").mockImplementation(async (...args) => {
+    chamada += 1;
+    if (chamada === qual) throw erro;
+    return original(...args);
+  });
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  n += 1;
+  CASA = `casa-imp-${n}`;
+  FERIAS = `ferias-imp-${n}`;
+});
+
+describe("importação em blocos", () => {
+  it("entra tudo quando há mais linhas do que cabem num bloco", async () => {
+    const espia = vi.spyOn(repo, "createExpenses");
+    const r = await importar(linhas(257, CASA));
+
+    expect(r).toMatchObject({ imported: 257, repetidas: 0, faltam: 0, falhou: false });
+    expect(await gravadas(CASA)).toHaveLength(257);
+    // Blocos a sério, e não uma escrita por linha.
+    expect(espia.mock.calls.map((c) => c[1].length)).toEqual([100, 100, 57]);
+
+    const [lote] = await repo.listImportBatches(CASA);
+    expect(lote).toMatchObject({ importedCount: 257, lastTransactionDate: "2026-01-26" });
+  });
+
+  it("uma falha no segundo bloco diz quantas entraram e quantas faltam", async () => {
+    falharNoBloco(2);
+    const r = await importar(linhas(257, CASA));
+
+    expect(r).toMatchObject({ imported: 100, faltam: 157, porConfirmar: 0, falhou: true });
+    const la = await gravadas(CASA);
+    expect(la).toHaveLength(100);
+
+    // O lote diz o que entrou, e a última data também: tudo até ela está cá.
+    const lotes = await repo.listImportBatches(CASA);
+    expect(lotes).toHaveLength(1);
+    expect(lotes[0]).toMatchObject({ importedCount: 100, lastTransactionDate: "2026-01-10" });
+    expect(la.every((e) => e.transactionDate <= "2026-01-10")).toBe(true);
+
+    const frase = descreverImportacao(r);
+    expect(frase).toContain("Entraram 100 despesas (100 em Casa)");
+    expect(frase).toContain("Faltam 157.");
+    expect(frase).toContain("Podes importar outra vez");
+    expect(frase).not.toMatch(/[—–]/);
+  });
+
+  it("repetir depois da falha completa o que faltava, sem duplicar", async () => {
+    const rows = linhas(257, CASA);
+    falharNoBloco(2);
+    await importar(rows);
+    vi.restoreAllMocks();
+
+    const r = await importar(rows);
+    expect(r).toMatchObject({ imported: 157, repetidas: 100, faltam: 0, falhou: false });
+
+    const la = await gravadas(CASA);
+    expect(la).toHaveLength(257);
+    expect(new Set(la.map((e) => e.uid)).size).toBe(257);
+
+    // Dois lotes, e cada um anula exatamente o que trouxe.
+    const lotes = await repo.listImportBatches(CASA);
+    expect(lotes.map((l) => l.importedCount).sort()).toEqual([100, 157]);
+    const segundo = lotes.find((l) => l.importedCount === 157)!;
+    expect(segundo.lastTransactionDate).toBe("2026-01-26");
+    expect(await repo.undoImportBatch(segundo.id, CASA, "u-ana")).toBe(157);
+    expect(await gravadas(CASA)).toHaveLength(100);
+  });
+
+  it("repetir uma importação que correu bem não grava nada nem deixa um lote vazio", async () => {
+    const rows = linhas(30, CASA);
+    await importar(rows);
+    const r = await importar(rows);
+
+    expect(r).toMatchObject({ imported: 0, repetidas: 30, faltam: 0, falhou: false });
+    expect(await gravadas(CASA)).toHaveLength(30);
+    expect(await repo.listImportBatches(CASA)).toHaveLength(1);
+    expect(descreverImportacao(r)).toContain("30 já estavam registadas");
+  });
+
+  it("uma linha que já existe, ou que vem duas vezes, não conta nem estraga as outras", async () => {
+    const rows = linhas(20, CASA);
+    await importar([rows[7]!]);
+
+    const r = await importar([...rows, rows[3]!]);
+    expect(r).toMatchObject({ imported: 19, repetidas: 2, faltam: 0, falhou: false });
+    expect(await gravadas(CASA)).toHaveLength(20);
+  });
+
+  it("uma linha que outra pessoa grava entretanto também não conta", async () => {
+    const rows = linhas(20, CASA);
+    await importar([rows[7]!]);
+    // A leitura inicial não a viu: entrou entre a leitura e a escrita.
+    vi.spyOn(repo, "listExpenseUids").mockResolvedValueOnce([]);
+
+    const r = await importar(rows);
+    expect(r).toMatchObject({ imported: 19, repetidas: 1, faltam: 0, falhou: false });
+    const lotes = await repo.listImportBatches(CASA);
+    expect(lotes.map((l) => l.importedCount).sort()).toEqual([1, 19].sort());
+  });
+
+  it("uma despesa apagada pode voltar a ser importada, como até aqui", async () => {
+    const rows = linhas(5, CASA);
+    await importar(rows);
+    const [uma] = await gravadas(CASA);
+    await repo.softDeleteExpense(uma!.id, CASA, "u-ana");
+
+    const r = await importar(rows);
+    expect(r).toMatchObject({ imported: 1, repetidas: 4 });
+    expect(await gravadas(CASA)).toHaveLength(5);
+  });
+
+  it("com vários ambientes, o que ficou gravado no primeiro conta e o resto falta", async () => {
+    // Casa entra num bloco; Férias falha no segundo dos seus dois.
+    const rows = [...linhas(40, CASA, "c"), ...linhas(150, FERIAS, "f")];
+    falharNoBloco(3);
+    const r = await importar(rows);
+
+    expect(r).toMatchObject({ imported: 140, faltam: 50, falhou: true });
+    expect(r.perSpace).toEqual([
+      { spaceName: "Casa", count: 40 },
+      { spaceName: "Férias", count: 100 },
+    ]);
+    expect(await gravadas(CASA)).toHaveLength(40);
+    expect(await gravadas(FERIAS)).toHaveLength(100);
+
+    vi.restoreAllMocks();
+    const outra = await importar(rows);
+    expect(outra).toMatchObject({ imported: 50, repetidas: 140, faltam: 0, falhou: false });
+    expect(await gravadas(CASA)).toHaveLength(40);
+    expect(await gravadas(FERIAS)).toHaveLength(150);
+  });
+
+  it("falhar logo no primeiro bloco não deixa um lote vazio no histórico", async () => {
+    falharNoBloco(1);
+    const r = await importar(linhas(30, CASA));
+    expect(r).toMatchObject({ imported: 0, faltam: 30, falhou: true });
+    expect(await repo.listImportBatches(CASA)).toHaveLength(0);
+    expect(descreverImportacao(r)).toContain("não entrou nenhuma despesa. Faltam 30.");
+  });
+
+  it("quando não se sabe se o bloco entrou, não se afirma nem uma coisa nem outra", async () => {
+    falharNoBloco(2, new EscritaIncertaError("sem resposta"));
+    const r = await importar(linhas(257, CASA));
+    expect(r).toMatchObject({ imported: 100, porConfirmar: 100, faltam: 57, falhou: true });
+    expect(descreverImportacao(r)).toContain("Não consegui confirmar se mais 100 entraram.");
+  });
+
+  it("sem saber o que já lá está, não grava nada", async () => {
+    vi.spyOn(repo, "listExpenseUids").mockRejectedValueOnce(new Error("sem ligação"));
+    const r = await importar(linhas(30, CASA));
+    expect(r).toMatchObject({ imported: 0, faltam: 30, falhou: true });
+    expect(await gravadas(CASA)).toHaveLength(0);
+  });
+
+  it("não conseguir acertar o lote não desfaz nem falha a importação", async () => {
+    vi.spyOn(repo, "updateImportBatch").mockRejectedValue(new Error("x"));
+    const r = await importar(linhas(120, CASA));
+    expect(r).toMatchObject({ imported: 120, faltam: 0, falhou: false });
+  });
+});

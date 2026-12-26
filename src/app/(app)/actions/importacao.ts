@@ -4,7 +4,12 @@ import { revalidatePath } from "next/cache";
 import { getSpaceContext, getTargetSpace } from "@/lib/space";
 import { ESCRITA_CONGELADA } from "@/lib/congelamento";
 import { getRepository } from "@/lib/data";
-import { buildImportPreview, commitImport, ImportError } from "@/lib/services/import-service";
+import {
+  buildImportPreview,
+  commitImport,
+  descreverImportacao,
+  ImportError,
+} from "@/lib/services/import-service";
 import type {
   ImportCommitPayload,
   ImportPreview,
@@ -207,7 +212,7 @@ export async function commitImportAction(
     : targets[0]!.space.id;
 
   try {
-    const { imported, perSpace } = await commitImport({
+    const resultado = await commitImport({
       payload,
       targets,
       defaultSpaceId,
@@ -217,8 +222,9 @@ export async function commitImportAction(
     revalidatePath("/despesas");
     revalidatePath("/dashboard");
     revalidatePath("/saldo");
-    const detalhe = perSpace.map((s) => `${s.count} em ${s.spaceName}`).join(" · ");
-    return { ok: true, message: `${imported} despesa(s) importada(s): ${detalhe}.` };
+    // Uma falha a meio também passa por aqui: o que entrou tem de aparecer.
+    const message = descreverImportacao(resultado);
+    return resultado.falhou ? { error: message } : { ok: true, message };
   } catch (e) {
     if (e instanceof ImportError) return { error: e.message };
     return { error: "Não consegui importar as despesas." };

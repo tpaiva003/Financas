@@ -21,6 +21,8 @@ import {
   headerColumns,
 } from "@/lib/import/columns";
 import type { ColumnMapping, Grid } from "@/lib/import/columns";
+import { EscritaIncertaError } from "@/lib/data/repository";
+import { emBlocos, LINHAS_POR_BLOCO } from "@/lib/import/blocos";
 import { readUploadToGrid, MAX_IMPORT_BYTES } from "@/lib/import/read-file";
 import type {
   ImportCommitPayload,
@@ -274,9 +276,27 @@ function describeMapping(grid: Grid, mapping: ColumnMapping): string {
   return `data: ${label(mapping.dateCol)} · descrição: ${label(mapping.descriptionCol)} · ${amountLabel}`;
 }
 
+/** O que entrou, o que já lá estava e o que ficou por entrar. */
+export interface ImportResult {
+  imported: number;
+  /** Só os ambientes onde entrou alguma coisa. */
+  perSpace: { spaceName: string; count: number }[];
+  /** Escolhidas que já estavam registadas e não voltaram a entrar. */
+  repetidas: number;
+  /** Escolhidas que não entraram porque a importação parou. */
+  faltam: number;
+  /** Do bloco em que a ligação caiu sem se conseguir saber se entrou. */
+  porConfirmar: number;
+  falhou: boolean;
+}
+
 /**
  * Cria as despesas escolhidas. As linhas podem ir para ambientes diferentes:
  * agrupa-se por ambiente e cria-se um lote reversível em cada um.
+ *
+ * Grava-se em blocos, e cada bloco ou entra inteiro ou não entra. Se um falhar,
+ * pára-se ali e devolve-se o que entrou: o que já está gravado fica, e repetir
+ * a importação completa o que falta sem duplicar.
  */
 export async function commitImport(params: {
   payload: ImportCommitPayload;
@@ -284,7 +304,7 @@ export async function commitImport(params: {
   targets: TargetSpace[];
   defaultSpaceId: string;
   userId: string;
-}): Promise<{ imported: number; perSpace: { spaceName: string; count: number }[] }> {
+}): Promise<ImportResult> {
   const { payload, targets, defaultSpaceId, userId } = params;
 
   const rows = payload.rows.filter((r) => r.amountCents !== 0);
@@ -330,10 +350,40 @@ export async function commitImport(params: {
     grouped.set(id, list);
   }
 
-  let imported = 0;
-  const perSpace: { spaceName: string; count: number }[] = [];
+  const resultado: ImportResult = {
+    imported: 0,
+    perSpace: [],
+    repetidas: 0,
+    faltam: rows.length,
+    porConfirmar: 0,
+    falhou: false,
+  };
 
-  for (const [spaceId, spaceRows] of grouped) {
+  // Antes de gravar seja o que for, vê-se o que já lá está em cada ambiente. É
+  // o que permite dizer quantas faltam sem contar as que nunca iam entrar.
+  const novasPorAmbiente = new Map<string, typeof rows>();
+  try {
+    for (const [spaceId, spaceRows] of grouped) {
+      const vistos = new Set((await repo.listExpenseUids(spaceId)).map((e) => e.uid));
+      const novas = spaceRows.filter((r) => {
+        if (vistos.has(r.uid)) return false;
+        vistos.add(r.uid);
+        return true;
+      });
+      novasPorAmbiente.set(spaceId, novas);
+    }
+  } catch {
+    return { ...resultado, falhou: true };
+  }
+  for (const [spaceId, novas] of novasPorAmbiente) {
+    const repetidas = grouped.get(spaceId)!.length - novas.length;
+    resultado.repetidas += repetidas;
+    resultado.faltam -= repetidas;
+  }
+
+  for (const [spaceId, novas] of novasPorAmbiente) {
+    // Tudo repetido: não há lote a criar, que ficaria vazio no histórico.
+    if (novas.length === 0) continue;
     const target = byId.get(spaceId)!;
     const isDefault = spaceId === defaultTarget.space.id;
 
@@ -346,16 +396,27 @@ export async function commitImport(params: {
     // não se transfere entre ambientes: fora do ambiente por omissão, é igual.
     const split: Split = isDefault ? defaultSplit : { type: "EQUAL" };
 
+    let entraram = 0;
+    let repetidas = grouped.get(spaceId)!.length - novas.length;
+    // Data da transação mais recente que entrou: é daqui que sai o "importar
+    // desde" da próxima vez, sem ter de varrer o histórico todo.
+    let lastTransactionDate: string | null = null;
+
+    const contagens = () => ({
+      importedCount: entraram,
+      duplicateCount: Math.min(
+        payload.duplicateCount + repetidas,
+        Math.max(0, payload.rowCount - entraram),
+      ),
+      lastTransactionDate,
+    });
+
     // O lote permite anular a importação. Se a tabela ainda não existir
     // (migração por aplicar), importamos na mesma: o dedup por UID continua a
     // proteger contra duplicados; só se perde o "anular lote".
-    // Data da transação mais recente: é daqui que sai o "importar desde" da
-    // próxima vez, sem ter de varrer o histórico todo.
-    const lastTransactionDate = spaceRows.reduce<string | null>(
-      (max, r) => (max === null || r.transactionDate > max ? r.transactionDate : max),
-      null,
-    );
-
+    //
+    // Nasce a zero e é acertado a cada bloco: se o servidor for interrompido a
+    // meio, o lote diz o que entrou e não o que se queria que entrasse.
     let batchId: string | null = null;
     try {
       const batch = await repo.createImportBatch({
@@ -363,9 +424,7 @@ export async function commitImport(params: {
         source: payload.source,
         fileName: payload.fileName,
         rowCount: payload.rowCount,
-        importedCount: spaceRows.length,
-        duplicateCount: payload.duplicateCount,
-        lastTransactionDate,
+        ...contagens(),
         createdBy: userId,
       });
       batchId = batch.id;
@@ -373,34 +432,104 @@ export async function commitImport(params: {
       batchId = null;
     }
 
-    for (const row of spaceRows) {
-      const kind = row.kind === "personal" ? "personal" : "shared";
-      await repo.createExpense({
-        spaceId,
-        description: row.description,
-        amountCents: row.amountCents,
-        currency: "EUR",
-        transactionDate: row.transactionDate,
-        categoryId: row.categoryId || null,
-        payerId,
-        kind,
-        split: kind === "personal" ? { type: "EQUAL" } : split,
-        origin: "import",
-        status: "confirmed",
-        ownerId: kind === "personal" ? target.viewerMemberId : payerId,
-        visibleToPartner: false,
-        createdBy: userId,
-        // UID do extrato: garante que reimportar o ficheiro não duplica.
-        uid: row.uid,
-        importBatchId: batchId,
-      });
-      imported += 1;
+    // Da mais antiga para a mais recente, sem partir um dia: se parar a meio,
+    // tudo até à última data que entrou está cá, e o "importar desde" continua
+    // a ser verdade.
+    const porData = [...novas].sort((a, b) =>
+      a.transactionDate < b.transactionDate ? -1 : a.transactionDate > b.transactionDate ? 1 : 0,
+    );
+
+    for (const bloco of emBlocos(porData, LINHAS_POR_BLOCO, (r) => r.transactionDate)) {
+      try {
+        const { criadas, repetidas: jaLa } = await repo.createExpenses(
+          spaceId,
+          bloco.map((row) => {
+            const kind = row.kind === "personal" ? "personal" : "shared";
+            return {
+              description: row.description,
+              amountCents: row.amountCents,
+              currency: "EUR",
+              transactionDate: row.transactionDate,
+              categoryId: row.categoryId || null,
+              payerId,
+              kind,
+              split: kind === "personal" ? { type: "EQUAL" } : split,
+              origin: "import",
+              status: "confirmed",
+              ownerId: kind === "personal" ? target.viewerMemberId : payerId,
+              visibleToPartner: false,
+              createdBy: userId,
+              // UID do extrato: garante que reimportar o ficheiro não duplica.
+              uid: row.uid,
+              importBatchId: batchId,
+            };
+          }),
+        );
+        entraram += criadas.length;
+        repetidas += jaLa;
+        resultado.imported += criadas.length;
+        resultado.repetidas += jaLa;
+        resultado.faltam -= bloco.length;
+        const entrou = new Set(criadas);
+        for (const row of bloco) {
+          if (entrou.has(row.uid)) lastTransactionDate = row.transactionDate;
+        }
+      } catch (e) {
+        resultado.falhou = true;
+        if (e instanceof EscritaIncertaError) {
+          resultado.porConfirmar = bloco.length;
+          resultado.faltam -= bloco.length;
+        }
+        break;
+      }
+      if (batchId) {
+        // Falhar aqui não desfaz o bloco, que já entrou: o seguinte volta a tentar.
+        await repo.updateImportBatch(batchId, spaceId, contagens()).catch(() => {});
+      }
     }
 
-    perSpace.push({ spaceName: target.space.name, count: spaceRows.length });
+    if (entraram > 0) {
+      resultado.perSpace.push({ spaceName: target.space.name, count: entraram });
+    } else if (batchId && resultado.porConfirmar === 0) {
+      // Não entrou nada: um lote vazio só fazia ruído, e passava por ser a
+      // importação mais recente deste banco nos lembretes.
+      await repo.undoImportBatch(batchId, spaceId, userId).catch(() => {});
+    }
+    if (resultado.falhou) break;
   }
 
-  return { imported, perSpace };
+  return resultado;
+}
+
+/** O resultado da importação, dito a quem importou. */
+export function descreverImportacao(r: ImportResult): string {
+  const detalhe = r.perSpace.map((s) => `${s.count} em ${s.spaceName}`).join(" · ");
+  const jaLa =
+    r.repetidas === 0
+      ? ""
+      : r.repetidas === 1
+        ? " 1 já estava registada e não entrou outra vez."
+        : ` ${r.repetidas} já estavam registadas e não entraram outra vez.`;
+
+  if (!r.falhou) {
+    if (r.imported === 0) return `Nada de novo para importar.${jaLa}`;
+    return `${r.imported} despesa(s) importada(s): ${detalhe}.${jaLa}`;
+  }
+
+  const partes = [
+    r.imported === 0
+      ? r.porConfirmar > 0
+        ? "A importação falhou."
+        : "A importação falhou e não entrou nenhuma despesa."
+      : `A importação parou a meio. ${r.imported === 1 ? "Entrou 1 despesa" : `Entraram ${r.imported} despesas`} (${detalhe}).`,
+  ];
+  if (r.porConfirmar > 0) {
+    partes.push(
+      `Não consegui confirmar se ${r.porConfirmar === 1 ? "mais 1 entrou" : `mais ${r.porConfirmar} entraram`}.`,
+    );
+  }
+  if (r.faltam > 0) partes.push(r.faltam === 1 ? "Falta 1." : `Faltam ${r.faltam}.`);
+  return `${partes.join(" ")}${jaLa} Podes importar outra vez, aqui ou com o mesmo ficheiro: só entra o que falta e nada fica repetido.`;
 }
 
 function buildImportSplit(payload: ImportCommitPayload, memberIds: string[]): Split {
