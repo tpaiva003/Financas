@@ -34,6 +34,11 @@ Tudo no PR #60. O porquê de cada escolha está no `DECISOES.md`.
 - **Landing indexável:** o `noindex` do cabeçalho apanhava-a, e contradizia o
   sitemap. A lista é agora uma só (`lib/paginas-indexaveis.mjs`).
 - **Dependências** atualizadas dentro da mesma versão maior.
+- **Acessibilidade:** contraste, teclado, caixas de confirmação em `<dialog>` e
+  letra até 32 px sem nada sair do ecrã, medido em 37 rotas. O
+  `src/app/letra-grande.test.ts` guarda-o. Falta: etiquetas em `px` na
+  importação e nos relatórios, contraste das despesas liquidadas, e leitores de
+  ecrã e telemóveis reais.
 
 ### Por verificar
 
@@ -219,7 +224,7 @@ Não voltar a levantá-las sem o Tiago pedir. Ver o `DECISOES.md` (**PR #57**).
 Nada ficou por fazer do que foi pedido. O que continua em aberto é antigo e
 está escrito nas secções mais abaixo — nomeadamente **a UI dos fornecedores
 Google e Microsoft**, que estão configurados no Auth.js e não têm botão nenhum
-no ecrã, e a app a **passar do ecrã acima de 26 px de letra de raiz** (~160%).
+no ecrã (a letra acima de 26 px foi resolvida a 2026-12-26).
 
 ---
 
