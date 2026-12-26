@@ -11,7 +11,7 @@ import { uploadReceipt } from "@/lib/services/receipts-service";
 import { extractRecibo } from "@/lib/services/recibo-service";
 import { readPdfText } from "@/lib/import/read-file";
 import { toCents, classify } from "@/lib/domain";
-import { buildSplit, semEspaco } from "./_partilhado";
+import { buildSplit, categoriaInvalida, semEspaco } from "./_partilhado";
 import type { ActionState } from "./_tipos";
 
 async function handleReceipt(expenseId: string, spaceId: string, formData: FormData) {
@@ -148,6 +148,8 @@ export async function createExpenseAction(
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   const data = parsed.data;
   if (!memberIds.includes(data.payerId)) return { error: "Pagador inválido." };
+  const semCategoria = await categoriaInvalida(ctx.space.id, data.categoryId);
+  if (semCategoria) return { error: semCategoria };
 
   /**
    * O `approverId` deixou de se pedir: era um campo que prometia um controlo
@@ -264,6 +266,8 @@ export async function updateExpenseAction(
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   const data = parsed.data;
   if (!memberIds.includes(data.payerId)) return { error: "Pagador inválido." };
+  const semCategoria = await categoriaInvalida(ctx.space.id, data.categoryId);
+  if (semCategoria) return { error: semCategoria };
 
   const amountCents = toCents(data.amount);
   const built = buildSplit(data, memberIds, amountCents);

@@ -7,7 +7,7 @@ import { parseAmountCents } from "@/lib/form-helpers";
 import { ESCRITA_CONGELADA } from "@/lib/congelamento";
 import { getRepository } from "@/lib/data";
 import { nextOccurrence } from "@/lib/domain";
-import { buildSplit } from "./_partilhado";
+import { buildSplit, categoriaInvalida } from "./_partilhado";
 import type { ActionState } from "./_tipos";
 
 // ---- Despesas recorrentes (REQ-REC) ---------------------------------------
@@ -52,6 +52,8 @@ export async function createRecurringAction(
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   const d = parsed.data;
   if (!memberIds.includes(d.payerId)) return { error: "Pagador inválido." };
+  const semCategoria = await categoriaInvalida(ctx.space.id, d.categoryId);
+  if (semCategoria) return { error: semCategoria };
 
   const amountCents = parseAmountCents(formData.get("amount"));
   if (Number.isNaN(amountCents)) return { error: "Valor inválido." };
@@ -125,6 +127,8 @@ export async function updateRecurringAction(
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   const d = parsed.data;
   if (!memberIds.includes(d.payerId)) return { error: "Pagador inválido." };
+  const semCategoria = await categoriaInvalida(ctx.space.id, d.categoryId);
+  if (semCategoria) return { error: semCategoria };
 
   const amountCents = parseAmountCents(formData.get("amount"));
   if (Number.isNaN(amountCents)) return { error: "Valor inválido." };

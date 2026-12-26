@@ -55,6 +55,22 @@ export function buildSplit(
 }
 
 /**
+ * A categoria é mesmo deste ambiente (ou uma das padrão)?
+ *
+ * Um id vindo do formulário não é prova de nada, e a chave estrangeira só
+ * confirma que a categoria existe algures. Devolve a mensagem a mostrar quando
+ * não serve, e `null` quando serve. Sem categoria também serve.
+ */
+export async function categoriaInvalida(
+  spaceId: string,
+  categoryId: string | null | undefined,
+): Promise<string | null> {
+  if (!categoryId) return null;
+  const categorias = await getRepository().listCategories(spaceId);
+  return categorias.some((c) => c.id === categoryId) ? null : "Categoria inválida.";
+}
+
+/**
  * O ambiente ainda tem espaço para mais um?
  *
  * Existe porque o registo é aberto: sem tectos, a app passava a ser alojamento

@@ -1,0 +1,131 @@
+/**
+ * O que uma action aceita de um formulário, contra o contexto verdadeiro.
+ *
+ * As consultas do repositório já filtram pelo ambiente. O que se guarda aqui é
+ * a camada de cima: os ids que vêm no pedido e ficam GRAVADOS como referência,
+ * e o papel da pessoa em cada um dos ambientes que a action toca. Só a sessão é
+ * fingida; o `lib/space` é o de produção.
+ */
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MockRepository } from "@/lib/data/mock-repository";
+import type { Member, Space } from "@/lib/data";
+
+const sessao = vi.hoisted(() => ({
+  user: { id: "", name: "Ana", email: "ana@exemplo.pt" },
+  espaco: "",
+}));
+
+vi.mock("@/lib/session", () => ({ requireUser: async () => sessao.user }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/headers", () => ({
+  cookies: () => ({ get: () => ({ value: sessao.espaco }), set: () => {} }),
+}));
+vi.mock("next/navigation", () => ({
+  redirect: () => {
+    throw new Error("REDIRECT");
+  },
+}));
+vi.mock("@/lib/data", async () => {
+  const { MockRepository: M } = await import("@/lib/data/mock-repository");
+  const repo = new M();
+  return { getRepository: () => repo };
+});
+
+const repo = new MockRepository();
+let n = 0;
+let casa: Space;
+let ana: Member;
+let rui: Member;
+
+function form(campos: Record<string, string>): FormData {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(campos)) f.set(k, v);
+  return f;
+}
+
+/** Um ambiente com os participantes dados, e eles pela mesma ordem. */
+async function ambiente(nome: string, contas: (string | null)[]) {
+  const space = await repo.createSpace({
+    name: nome,
+    createdBy: "u-teste",
+    plan: "full",
+    members: contas.map((linkedUserId, i) => ({ name: `${nome} ${i}`, linkedUserId })),
+  });
+  const lidos = await repo.listMembers(space.id);
+  return { space, membros: contas.map((_, i) => lidos.find((m) => m.name === `${nome} ${i}`)!) };
+}
+
+beforeEach(async () => {
+  // Contas novas em cada teste: o repositório de mentira é um só.
+  n += 1;
+  sessao.user = { id: `u-ana-${n}`, name: "Ana", email: `ana${n}@exemplo.pt` };
+  const { space, membros } = await ambiente("Casa", [sessao.user.id, `u-rui-${n}`]);
+  casa = space;
+  ana = membros[0]!;
+  rui = membros[1]!;
+  sessao.espaco = casa.id;
+});
+
+describe("a categoria que vem do formulário", () => {
+  const despesa = (categoryId: string) =>
+    form({
+      description: "Compras",
+      amount: "10",
+      transactionDate: "2026-08-01",
+      payerId: ana.id,
+      kind: "shared",
+      categoryId,
+    });
+  const recorrente = (categoryId: string) =>
+    form({ description: "Renda", amount: "10", nextDate: "2026-08-01", payerId: ana.id, categoryId });
+
+  async function categoriaDeOutros() {
+    const { space } = await ambiente("Outros", ["u-outros"]);
+    return repo.createCategory({ spaceId: space.id, name: "Deles", color: "#000000" });
+  }
+
+  it("de outro ambiente não entra numa despesa, nova ou corrigida", async () => {
+    const { createExpenseAction, updateExpenseAction } = await import("./actions/despesas");
+    const alheia = await categoriaDeOutros();
+    expect((await createExpenseAction({}, despesa(alheia.id))).error).toBe("Categoria inválida.");
+
+    await expect(createExpenseAction({}, despesa(""))).rejects.toThrow("REDIRECT");
+    const [e] = await repo.listExpenses({ spaceId: casa.id, viewerId: ana.id });
+    const f = despesa(alheia.id);
+    f.set("id", e!.id);
+    expect((await updateExpenseAction({}, f)).error).toBe("Categoria inválida.");
+  });
+
+  it("de outro ambiente não entra numa recorrente, nova ou corrigida", async () => {
+    const { createRecurringAction, updateRecurringAction } = await import("./actions/recorrentes");
+    const alheia = await categoriaDeOutros();
+    expect((await createRecurringAction({}, recorrente(alheia.id))).error).toBe("Categoria inválida.");
+
+    expect((await createRecurringAction({}, recorrente(""))).ok).toBe(true);
+    const [r] = await repo.listRecurring(casa.id);
+    const f = recorrente(alheia.id);
+    f.set("id", r!.id);
+    expect((await updateRecurringAction({}, f)).error).toBe("Categoria inválida.");
+  });
+
+  it("de outro ambiente não dá uma meta; a do próprio dá", async () => {
+    const { saveSpendingGoalAction } = await import("./actions/categorias");
+    const alheia = await categoriaDeOutros();
+    await saveSpendingGoalAction(form({ categoryId: alheia.id, amount: "50" }));
+    expect(await repo.listSpendingGoals(casa.id)).toHaveLength(0);
+
+    const minha = await repo.createCategory({ spaceId: casa.id, name: "Minha", color: "#000000" });
+    await saveSpendingGoalAction(form({ categoryId: minha.id, amount: "50" }));
+    expect(await repo.listSpendingGoals(casa.id)).toHaveLength(1);
+  });
+
+  it("as padrão e as do próprio ambiente entram", async () => {
+    const { createExpenseAction } = await import("./actions/despesas");
+    const minha = await repo.createCategory({ spaceId: casa.id, name: "Minha", color: "#000000" });
+    const padrao = (await repo.listCategories(casa.id)).find((c) => !c.spaceId)!;
+    for (const c of [minha, padrao]) {
+      await expect(createExpenseAction({}, despesa(c.id))).rejects.toThrow("REDIRECT");
+    }
+  });
+});
