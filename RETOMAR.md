@@ -3,17 +3,65 @@
 > **Lê isto primeiro.** É o ponto de situação da última sessão, verificado contra
 > o repositório, a base de dados e o GitHub — não de memória.
 >
-> Última atualização: 2026-12-04. **Começa pela secção 0-hoje.**
+> Última atualização: 2026-12-26. **Começa pela secção 0-hoje.**
 >
-> A base é o `main` em **`c79a0a9`** (PRs #54 a #58, todos em produção em
-> www.rachar.pt). Sem migrações novas desde então — as últimas aplicadas
-> continuam a ser a **0044 e a 0045**.
+> A base em produção é o `main`. O trabalho de 26/12 está no **PR #60**, em
+> rascunho e **por rever**. Traz a migração **`0047`, por aplicar**: a app
+> funciona sem ela e só a fusão de comerciantes avisa ao gravar.
 >
-> Nada por decidir pelo Tiago.
+> **Há decisões à espera do Tiago**, no fim da secção de hoje.
 
 ---
 
-## 0-hoje. Sessão de 2026-12-04 — os cantos encaixados
+## 0-hoje. Sessão de 2026-12-26 — turno da noite, várias frentes em paralelo
+
+Tudo no PR #60. O porquê de cada escolha está no `DECISOES.md`.
+
+- **`actions.ts` partido por área**, em `src/app/(app)/actions/`.
+- **Importações em blocos de 100**, com o que entrou e o que falta dito no fim,
+  o que chega do ecrã validado (`lib/import/payload.ts`), a categoria confirmada
+  no ambiente de destino e os tectos do plano a valer também aqui.
+- **Fusão de comerciantes e alcunhas**, em Análise > Em que gasto.
+- **Contas de dinheiro:** 11 erros corrigidos. Alguns valores no ecrã mudam
+  (posições fechadas, TIR curta, créditos com períodos desalinhados, "A tua
+  parte" nos relatórios). As fotografias antigas do património não se corrigem.
+- **"Hoje" é o dia de Portugal** (`domain/hoje.ts`), com um teste que o guarda.
+- **Permissões das actions** revistas.
+- **Envios:** 4 MB por pedido (`lib/limites-envio.mjs`), porque a Vercel recusa
+  acima de ~4,5. As fotografias reduzem-se no browser. Um recibo que não ficou
+  guardado avisa, e cada recibo tem um caminho próprio no Storage.
+- **Leitura de Excel** mais defensiva e com limite de linhas dito.
+- **Landing indexável:** o `noindex` do cabeçalho apanhava-a, e contradizia o
+  sitemap. A lista é agora uma só (`lib/paginas-indexaveis.mjs`).
+- **Dependências** atualizadas dentro da mesma versão maior.
+
+### Por verificar
+
+Nada disto correu contra o Supabase real nem em telemóveis reais: foi testado
+com os testes, em modo mock e com falhas simuladas. Depois do deploy: importar
+um extrato, juntar uma fotografia grande a uma despesa, e um `curl -I` à landing
+para confirmar que não traz `X-Robots-Tag`.
+
+### Por fazer
+
+- **Next 15**, em sessão própria: a linha 14 já não recebe correções.
+- Recibos substituídos ficam no Storage; não há limpeza.
+- A pré-visualização da importação não avisa quantas despesas ainda cabem no
+  plano; só se sabe ao confirmar.
+- Transferir um saldo entre ambientes faz duas escritas sem transação.
+- A rentabilidade ponderada pelo tempo (TWR) ignora dividendos.
+
+### Decisões à espera do Tiago
+
+1. Só quem importou um lote pode anulá-lo? (recomendado: sim)
+2. Só o próprio pode desligar a sua conta de um ambiente? (recomendado: sim)
+3. Uma recorrência no dia 31 volta ao 31 depois de fevereiro? Precisa de uma
+   coluna. (recomendado: sim)
+4. "1.500" lê-se 1500 €, e não 1,50 €? (recomendado: sim)
+
+---
+
+## 0-antes. Sessão de 2026-12-04 — os cantos encaixados
 
 O Tiago mandou a gravação de um reel sobre **cantos encaixados** (o raio de
 dentro contra o raio de fora) e perguntou: *"review design and let me know if
@@ -944,26 +992,18 @@ retenção distingue `congelado` de `por congelar` desde 2026-08-16.)
 
 ---
 
-## 5. Higiene de código, por fazer
+## 5. Higiene de código
 
-- **`actions.ts` passou das 2400 linhas** (eram ~1900 há duas sessões, e cresce a cada funcionalidade nova). É o ficheiro onde estão quase todas as
-  escritas da app e é onde as verificações de permissão têm de ser consistentes.
-  Vale a pena parti-lo por área.
-- **As importações gravam linha a linha, em sequência** (`await` dentro do
-  `for`). Um ficheiro da Degiro de 147 linhas são 147 idas ao Supabase à vez,
-  numa função serverless com tempo limitado, e sem transação: se estourar a
-  meio, fica meio importado. O dedup salva a reimportação, mas o utilizador vê um
-  erro sem saber o que ficou lá dentro.
+As duas que aqui estavam (partir o `actions.ts`, importar em blocos) foram
+feitas a 2026-12-26.
 
 ---
 
 ## 6. Dívidas conhecidas
 
-- [ ] **Primeira entrada define a palavra-chave.** Se um email conhecido ainda
-      não tem palavra-chave, quem lá chegar primeiro escolhe-a e fica com a
-      conta. O Tiago decidiu não mexer nisto agora. A saída natural é o convite
-      levar um token, reutilizando o mecanismo do `password_reset_tokens`, que já
-      existe e é sólido. **Fechar antes de abrir o registo.**
+- [x] **Primeira entrada define a palavra-chave** — já não acontece: uma conta sem
+      palavra-chave é recusada no login, e escolhe-a pela ligação do email.
+      Confirmado no `auth.ts` e nos testes a 2026-12-26.
 - [ ] **SSO Google/Microsoft** — falta a UI **e** as credenciais do Tiago. A
       terceira metade do bloqueio, as páginas legais abrirem sem sessão (que a
       Google exige para aprovar o ecrã de consentimento), **está resolvida**:
@@ -974,7 +1014,7 @@ retenção distingue `congelado` de `por congelar` desde 2026-08-16.)
       de cotações devolver série, e a aplicação é sempre confirmada à mão. Esta
       linha esteve a dizer "não começado" durante duas sessões depois de estar
       feito.
-- [ ] **Fusão de comerciantes e alcunhas** — mencionado, nunca feito.
+- [x] **Fusão de comerciantes e alcunhas** — feito a 2026-12-26. Falta aplicar a `0047`.
 
 ---
 
@@ -982,8 +1022,8 @@ retenção distingue `congelado` de `por congelar` desde 2026-08-16.)
 
 | Decisão | Estado |
 |---|---|
-| Como fechar a "primeira entrada define a palavra-chave" | **Adiado pelo Tiago.** Fica como dívida conhecida. |
-| Ligar `AUTH_OPEN_REGISTRATION` | Por decidir. Só depois da canalização **e** de fechar a linha acima. |
+| Como fechar a "primeira entrada define a palavra-chave" | **Fechado**, pela ligação do email. |
+| Ligar `AUTH_OPEN_REGISTRATION` | Por decidir. Só depois da canalização. |
 | Credenciais de SSO (Google/Microsoft) | Em falta. Falta também a UI. |
 | O que fazer ao histórico ao acrescentar alguém | **Decidido: perguntar.** Tudo, desde uma data, ou dali para a frente. Implementado. |
 | Limite de contas novas por dia | **Decidido: 1/dia.** Implementado em domínio, não ligado. |
