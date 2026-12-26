@@ -213,3 +213,15 @@ describe("priceOn", () => {
     expect(priceOn(precos, "2024-12-31")).toBeNull();
   });
 });
+
+describe("xirr em períodos muito curtos", () => {
+  it("no próprio dia da compra não há taxa nenhuma", () => {
+    // Sem tempo a passar qualquer taxa serve, e a bissecção devolvia uma ao calhas: 450%.
+    expect(xirr([{ date: "2026-01-10", amountCents: 100_000 }], 100_000, "2026-01-10")).toBeNull();
+  });
+
+  it("uma posição pequena que não mexeu rende zero, não 37,5%", () => {
+    const r = xirr([{ date: "2026-01-10", amountCents: 1_000 }], 1_000, "2026-01-11")!;
+    expect(r).toBeCloseTo(0, 3);
+  });
+});
