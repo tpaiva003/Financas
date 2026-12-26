@@ -74,8 +74,10 @@ export type ReportPeriodId = (typeof REPORT_PERIODS)[number]["id"];
 function periodStart(months: number): string | null {
   if (months <= 0) return null;
   const d = new Date();
-  d.setUTCMonth(d.getUTCMonth() - (months - 1));
+  // O dia 1 primeiro: a 31 de agosto, recuar dois meses dava "31 de junho", que
+  // o JavaScript lê como 1 de julho, e o relatório perdia um mês inteiro.
   d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() - (months - 1));
   return d.toISOString().slice(0, 10);
 }
 
