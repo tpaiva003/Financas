@@ -54,6 +54,28 @@ type Existente = MovimentoComparavel & { id?: string };
 const nomeDoAtivo = (nome: string) => nome.slice(0, 120);
 const chaveDoNome = (nome: string) => nomeDoAtivo(nome).trim().toLowerCase();
 
+/**
+ * Quantos ativos é que esta importação vai criar.
+ *
+ * Tem de dizer o mesmo que a gravação faz: um produto sem ativo cria um, uma vez
+ * por nome; uma posição cria um por linha se o nome não existir.
+ */
+export function ativosPorCriar(
+  existentes: readonly { name: string }[],
+  groups: CommitTradesInput["groups"],
+  holdings: readonly { name: string; quantity: number }[],
+): number {
+  const nomes = new Set(existentes.map((a) => chaveDoNome(a.name)));
+  let novos = 0;
+  for (const g of groups) {
+    const nome = chaveDoNome(g.name);
+    if (g.trades.length === 0 || g.existingAssetId || nomes.has(nome)) continue;
+    nomes.add(nome);
+    novos += 1;
+  }
+  return novos + holdings.filter((h) => h.quantity && !nomes.has(chaveDoNome(h.name))).length;
+}
+
 export async function commitTradesImport(input: CommitTradesInput): Promise<CommitTradesResult> {
   const repo = getRepository();
   const r: CommitTradesResult = {

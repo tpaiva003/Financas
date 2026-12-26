@@ -3471,3 +3471,36 @@ next-auth 5.0.0-beta.32, sharp 0.35.6, yahoo-finance2 4.1.0 e transitivas.
 de propósito: carimbos e validades (são instantes), as cotações, o câmbio e a
 Euribor (a data é a da fonte), a retenção, o tecto de contas novas por dia e a
 curva de uso da plataforma (contam por `created_at`).
+
+### O que volta do ecrã de revisão valida-se antes de gravar
+
+A pré-visualização sai do servidor, é editada no browser e volta em JSON. As
+duas importações passam a confirmar a forma do que recebem
+(`lib/import/payload.ts`): datas que existem no calendário, montantes inteiros e
+dentro do razoável, tipos conhecidos e até dez mil linhas.
+
+**As regras são as da leitura do ficheiro, não mais apertadas.** Há testes que
+passam o que os leitores produzem por esta porta. Um texto comprido corta-se, e
+um formato estragado ignora-se, porque guardá-lo é um extra. Um valor errado
+recusa a importação toda e diz qual é a linha, para se poder desligar essa.
+
+### A categoria de uma linha importada é do ambiente para onde ela vai
+
+Confirma-se contra as categorias de cada ambiente de destino (as dele e as
+padrão), lidas uma vez por ambiente. No formulário de uma despesa uma categoria
+que não serve recusa-se; **aqui a despesa entra sem categoria, e a app diz
+quantas ficaram assim**. É diferente porque uma categoria pode ser apagada entre
+a revisão e a confirmação, e recusar por isso prendia o ficheiro inteiro. Uma
+despesa sem categoria corrige-se num toque e não mexe no saldo.
+
+### A importação respeita os limites do plano gratuito
+
+O limite estava nos formulários e faltava nas importações. Aplica-se **por
+ambiente de destino e antes da primeira escrita**, com as mesmas regras: nada se
+apaga, um ambiente completo não tem limite, e se não der para contar não se
+grava. As linhas já registadas não contam, por isso repetir um ficheiro num
+ambiente cheio continua a funcionar, e também juntar movimentos a um
+investimento que já existe.
+
+**Ou cabem todas ou não entra nenhuma, e diz-se quantas cabem.** Gravar as
+primeiras cem era escolher por quem importa quais ficavam de fora.

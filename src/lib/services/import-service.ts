@@ -12,7 +12,7 @@
  */
 
 import { getRepository } from "@/lib/data";
-import { classify, stableUid, suggestReconciliation } from "@/lib/domain";
+import { classify, recusaPorLimite, stableUid, suggestReconciliation } from "@/lib/domain";
 import type { Split, NormalizedTransaction } from "@/lib/domain";
 import {
   detectMapping,
@@ -26,6 +26,7 @@ import { emBlocos, LINHAS_POR_BLOCO } from "@/lib/import/blocos";
 import { readUploadToGrid, MAX_IMPORT_BYTES } from "@/lib/import/read-file";
 import type {
   ImportCommitPayload,
+  ImportCommitRow,
   ImportPreview,
   ImportPreviewRow,
   ImportSpaceInfo,
@@ -287,6 +288,8 @@ export interface ImportResult {
   faltam: number;
   /** Do bloco em que a ligação caiu sem se conseguir saber se entrou. */
   porConfirmar: number;
+  /** Entraram, mas sem a categoria escolhida: não é (ou já não é) do ambiente. */
+  semCategoria: number;
   falhou: boolean;
 }
 
@@ -331,6 +334,66 @@ export async function commitImport(params: {
 
   const repo = getRepository();
 
+  const grouped = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const id = row.spaceId || defaultTarget.space.id;
+    const list = grouped.get(id) ?? [];
+    list.push(row);
+    grouped.set(id, list);
+  }
+
+  const resultado: ImportResult = {
+    imported: 0,
+    perSpace: [],
+    repetidas: 0,
+    faltam: rows.length,
+    porConfirmar: 0,
+    semCategoria: 0,
+    falhou: false,
+  };
+
+  // Antes de gravar seja o que for, vê-se o que já lá está em cada ambiente. É
+  // o que permite dizer quantas faltam sem contar as que nunca iam entrar.
+  const novasPorAmbiente = new Map<string, typeof rows>();
+  // As categorias que cada ambiente aceita: as suas e as padrão. A chave
+  // estrangeira só confirma que a categoria existe algures.
+  const categorias = new Map<string, Set<string>>();
+  const semLugar: string[] = [];
+  try {
+    for (const [spaceId, spaceRows] of grouped) {
+      const existentes = await repo.listExpenseUids(spaceId);
+      const vistos = new Set(existentes.map((e) => e.uid));
+      const novas = spaceRows.filter((r) => {
+        if (vistos.has(r.uid)) return false;
+        vistos.add(r.uid);
+        return true;
+      });
+      novasPorAmbiente.set(spaceId, novas);
+      // O limite é do ambiente de destino e só conta o que é mesmo novo. A lista
+      // acima traz todas as despesas não eliminadas, que são as que o ocupam: se
+      // ela não se conseguir ler, não se grava, e o limite também falha fechado.
+      const { name, plan } = byId.get(spaceId)!.space;
+      const cheio = recusaPorLimite({
+        kind: "expenses",
+        current: existentes.length,
+        novos: novas.length,
+        plan: plan ?? "free",
+        onde: name,
+      });
+      if (cheio) semLugar.push(cheio);
+      if (novas.some((r) => r.categoryId)) {
+        categorias.set(spaceId, new Set((await repo.listCategories(spaceId)).map((c) => c.id)));
+      }
+    }
+  } catch {
+    return { ...resultado, falhou: true };
+  }
+  if (semLugar.length > 0) {
+    throw new ImportError(
+      `${semLugar.join(" ")} Não foi importado nada: desliga algumas linhas ou escolhe outro ambiente.`,
+    );
+  }
+
   // O utilizador confirmou que os dados saíram certos: guardamos a estrutura
   // para o próximo ficheiro deste banco ser reconhecido logo, por qualquer
   // pessoa. Só nomes de colunas e índices, nunca valores nem montantes.
@@ -349,39 +412,6 @@ export async function commitImport(params: {
       });
   }
 
-  const grouped = new Map<string, typeof rows>();
-  for (const row of rows) {
-    const id = row.spaceId || defaultTarget.space.id;
-    const list = grouped.get(id) ?? [];
-    list.push(row);
-    grouped.set(id, list);
-  }
-
-  const resultado: ImportResult = {
-    imported: 0,
-    perSpace: [],
-    repetidas: 0,
-    faltam: rows.length,
-    porConfirmar: 0,
-    falhou: false,
-  };
-
-  // Antes de gravar seja o que for, vê-se o que já lá está em cada ambiente. É
-  // o que permite dizer quantas faltam sem contar as que nunca iam entrar.
-  const novasPorAmbiente = new Map<string, typeof rows>();
-  try {
-    for (const [spaceId, spaceRows] of grouped) {
-      const vistos = new Set((await repo.listExpenseUids(spaceId)).map((e) => e.uid));
-      const novas = spaceRows.filter((r) => {
-        if (vistos.has(r.uid)) return false;
-        vistos.add(r.uid);
-        return true;
-      });
-      novasPorAmbiente.set(spaceId, novas);
-    }
-  } catch {
-    return { ...resultado, falhou: true };
-  }
   for (const [spaceId, novas] of novasPorAmbiente) {
     const repetidas = grouped.get(spaceId)!.length - novas.length;
     resultado.repetidas += repetidas;
@@ -408,6 +438,14 @@ export async function commitImport(params: {
     // Data da transação mais recente que entrou: é daqui que sai o "importar
     // desde" da próxima vez, sem ter de varrer o histórico todo.
     let lastTransactionDate: string | null = null;
+
+    /**
+     * Uma categoria que não serve cai, e a despesa entra sem ela. Recusar
+     * prendia o ficheiro: quem apagasse a categoria a meio ficava a repetir uma
+     * importação que nunca mais passava.
+     */
+    const categoriaDe = (row: ImportCommitRow) =>
+      row.categoryId && categorias.get(spaceId)?.has(row.categoryId) ? row.categoryId : null;
 
     const contagens = () => ({
       importedCount: entraram,
@@ -457,7 +495,7 @@ export async function commitImport(params: {
               amountCents: row.amountCents,
               currency: "EUR",
               transactionDate: row.transactionDate,
-              categoryId: row.categoryId || null,
+              categoryId: categoriaDe(row),
               payerId,
               kind,
               split: kind === "personal" ? { type: "EQUAL" } : split,
@@ -479,7 +517,9 @@ export async function commitImport(params: {
         resultado.faltam -= bloco.length;
         const entrou = new Set(criadas);
         for (const row of bloco) {
-          if (entrou.has(row.uid)) lastTransactionDate = row.transactionDate;
+          if (!entrou.has(row.uid)) continue;
+          lastTransactionDate = row.transactionDate;
+          if (row.categoryId && !categoriaDe(row)) resultado.semCategoria += 1;
         }
       } catch (e) {
         resultado.falhou = true;
@@ -518,9 +558,16 @@ export function descreverImportacao(r: ImportResult): string {
         ? " 1 já estava registada e não entrou outra vez."
         : ` ${r.repetidas} já estavam registadas e não entraram outra vez.`;
 
+  const semCategoria =
+    r.semCategoria === 0
+      ? ""
+      : r.semCategoria === 1
+        ? " 1 ficou sem categoria, porque a escolhida não existe nesse ambiente."
+        : ` ${r.semCategoria} ficaram sem categoria, porque a escolhida não existe nesse ambiente.`;
+
   if (!r.falhou) {
     if (r.imported === 0) return `Nada de novo para importar.${jaLa}`;
-    return `${r.imported} despesa(s) importada(s): ${detalhe}.${jaLa}`;
+    return `${r.imported} despesa(s) importada(s): ${detalhe}.${jaLa}${semCategoria}`;
   }
 
   const partes = [
@@ -536,7 +583,7 @@ export function descreverImportacao(r: ImportResult): string {
     );
   }
   if (r.faltam > 0) partes.push(r.faltam === 1 ? "Falta 1." : `Faltam ${r.faltam}.`);
-  return `${partes.join(" ")}${jaLa} Podes importar outra vez, aqui ou com o mesmo ficheiro: só entra o que falta e nada fica repetido.`;
+  return `${partes.join(" ")}${jaLa}${semCategoria} Podes importar outra vez, aqui ou com o mesmo ficheiro: só entra o que falta e nada fica repetido.`;
 }
 
 function buildImportSplit(payload: ImportCommitPayload, memberIds: string[]): Split {

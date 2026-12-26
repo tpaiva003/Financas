@@ -10,8 +10,8 @@ import {
   descreverImportacao,
   ImportError,
 } from "@/lib/services/import-service";
+import { lerPayloadDoExtrato } from "@/lib/import/payload";
 import type {
-  ImportCommitPayload,
   ImportPreview,
   ImportUnknownSample,
   ManualMapping,
@@ -223,12 +223,9 @@ export async function commitImportAction(
   if (ctx.viewerRole === "submitter") return { error: "Sem permissão." };
   if (ctx.congelado) return { error: ESCRITA_CONGELADA };
 
-  let payload: ImportCommitPayload;
-  try {
-    payload = JSON.parse(String(formData.get("payload") ?? "")) as ImportCommitPayload;
-  } catch {
-    return { error: "Dados de importação inválidos." };
-  }
+  const lido = lerPayloadDoExtrato(formData.get("payload"));
+  if ("error" in lido) return lido;
+  const payload = lido.dados;
 
   // As linhas podem ir para vários ambientes; só passam os que o utilizador tem.
   const { targets, congelados } = await resolveWritableSpaces(ctx);
@@ -236,7 +233,7 @@ export async function commitImportAction(
   // Um ambiente pode ter congelado entre a pré-visualização e a confirmação.
   const recusa = recusaPorCongelamento(congelados, [
     requested,
-    ...(payload.rows ?? []).map((r) => r.spaceId),
+    ...payload.rows.map((r) => r.spaceId),
   ]);
   if (recusa) return { error: recusa };
   if (targets.length === 0) return { error: "Não tens ambientes onde importar." };
