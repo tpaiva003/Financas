@@ -14,7 +14,12 @@ import { INVITE_VALIDITY_MS, TOKEN_VALIDITY_MS, hashToken } from "@/lib/tokens";
 import { isAdmin, userByEmail, householdUsers } from "@/lib/users";
 import { isEmailAllowed } from "@/lib/env";
 import { uploadReceipt } from "@/lib/services/receipts-service";
-import { buildImportPreview, commitImport, ImportError } from "@/lib/services/import-service";
+import {
+  buildImportPreview,
+  commitImport,
+  descreverImportacao,
+  ImportError,
+} from "@/lib/services/import-service";
 import { buscarEuribor } from "@/lib/services/euribor-service";
 import { buscarFundamentais } from "@/lib/services/fundamentais-service";
 import { atualizarDatasDeMercado } from "@/lib/services/datas-service";
@@ -1147,7 +1152,7 @@ export async function commitImportAction(
     : targets[0]!.space.id;
 
   try {
-    const { imported, perSpace } = await commitImport({
+    const resultado = await commitImport({
       payload,
       targets,
       defaultSpaceId,
@@ -1157,8 +1162,9 @@ export async function commitImportAction(
     revalidatePath("/despesas");
     revalidatePath("/dashboard");
     revalidatePath("/saldo");
-    const detalhe = perSpace.map((s) => `${s.count} em ${s.spaceName}`).join(" · ");
-    return { ok: true, message: `${imported} despesa(s) importada(s): ${detalhe}.` };
+    // Uma falha a meio também passa por aqui: o que entrou tem de aparecer.
+    const message = descreverImportacao(resultado);
+    return resultado.falhou ? { error: message } : { ok: true, message };
   } catch (e) {
     if (e instanceof ImportError) return { error: e.message };
     return { error: "Não consegui importar as despesas." };

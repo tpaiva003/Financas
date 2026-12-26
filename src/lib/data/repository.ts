@@ -128,6 +128,13 @@ export interface CreateImportBatchInput {
   createdBy?: string | null;
 }
 
+/** O que se corrige num lote à medida que os blocos entram. */
+export interface UpdateImportBatchInput {
+  importedCount: number;
+  duplicateCount: number;
+  lastTransactionDate: string | null;
+}
+
 /** Estrutura de banco já confirmada por alguém, reutilizável por todos. */
 export interface ImportTemplate {
   id: string;
@@ -873,6 +880,23 @@ export interface CreateExpenseInput {
   submittedBy?: string | null;
 }
 
+/** O que aconteceu a um bloco de despesas. */
+export interface CreateExpensesResult {
+  /** UIDs das despesas que entraram agora. */
+  criadas: string[];
+  /** Linhas que não entraram por já lá estarem, ou por virem repetidas no bloco. */
+  repetidas: number;
+}
+
+/**
+ * A escrita falhou sem resposta e também não se conseguiu ir ver se entrou.
+ *
+ * Existe para a app não inventar: uma ligação que cai depois de a base de dados
+ * gravar é igual, vista daqui, a uma que cai antes. Quem apanha isto diz "não
+ * consegui confirmar", em vez de "não entrou".
+ */
+export class EscritaIncertaError extends Error {}
+
 export interface UpdateExpenseInput {
   description: string;
   amountCents: number;
@@ -958,6 +982,18 @@ export interface Repository {
    */
   getExpense(id: string, spaceId: string, viewerId: string): Promise<Expense | null>;
   createExpense(input: CreateExpenseInput): Promise<Expense>;
+  /**
+   * Grava um bloco de despesas numa escrita só: ou entram todas as que são
+   * novas, ou não entra nenhuma.
+   *
+   * Uma linha cujo UID já exista neste ambiente (não eliminada) não entra e não
+   * faz falhar as outras. Lança `EscritaIncertaError` quando não é possível
+   * saber se o bloco entrou.
+   */
+  createExpenses(
+    spaceId: string,
+    inputs: Omit<CreateExpenseInput, "spaceId">[],
+  ): Promise<CreateExpensesResult>;
   updateExpense(id: string, spaceId: string, input: UpdateExpenseInput): Promise<void>;
   setReceiptPath(id: string, spaceId: string, path: string | null): Promise<void>;
   softDeleteExpense(id: string, spaceId: string, actorId: string): Promise<void>;
@@ -1244,6 +1280,18 @@ export interface Repository {
   /** O mesmo, para uma empresa do funil de avaliação. */
   getValuationLogoDomain(valuationId: string, userId: string): Promise<string | null>;
   createAssetTrade(input: CreateAssetTradeInput): Promise<AssetTrade>;
+  /**
+   * Grava um bloco de movimentos numa escrita só: ou entram todos, ou nenhum.
+   *
+   * **Não deduplica**, ao contrário do `createExpenses`: dois movimentos iguais
+   * no mesmo dia são legítimos (ver `trades-dedup.ts`), e quem chama já decidiu
+   * quais são novos. Lança `EscritaIncertaError` quando não é possível saber se
+   * o bloco entrou.
+   */
+  createAssetTrades(
+    spaceId: string,
+    inputs: Omit<CreateAssetTradeInput, "spaceId">[],
+  ): Promise<void>;
   deleteAssetTrade(id: string, spaceId: string): Promise<void>;
   /**
    * Corrigir um movimento já registado.
@@ -1278,6 +1326,8 @@ export interface Repository {
   /** UIDs já existentes no ambiente, para deduplicação do import. */
   listExpenseUids(spaceId: string): Promise<{ id: string; uid: string }[]>;
   createImportBatch(input: CreateImportBatchInput): Promise<ImportBatch>;
+  /** Acerta as contagens do lote com o que entrou de facto. */
+  updateImportBatch(id: string, spaceId: string, patch: UpdateImportBatchInput): Promise<void>;
   listImportBatches(spaceId: string): Promise<ImportBatch[]>;
   /** Anula um lote: elimina (soft-delete) as despesas que criou. */
   undoImportBatch(batchId: string, spaceId: string, userId: string): Promise<number>;

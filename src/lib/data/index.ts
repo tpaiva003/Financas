@@ -40,6 +40,8 @@ export type {
   UpdateRecurringInput,
   ImportBatch,
   CreateImportBatchInput,
+  UpdateImportBatchInput,
+  CreateExpensesResult,
   ImportTemplate,
   ImportReminder,
   ReminderFrequency,

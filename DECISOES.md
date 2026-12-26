@@ -3302,3 +3302,43 @@ da app a servir e de um Chromium, e não entra no `npm run test`. O que entra é
 num degrau sem mexer nos outros, a aritmética deixa de fechar. Confirmado a
 apanhar o bug original — pus o campo de volta nos 14 px e o teste respondeu
 "de fora r=20 com folga 16 pede 10 lá dentro, e tem 14".
+
+### As importações gravam em blocos, e dizem o que entrou
+
+Gravavam uma linha de cada vez. Uma falha a meio deixava o extrato meio
+importado, o lote a dizer que tinha entrado tudo, e a pessoa com um "não
+consegui importar" que não respondia à única pergunta que interessa.
+
+**Cada bloco (100 linhas) é uma escrita só, e por isso entra inteiro ou não
+entra.** Não há transação para a importação toda: isso pedia uma função na base
+de dados, e portanto uma migração. O que há é a garantia de saber onde parou, e
+de repetir ser seguro.
+
+**O dedup continua a ser o índice `(space_id, uid)` da 0023, que é parcial: só
+conta as não eliminadas.** Consequências, todas mantidas: a mesma linha pode
+existir em dois ambientes, e uma despesa apagada volta a entrar se o ficheiro
+for importado outra vez (é também o que permite anular um lote e repeti-lo). O
+que muda é a linha que já existe: antes rebentava com a importação, agora
+salta-se e diz-se. Não se usa `upsert` porque o `on conflict` não reconhece um
+índice parcial sem a condição dele, e a API não a deixa escrever.
+
+**Grava-se da mais antiga para a mais recente, sem partir um dia.** O "importar
+desde" é o dia seguinte à última data do lote. Pela ordem do ficheiro, que
+costuma ser a inversa, parar a meio deixava essa data no fim do extrato e o que
+faltava ficava para trás dela, desligado por omissão na vez seguinte.
+
+**O lote nasce a zero e acerta-se a cada bloco**, para dizer a verdade mesmo que
+o servidor seja interrompido. Se não entrou nada, o lote desaparece.
+
+**Quando a ligação cai, vai-se ver.** Os ids são gerados na app para se poder
+perguntar se o bloco entrou. Se nem isso responder, a app diz que não conseguiu
+confirmar, em vez de escolher uma das duas.
+
+**A corretora segue o mesmo padrão, com uma diferença: não há índice que a
+segure**, e quem impede duplicados é a contagem de `trades-dedup.ts`. Duas
+coisas mudam. Um produto sem ativo procura-se também pelo nome no momento de
+gravar (antes só na pré-visualização), porque repetir do mesmo ecrã criava o
+ativo outra vez, com os mesmos movimentos dentro. E dois ficheiros com o mesmo
+produto novo passam a dar um ativo em vez de dois, com a contagem a valer entre
+eles, que é o que já acontecia quando o ativo existia. As posições continuam uma
+a uma: são atualizações pelo nome, e repetir dá o mesmo resultado.

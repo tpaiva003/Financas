@@ -20,6 +20,9 @@ export interface BrokerState {
   preview?: BrokerPreview;
 }
 
+const REPETIR =
+  "Podes importar outra vez, aqui ou com o mesmo ficheiro: só entra o que falta e nada fica repetido.";
+
 function num(formData: FormData, name: string, fallback = -1): number {
   const raw = String(formData.get(name) ?? "").trim();
   if (raw === "") return fallback;
@@ -146,6 +149,10 @@ export async function commitBrokerAction(
   }
 
   const partes: string[] = [];
+  // As posições não têm bloco: cada uma procura-se pelo nome e atualiza-se, e
+  // repetir dá o mesmo resultado. Conta-se só para poder dizer onde parou.
+  let posicoesTratadas = 0;
+  const totalPosicoes = (payload.holdings ?? []).filter((h) => h.name && h.quantity).length;
 
   try {
     if (payload.groups?.length) {
@@ -190,12 +197,27 @@ export async function commitBrokerAction(
       if (r.skippedNoFx > 0) {
         partes.push(`${r.skippedNoFx} deixado(s) de fora por falta de câmbio`);
       }
+      if (r.falhou) {
+        if (r.porConfirmar > 0) {
+          partes.push(`${r.porConfirmar} que não consegui confirmar se entraram`);
+        }
+        // O que entrou tem de aparecer, mesmo que o resto tenha ficado de fora.
+        revalidatePath("/patrimonio");
+        revalidatePath("/patrimonio/ativos");
+        const porEntrar = [`${r.faltam} movimento(s)`];
+        if (totalPosicoes > 0) porEntrar.push(`${totalPosicoes} posição(ões)`);
+        return {
+          error: `A importação não chegou ao fim. Até aqui: ${partes.join(", ")}. Por entrar: ${porEntrar.join(" e ")}. ${REPETIR}`,
+        };
+      }
     }
 
     // Uma posição com o mesmo nome atualiza o que já lá está, em vez de criar um
     // segundo ativo igual. Importar duas vezes não duplica a carteira.
     if (payload.holdings?.length) {
-      const assets = await repo.listAssets(ctx.space.id).catch(() => []);
+      // Sem saber o que lá está não se grava: uma leitura falhada fazia nascer a
+      // carteira toda outra vez.
+      const assets = await repo.listAssets(ctx.space.id);
       const porNome = new Map(assets.map((a) => [a.name.trim().toLowerCase(), a]));
       let criados = 0;
       let atualizados = 0;
@@ -224,12 +246,18 @@ export async function commitBrokerAction(
           });
           criados += 1;
         }
+        posicoesTratadas += 1;
       }
       if (criados > 0) partes.push(`${criados} posição(ões) nova(s)`);
       if (atualizados > 0) partes.push(`${atualizados} posição(ões) atualizada(s)`);
     }
   } catch {
-    return { error: "Não consegui gravar tudo. O que entrou até aqui ficou." };
+    revalidatePath("/patrimonio");
+    revalidatePath("/patrimonio/ativos");
+    if (totalPosicoes > 0) partes.push(`${posicoesTratadas} de ${totalPosicoes} posição(ões)`);
+    return {
+      error: `A importação não chegou ao fim.${partes.length > 0 ? ` Até aqui: ${partes.join(", ")}.` : ""} ${REPETIR}`,
+    };
   }
 
   revalidatePath("/patrimonio");
