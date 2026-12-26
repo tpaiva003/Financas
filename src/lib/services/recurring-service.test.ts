@@ -38,7 +38,10 @@ async function comRenda(endDate: string | null = null) {
   return { repo, spaceId, t, datas };
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 describe("generateDueRecurring", () => {
   it("volta a tentar a ocorrência que falhou, sem duplicar as outras", async () => {
@@ -77,5 +80,14 @@ describe("generateDueRecurring", () => {
     });
     await generateDueRecurring(spaceId, "2026-01-10");
     expect((await repo.getRecurring(t.id, spaceId))!.nextDate).toBe("2026-02-05");
+  });
+
+  it("no verão, à meia-noite e meia do dia 5, a renda do dia 5 já entra", async () => {
+    const { repo, spaceId, t, datas } = await comRenda();
+    await repo.updateRecurring(t.id, spaceId, { nextDate: "2026-07-05" });
+    vi.useFakeTimers({ now: new Date("2026-07-04T23:30:00Z"), toFake: ["Date"] });
+    const { generateDueRecurring } = await import("./recurring-service");
+    await generateDueRecurring(spaceId);
+    expect(await datas()).toEqual(["2026-07-05"]);
   });
 });

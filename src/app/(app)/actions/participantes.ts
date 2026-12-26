@@ -10,7 +10,7 @@ import { INVITE_VALIDITY_MS, hashToken } from "@/lib/tokens";
 import { userByEmail, householdUsers } from "@/lib/users";
 import { isEmailAllowed } from "@/lib/env";
 import { sendMemberInvite, emailConfigured, siteUrl } from "@/lib/email/send";
-import { accountsVisibleTo, nomeadosNaDivisao } from "@/lib/domain";
+import { hojeEmPortugal, accountsVisibleTo, nomeadosNaDivisao } from "@/lib/domain";
 import { semEspaco } from "./_partilhado";
 import type { ActionState } from "./_tipos";
 
@@ -189,7 +189,7 @@ export async function addMemberAction(
    * em saldo nenhum já apresentado — a escolha segura quando alguém carrega no
    * botão sem ler.
    */
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = hojeEmPortugal();
   const participa = String(formData.get("participa") ?? "agora");
   let participatesFrom: string | null = hoje;
   if (participa === "tudo") {

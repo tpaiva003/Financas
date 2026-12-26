@@ -10,7 +10,7 @@ import { getRepository } from "@/lib/data";
 import { uploadReceipt } from "@/lib/services/receipts-service";
 import { extractRecibo } from "@/lib/services/recibo-service";
 import { readPdfText } from "@/lib/import/read-file";
-import { toCents, classify } from "@/lib/domain";
+import { hojeEmPortugal, toCents, classify } from "@/lib/domain";
 import { buildSplit, categoriaInvalida, semEspaco } from "./_partilhado";
 import type { ActionState } from "./_tipos";
 
@@ -63,7 +63,7 @@ export async function previewReceiptAction(
     return { error: "O ficheiro é grande de mais (máximo 8 MB)." };
   }
 
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = hojeEmPortugal();
   let entrada: import("@/lib/services/recibo-service").ReciboInput;
   if ((RECIBO_IMAGENS as readonly string[]).includes(file.type)) {
     const bytes = Buffer.from(await file.arrayBuffer());

@@ -4,6 +4,7 @@ import { getSpaceContext } from "@/lib/space";
 import { getRepository } from "@/lib/data";
 import { lerAtivos } from "@/lib/data/leituras";
 import {
+  hojeEmPortugal,
   ASSET_KIND_LABELS,
   TRADE_KIND_LABELS,
   buildPosition,
@@ -84,7 +85,7 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
       ? { cents: fresh.quoteCents, currency: fresh.quoteCurrency }
       : null;
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = hojeEmPortugal();
 
   // Um desdobramento não é um negócio: é uma mudança de unidade de medida.
   // Quantidades multiplicam, preços por unidade dividem, o dinheiro não se

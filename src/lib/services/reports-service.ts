@@ -8,12 +8,14 @@ import type { Member, Category } from "@/lib/data";
 import {
   buildAverages,
   buildMonthComparison,
-  computeShares,
+  hojeEmPortugal,
+  quotasDaDespesa,
   type AveragesResult,
   type BaselineMode,
   type MonthComparison,
   type MonthlyAmount,
 } from "@/lib/domain";
+import { quemDivide } from "./balance-service";
 import {
   agruparComerciantes,
   identifyMerchant,
@@ -72,9 +74,11 @@ export type ReportPeriodId = (typeof REPORT_PERIODS)[number]["id"];
 /** Primeira data incluída no período (ISO), ou null se for "tudo". */
 function periodStart(months: number): string | null {
   if (months <= 0) return null;
-  const d = new Date();
-  d.setUTCMonth(d.getUTCMonth() - (months - 1));
+  const d = new Date(`${hojeEmPortugal()}T00:00:00Z`);
+  // O dia 1 primeiro: a 31 de agosto, recuar dois meses dava "31 de junho", que
+  // o JavaScript lê como 1 de julho, e o relatório perdia um mês inteiro.
   d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() - (months - 1));
   return d.toISOString().slice(0, 10);
 }
 
@@ -115,7 +119,7 @@ export async function getSpaceReport(
   );
 
   // A "minha parte": quota nas partilhadas mais as pessoais do próprio.
-  const participantIds = members.map((m) => m.id);
+  const { users, participatesFrom } = quemDivide(members);
   let sharedCents = 0;
   let personalCents = 0;
   let myShareCents = 0;
@@ -135,7 +139,7 @@ export async function getSpaceReport(
     if (e.kind === "shared") {
       sharedCents += e.amountCents;
       try {
-        myShareCents += computeShares(e.amountCents, e.split, participantIds)[viewerMemberId] ?? 0;
+        myShareCents += quotasDaDespesa(e, users, participatesFrom)[viewerMemberId] ?? 0;
       } catch {
         // Divisão inconsistente com os participantes atuais: não conta.
       }
@@ -200,11 +204,10 @@ export async function getSpaceReport(
    * por isso o ecrã do "este mês vs o anterior" anunciava quedas de 75% que
    * eram só calendário.
    */
-  const today = new Date();
-  const todayYm = today.toISOString().slice(0, 7);
+  const hoje = hojeEmPortugal();
   const analysedMonth =
     [...new Set(allExpenses.map((e) => e.transactionDate.slice(0, 7)))].sort().at(-1) ?? null;
-  const throughDay = analysedMonth === todayYm ? today.getUTCDate() : null;
+  const throughDay = analysedMonth === hoje.slice(0, 7) ? Number(hoje.slice(8)) : null;
 
   // A comparação usa TODO o histórico (o homólogo precisa do ano anterior),
   // mesmo quando os totais mostrados são só do período escolhido.

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getSpaceContext } from "@/lib/space";
 import { getRepository } from "@/lib/data";
-import { montarFunil, type AvaliacaoResumo } from "@/lib/domain";
+import { hojeEmPortugal, montarFunil, type AvaliacaoResumo } from "@/lib/domain";
 import { resumoAnexosAvailable } from "@/lib/services/ia-disponivel";
 import { DescobrirMarcas } from "@/components/DescobrirMarcas";
 import { FunilAvaliacoes } from "@/components/FunilAvaliacoes";
@@ -49,7 +49,7 @@ export default async function Page() {
     resumoIaEm: v.aiSummaryAt,
   }));
 
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = hojeEmPortugal();
   const funil = montarFunil(resumos, hoje);
 
   // Só os que chegaram mesmo ao Storage: uma linha em `a-enviar` é um envio que

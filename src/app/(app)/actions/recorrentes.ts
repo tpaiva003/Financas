@@ -6,7 +6,7 @@ import { getSpaceContext } from "@/lib/space";
 import { parseAmountCents } from "@/lib/form-helpers";
 import { ESCRITA_CONGELADA } from "@/lib/congelamento";
 import { getRepository } from "@/lib/data";
-import { nextOccurrence } from "@/lib/domain";
+import { hojeEmPortugal, nextOccurrence } from "@/lib/domain";
 import { buildSplit, categoriaInvalida } from "./_partilhado";
 import type { ActionState } from "./_tipos";
 
@@ -207,7 +207,7 @@ export async function recurringOpAction(formData: FormData): Promise<void> {
       });
     }
   } else if (op === "end") {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = hojeEmPortugal();
     await repo.updateRecurring(id, ctx.space.id, { endDate: today, status: "paused" });
   }
   revalidatePath("/recorrentes");

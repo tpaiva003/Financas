@@ -3464,3 +3464,10 @@ next-auth 5.0.0-beta.32, sharp 0.35.6, yahoo-finance2 4.1.0 e transitivas.
   usa em tokens comprimidos; os nossos não são.
 - **O `playwright` ficou onde estava**: subir a biblioteca obriga a descarregar
   outro browser e não corrige aviso nenhum.
+
+### O dia de hoje é o de Portugal, os instantes continuam em UTC
+
+`hojeEmPortugal()` decide a data que se grava e o mês que se mostra. Ficam em UTC,
+de propósito: carimbos e validades (são instantes), as cotações, o câmbio e a
+Euribor (a data é a da fonte), a retenção, o tecto de contas novas por dia e a
+curva de uso da plataforma (contam por `created_at`).

@@ -23,7 +23,7 @@ import {
   resumirAnexosAction,
 } from "@/app/(app)/actions/anexos";
 import type { ActionState } from "@/app/(app)/actions/_tipos";
-import { ANEXO_MAX_BYTES, ANEXO_TIPOS } from "@/lib/domain";
+import { FUSO, ANEXO_MAX_BYTES, ANEXO_TIPOS } from "@/lib/domain";
 
 export interface AnexoAvaliacaoView {
   id: string;
@@ -176,7 +176,7 @@ export function AvaliacaoAnexos({
           <p className="mb-1.5 text-[11px] text-fg-faint">
             Resumo dos documentos
             {resumoEm ? (
-              <> · {new Date(resumoEm).toLocaleDateString("pt-PT")}</>
+              <> · {new Date(resumoEm).toLocaleDateString("pt-PT", { timeZone: FUSO })}</>
             ) : null}
             . Escrito por IA a partir do que está nos anexos: confere antes de decidir.
           </p>

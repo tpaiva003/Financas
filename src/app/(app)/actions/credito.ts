@@ -10,6 +10,7 @@ import {
 import { readPdfText } from "@/lib/import/read-file";
 import { getInePriceTable } from "@/lib/services/ine-service";
 import {
+  hojeEmPortugal,
   INDEXANTES,
   type Indexante,
   type ContratoRevisto,
@@ -156,7 +157,7 @@ export async function lookupPropertyPriceAction(
     indice: compra
       ? {
           naCompra: precoNaData(table.periodos, c.row.geocod, compra),
-          hoje: precoNaData(table.periodos, c.row.geocod, new Date().toISOString().slice(0, 10)),
+          hoje: precoNaData(table.periodos, c.row.geocod, hojeEmPortugal()),
         }
       : undefined,
   });

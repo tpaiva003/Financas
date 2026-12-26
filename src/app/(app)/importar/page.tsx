@@ -1,3 +1,4 @@
+import { FUSO } from "@/lib/domain";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSpaceContext } from "@/lib/space";
@@ -76,7 +77,7 @@ export default async function ImportarPage() {
                     <span className="ml-2 chip border-hair text-fg-faint">{spaceName}</span>
                   </p>
                   <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-fg-faint">
-                    {new Date(b.createdAt).toLocaleDateString("pt-PT")} · {sourceLabel(b.source)} ·{" "}
+                    {new Date(b.createdAt).toLocaleDateString("pt-PT", { timeZone: FUSO })} · {sourceLabel(b.source)} ·{" "}
                     {b.importedCount} importada(s)
                     {b.duplicateCount > 0 ? ` · ${b.duplicateCount} ignorada(s)` : ""}
                   </p>

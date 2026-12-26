@@ -11,7 +11,7 @@
  */
 
 import { getRepository } from "@/lib/data";
-import { enumerateDue } from "@/lib/domain";
+import { hojeEmPortugal, enumerateDue } from "@/lib/domain";
 
 /** O que o Postgres diz quando a ocorrência já lá está. */
 const COLISAO = /duplicate key|unique constraint/i;
@@ -26,7 +26,7 @@ export async function generateDueRecurring(spaceId: string, asOf?: string): Prom
     return 0; // tabela indisponível / migração por aplicar, não bloqueia a app
   }
 
-  const today = asOf ?? new Date().toISOString().slice(0, 10);
+  const today = asOf ?? hojeEmPortugal();
 
   /**
    * Templates E ocorrências em paralelo. Isto corre à frente do dashboard, e

@@ -1,3 +1,4 @@
+import { hojeEmPortugal } from "@/lib/domain";
 import { getSpaceContext } from "@/lib/space";
 import { getRepository } from "@/lib/data";
 
@@ -58,7 +59,7 @@ export async function GET() {
 
   // BOM para o Excel reconhecer UTF-8.
   const csv = "﻿" + lines.join("\r\n");
-  const date = new Date().toISOString().slice(0, 10);
+  const date = hojeEmPortugal();
 
   return new Response(csv, {
     headers: {

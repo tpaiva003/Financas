@@ -12,6 +12,7 @@ import {
 import { getNetWorthHistory } from "@/lib/services/networth-history-service";
 import { getSpaceBalance } from "@/lib/services/balance-service";
 import {
+  hojeEmPortugal,
   type SituacaoOutroAmbiente,
   buildNetWorth,
   buildNetWorthSeries,
@@ -108,7 +109,7 @@ async function buildSituacaoDoAmbiente(
 
   const assets = comPosicaoDeHoje(stored, trades, splits);
   const net = buildNetWorth(assets);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = hojeEmPortugal();
 
   // Despesa por mês e por categoria. Médias sobre os meses COM movimento: um
   // mês sem despesas registadas quase nunca é um mês sem despesas.

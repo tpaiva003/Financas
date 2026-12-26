@@ -42,9 +42,15 @@ function decimal(cents: number): string {
  * conseguem criar ou só corrigir. Com `existente` presente, o id viaja num campo
  * escondido e a ação grava por cima em vez de criar.
  */
-export function IncomeForm({ existente }: { existente?: RendimentoAEditar } = {}) {
+export function IncomeForm({
+  hoje,
+  existente,
+}: {
+  /** Vem do servidor: o relógio do telemóvel pode estar noutro dia. */
+  hoje: string;
+  existente?: RendimentoAEditar;
+}) {
   const [state, action] = useFormState(saveIncomeAction, empty);
-  const hoje = new Date().toISOString().slice(0, 10);
   const aCorrigir = Boolean(existente);
   // Os ids dos campos têm de ser únicos na página: com uma lista de
   // rendimentos, cada linha desenha o seu formulário e um `htmlFor` repetido

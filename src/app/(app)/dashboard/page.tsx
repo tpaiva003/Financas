@@ -6,7 +6,7 @@ import { getRepository } from "@/lib/data";
 import { lerImportacoes } from "@/lib/data/leituras";
 import { generateDueRecurring } from "@/lib/services/recurring-service";
 import { getAllReminders, pendingReminders } from "@/lib/services/reminder-service";
-import { formatCents, streakDeRegistos } from "@/lib/domain";
+import { diaEmPortugal, hojeEmPortugal, formatCents, streakDeRegistos } from "@/lib/domain";
 import { ExpenseRow } from "@/components/ExpenseRow";
 import { OnboardingCard } from "@/components/OnboardingCard";
 import { InstallPrompt } from "@/components/InstallPrompt";
@@ -96,12 +96,11 @@ export default async function DashboardPage() {
    * dia em que foi feito, não como trinta). Deriva das despesas que já estão
    * carregadas: sem tabela nova, sem pedido a mais.
    */
-  const hojeISO = new Date().toISOString().slice(0, 10);
+  const hojeISO = hojeEmPortugal();
   const streak = streakDeRegistos(
     recent
       .filter((e) => e.createdBy === ctx.user.id)
-      .map((e) => (e.createdAt ?? "").slice(0, 10))
-      .filter(Boolean),
+      .flatMap((e) => (e.createdAt ? [diaEmPortugal(e.createdAt)] : [])),
     hojeISO,
   );
 
@@ -124,7 +123,7 @@ export default async function DashboardPage() {
     <div className="space-y-10">
       {/* Só se houver: a caixa não aparece a quem não tem nada por arranjar,
           e quem a fechar não a vê outra vez nesta visita. */}
-      <MovimentosEmFalta bens={semMovimentos} />
+      <MovimentosEmFalta bens={semMovimentos} hoje={hojeISO} />
 
       <BalanceHero
         transfers={transfers}
@@ -227,7 +226,11 @@ export default async function DashboardPage() {
         <div className="card p-4">
           <p className="eyebrow">Último registo teu</p>
           <p className="mt-1 text-[15px] font-medium tnum text-fg">
-            {myRegistered ? fmtDate(myRegistered.createdAt ?? myRegistered.transactionDate) : "-"}
+            {myRegistered ? fmtDate(
+                  myRegistered.createdAt
+                    ? diaEmPortugal(myRegistered.createdAt)
+                    : myRegistered.transactionDate,
+                ) : "-"}
           </p>
           {myRegistered ? (
             <>
