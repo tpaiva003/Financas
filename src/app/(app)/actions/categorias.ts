@@ -6,6 +6,7 @@ import { getSpaceContext } from "@/lib/space";
 import { parseAmountCents } from "@/lib/form-helpers";
 import { ESCRITA_CONGELADA } from "@/lib/congelamento";
 import { getRepository } from "@/lib/data";
+import { categoriaInvalida } from "./_partilhado";
 import type { ActionState } from "./_tipos";
 
 // ---- Categorias por ambiente ----------------------------------------------
@@ -100,6 +101,7 @@ export async function saveSpendingGoalAction(formData: FormData): Promise<void> 
 
   const cents = parseAmountCents(raw);
   if (cents === null || Number.isNaN(cents)) return;
+  if (await categoriaInvalida(ctx.space.id, categoryId)) return;
   await repo
     .upsertSpendingGoal({
       spaceId: ctx.space.id,

@@ -11,7 +11,7 @@ import { uploadReceipt } from "@/lib/services/receipts-service";
 import { extractRecibo } from "@/lib/services/recibo-service";
 import { readPdfText } from "@/lib/import/read-file";
 import { toCents, classify } from "@/lib/domain";
-import { buildSplit, semEspaco } from "./_partilhado";
+import { buildSplit, categoriaInvalida, semEspaco } from "./_partilhado";
 import type { ActionState } from "./_tipos";
 
 async function handleReceipt(expenseId: string, spaceId: string, formData: FormData) {
@@ -148,6 +148,8 @@ export async function createExpenseAction(
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   const data = parsed.data;
   if (!memberIds.includes(data.payerId)) return { error: "Pagador inválido." };
+  const semCategoria = await categoriaInvalida(ctx.space.id, data.categoryId);
+  if (semCategoria) return { error: semCategoria };
 
   /**
    * O `approverId` deixou de se pedir: era um campo que prometia um controlo
@@ -194,12 +196,26 @@ export async function createExpenseAction(
 
 // ---- Aprovação de despesas submetidas -------------------------------------
 
+/**
+ * A despesa, mas só se esta pessoa a puder ver.
+ *
+ * O `space_id` na escrita prova que a despesa é do ambiente; não prova que seja
+ * da conta de quem pede. Uma despesa pessoal que o dono não partilhou não
+ * existe para mais ninguém, e o que não se vê também não se edita, não se
+ * aprova nem se apaga. É a mesma leitura que a página de edição já faz.
+ */
+async function despesaVisivel(ctx: Awaited<ReturnType<typeof getSpaceContext>>, id: string) {
+  return getRepository().getExpense(id, ctx.space.id, ctx.viewerMemberId);
+}
+
 export async function approveExpenseAction(formData: FormData): Promise<void> {
   const ctx = await getSpaceContext();
   if (ctx.viewerRole === "submitter") return; // só membros plenos aprovam
   if (ctx.congelado) return;
   const id = String(formData.get("id") ?? "");
   if (!id) return;
+  // Só o que foi submetido e ainda espera: o resto não passa por aqui.
+  if ((await despesaVisivel(ctx, id))?.approvalStatus !== "pending") return;
   await getRepository().setExpenseApproval(id, ctx.space.id, "approved");
   revalidatePath("/dashboard");
   revalidatePath("/despesas");
@@ -213,6 +229,8 @@ export async function rejectExpenseAction(formData: FormData): Promise<void> {
   if (ctx.congelado) return;
   const id = String(formData.get("id") ?? "");
   if (!id) return;
+  // Só o que foi submetido e ainda espera: o resto não passa por aqui.
+  if ((await despesaVisivel(ctx, id))?.approvalStatus !== "pending") return;
   await getRepository().setExpenseApproval(id, ctx.space.id, "rejected");
   revalidatePath("/dashboard");
   revalidatePath("/despesas");
@@ -230,6 +248,8 @@ export async function updateExpenseAction(
   const memberIds = ctx.fullMembers.map((m) => m.id);
   const id = String(formData.get("id") ?? "");
   if (!id) return { error: "Despesa inválida." };
+  const existente = await despesaVisivel(ctx, id);
+  if (!existente) return { error: "Despesa não encontrada." };
 
   const parsed = expenseSchema.safeParse({
     description: formData.get("description"),
@@ -246,11 +266,20 @@ export async function updateExpenseAction(
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   const data = parsed.data;
   if (!memberIds.includes(data.payerId)) return { error: "Pagador inválido." };
+  const semCategoria = await categoriaInvalida(ctx.space.id, data.categoryId);
+  if (semCategoria) return { error: semCategoria };
 
   const amountCents = toCents(data.amount);
   const built = buildSplit(data, memberIds, amountCents);
   if ("error" in built) return { error: built.error };
   const split = built.split;
+
+  // Uma pessoal que o dono tornou visível continua a ser dele depois de outra
+  // pessoa a corrigir. E é o dono que decide se se vê (REQ-PRIV-2).
+  const deOutraPessoa =
+    existente.kind === "personal" && existente.ownerId !== ctx.viewerMemberId;
+  const donoDaPessoal = deOutraPessoa ? existente.ownerId : ctx.viewerMemberId;
+  const visivel = deOutraPessoa ? existente.visibleToPartner : data.visibleToPartner;
 
   await getRepository().updateExpense(id, ctx.space.id, {
     description: data.description,
@@ -260,8 +289,8 @@ export async function updateExpenseAction(
     payerId: data.payerId,
     kind: data.kind,
     split,
-    ownerId: data.kind === "personal" ? ctx.viewerMemberId : data.payerId,
-    visibleToPartner: data.kind === "personal" ? Boolean(data.visibleToPartner) : false,
+    ownerId: data.kind === "personal" ? donoDaPessoal : data.payerId,
+    visibleToPartner: data.kind === "personal" ? Boolean(visivel) : false,
   });
   await handleReceipt(id, ctx.space.id, formData);
 
@@ -277,6 +306,7 @@ export async function deleteExpenseAction(formData: FormData): Promise<void> {
   if (ctx.congelado) return;
   const id = String(formData.get("id") ?? "");
   if (!id) return;
+  if (!(await despesaVisivel(ctx, id))) return;
   await getRepository().softDeleteExpense(id, ctx.space.id, ctx.user.id);
   revalidatePath("/dashboard");
   revalidatePath("/despesas");

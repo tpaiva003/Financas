@@ -9,6 +9,17 @@ function cell(value: string): string {
   return v;
 }
 
+/**
+ * Texto escrito por pessoas, que uma folha de cálculo não pode ler como conta.
+ *
+ * O Excel executa uma célula que comece por um destes sinais. O apóstrofo à
+ * frente é a forma dele de dizer "isto é texto". Só nas colunas de texto: num
+ * valor, o menos à frente é um valor negativo e fica como está.
+ */
+function texto(value: string): string {
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+}
+
 export async function GET() {
   const ctx = await getSpaceContext();
   const repo = getRepository();
@@ -33,9 +44,9 @@ export async function GET() {
     lines.push(
       [
         e.transactionDate,
-        e.description,
-        catName(e.categoryId),
-        memberName(e.payerId),
+        texto(e.description),
+        texto(catName(e.categoryId)),
+        texto(memberName(e.payerId)),
         e.kind === "shared" ? "Partilhada" : "Pessoal",
         e.kind === "shared" ? split : "",
         (e.amountCents / 100).toFixed(2).replace(".", ","),
