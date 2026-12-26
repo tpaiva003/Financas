@@ -24,7 +24,13 @@ import type { MovimentoComparavel } from "@/lib/domain";
 export interface CommitTradesInput {
   spaceId: string;
   userId: string;
-  groups: { name: string; existingAssetId: string | null; trades: TradeRow[] }[];
+  groups: {
+    name: string;
+    existingAssetId: string | null;
+    trades: TradeRow[];
+    /** Ver `TradeGroup.jaDescontados`: já contaram, não contam outra vez. */
+    jaDescontados?: string[];
+  }[];
 }
 
 export interface CommitTradesResult {
@@ -41,6 +47,8 @@ export interface CommitTradesResult {
 }
 
 type Convertido = MovimentoComparavel & { t: TradeRow; raw: number };
+/** Um movimento que já lá está, ou que um grupo anterior vai gravar (sem id). */
+type Existente = MovimentoComparavel & { id?: string };
 
 /** O nome com que o ativo fica gravado, que é por onde se volta a encontrar. */
 const nomeDoAtivo = (nome: string) => nome.slice(0, 120);
@@ -76,7 +84,7 @@ export async function commitTradesImport(input: CommitTradesInput): Promise<Comm
    * tentar outra vez.
    */
   const idPorNome = new Map<string, string>();
-  const existentes = new Map<string, MovimentoComparavel[]>();
+  const existentes = new Map<string, Existente[]>();
   try {
     if (grupos.some((g) => !g.existingAssetId)) {
       for (const a of await repo.listAssets(input.spaceId)) idPorNome.set(chaveDoNome(a.name), a.id);
@@ -85,6 +93,7 @@ export async function commitTradesImport(input: CommitTradesInput): Promise<Comm
       for (const x of await repo.listAssetTrades(input.spaceId)) {
         const lista = existentes.get(x.assetId) ?? [];
         lista.push({
+          id: x.id,
           date: x.date,
           kind: x.kind,
           quantity: x.quantity ?? null,
@@ -109,7 +118,11 @@ export async function commitTradesImport(input: CommitTradesInput): Promise<Comm
     const destino =
       g.existingAssetId ?? idPorNome.get(chaveDoNome(g.name)) ?? `novo:${chaveDoNome(g.name)}`;
     const jaLa = existentes.get(destino) ?? [];
-    const { novos, repetidos } = movimentosNovos(jaLa, g.convertidos);
+    const descontados = new Set(g.jaDescontados ?? []);
+    const { novos, repetidos } = movimentosNovos(
+      jaLa.filter((e) => !e.id || !descontados.has(e.id)),
+      g.convertidos,
+    );
     existentes.set(destino, [...jaLa, ...novos]);
     r.jaRegistados += repetidos;
     r.faltam -= repetidos;
@@ -118,9 +131,8 @@ export async function commitTradesImport(input: CommitTradesInput): Promise<Comm
 
   const criados = new Map<string, string>();
   for (const { g, destino, novos } of planos) {
-    // As parcelas iguais ficam juntas e vão no mesmo bloco. A pré-visualização
-    // desconta as que já lá estão, por isso uma ordem partida entre dois blocos
-    // ficava com uma parcela que voltar a ler o ficheiro não recuperava.
+    // As parcelas iguais ficam juntas e vão no mesmo bloco: se a importação
+    // parar, uma ordem executada em várias entrou toda ou não entrou.
     const porAssinatura = [...novos].sort((a, b) => {
       const [x, y] = [assinatura(a), assinatura(b)];
       return x < y ? -1 : x > y ? 1 : 0;

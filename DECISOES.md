@@ -3384,3 +3384,29 @@ sempre e gravar diz que falta a migração.
   escondida não aparece aos outros. O nome escolhido, esse, aparece a todos.
 - **Propostas menos tolas.** Partilhar "restaurante" ou "padaria" já não chega,
   "bar" deixa de ser prefixo de "barbearia", e nomes curtos não toleram gralhas.
+
+### Os movimentos já registados descontam-se uma vez, não duas
+
+Com três parcelas iguais no ficheiro e duas já gravadas, a pré-visualização
+descontava as duas e propunha uma, e a gravação comparava essa uma com as mesmas
+duas e deixava-a de fora. Quem trazia a parcela nova via "1 já estava registado"
+e ficava com unidades a menos.
+
+A gravação continua a comparar, porque é o que torna seguro repetir do mesmo
+ecrã e o que apanha dois ficheiros que se sobrepõem. O que muda é que a leitura
+passa a dizer **quais** os movimentos que já descontou, e a gravação não os conta
+outra vez. Mandar o ficheiro inteiro e descontar só no fim era mais simples, mas
+as duas comparações não são iguais (a leitura compara na moeda do ficheiro, a
+gravação em euros), e perdia-se a primeira.
+
+### Importar para um ambiente congelado recusa-se, não se desvia
+
+A importação só olhava para o ambiente aberto no ecrã, e as linhas podem ir para
+outro. Um congelado aceitava despesas por esse caminho. Agora não aparece como
+destino das linhas e, se for pedido, a importação recusa-se inteira e diz qual
+é. Recusa-se tudo, e não só essas linhas, porque importar o resto obrigava a
+pessoa a descobrir o que tinha ficado de fora.
+
+Pela mesma razão, uma linha com um destino que não é válido deixou de ir parar
+em silêncio ao ambiente por omissão: punha despesas no saldo de quem não as
+devia ver.
