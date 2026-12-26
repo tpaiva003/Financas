@@ -3446,3 +3446,21 @@ uma parte escrita numa despesa, tal como não se eliminava quem a pagou.
 
 A próxima data só avança por cima do que ficou gravado (ou já lá estava). Avançar
 sempre era perder a renda desse mês sem ninguém dar por isso.
+
+### Dependências: o que se atualizou e o que fica à espera de um major
+
+`npm audit`: de 41 avisos para 14; em produção, de 21 para 4. Next 14.2.35,
+next-auth 5.0.0-beta.32, sharp 0.35.6, yahoo-finance2 4.1.0 e transitivas.
+
+- **O `sharp` não pode descer de 0.35.5.** É ele, e não a versão do Next, que
+  fecha as duas execuções de código no otimizador de imagens (AVIF e SVG). O
+  `npm audit` continua a acusá-las no Next 14 porque só olha para a versão.
+- **O Next 14 já não recebe correções.** Ficam abertas as negações de serviço
+  por Server Actions e Server Components, que só a 15.5.28 fecha. Subir é um
+  major (React 19, `params` e `cookies` assíncronos) e pede sessão própria.
+- **`zod` 3, `vitest` 2 e `eslint-config-next` 14** só se resolvem com major. O
+  primeiro é memória em listas com limite; os outros não vão para produção.
+- **O build avisa de `CompressionStream` no edge.** Vem do `jose` 6, que só o
+  usa em tokens comprimidos; os nossos não são.
+- **O `playwright` ficou onde estava**: subir a biblioteca obriga a descarregar
+  outro browser e não corrige aviso nenhum.
