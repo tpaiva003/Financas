@@ -7,7 +7,12 @@ import { getSpaceContext } from "@/lib/space";
 import { normalizeAmount } from "@/lib/form-helpers";
 import { ESCRITA_CONGELADA } from "@/lib/congelamento";
 import { getRepository } from "@/lib/data";
-import { uploadReceipt } from "@/lib/services/receipts-service";
+import type { AvisoRecibo } from "@/lib/aviso-recibo";
+import {
+  discardReceipt,
+  TipoDeReciboRecusado,
+  uploadReceipt,
+} from "@/lib/services/receipts-service";
 import { extractRecibo } from "@/lib/services/recibo-service";
 import { readPdfText } from "@/lib/import/read-file";
 import { naoCabeNoEnvio } from "@/lib/limites-envio.mjs";
@@ -15,13 +20,44 @@ import { hojeEmPortugal, toCents, classify } from "@/lib/domain";
 import { buildSplit, categoriaInvalida, semEspaco } from "./_partilhado";
 import type { ActionState } from "./_tipos";
 
-async function handleReceipt(expenseId: string, spaceId: string, formData: FormData) {
+/**
+ * Junta o recibo a uma despesa **já gravada**, e diz o que falhou.
+ *
+ * Nunca atira: a despesa está gravada, e um erro aqui fazia a pessoa repeti-la.
+ */
+async function handleReceipt(
+  expenseId: string,
+  ctx: Awaited<ReturnType<typeof getSpaceContext>>,
+  formData: FormData,
+): Promise<AvisoRecibo | null> {
+  let enviado: string | null = null;
   try {
-    const path = await uploadReceipt(expenseId, spaceId, formData.get("receipt"));
-    if (path) await getRepository().setReceiptPath(expenseId, spaceId, path);
-  } catch {
-    // upload de recibo falhou: não bloqueia a gravação da despesa
+    enviado = await uploadReceipt(expenseId, ctx.space.id, formData.get("receipt"));
+    if (enviado) await getRepository().setReceiptPath(expenseId, ctx.space.id, enviado);
+    return null;
+  } catch (e) {
+    if (!enviado) return e instanceof TipoDeReciboRecusado ? "recibo-tipo" : "recibo-falhou";
   }
+  // O ficheiro subiu e a ligação deu erro. A resposta pode ter-se perdido depois
+  // de gravar, por isso confirma-se: só se apaga o que se sabe estar solto.
+  try {
+    const despesa = await despesaVisivel(ctx, expenseId);
+    if (despesa?.receiptPath === enviado) return null;
+    if (despesa) await discardReceipt(enviado);
+  } catch {
+    // Na dúvida fica um ficheiro a mais, e não um recibo a menos.
+  }
+  return "recibo-falhou";
+}
+
+/**
+ * Para onde se vai depois de gravar. Se o recibo falhou, é para a edição da
+ * própria despesa: é lá que se junta outra vez, sem criar uma segunda. Quem só
+ * submete não edita, e fica na lista.
+ */
+function depoisDeGravar(id: string, aviso: AvisoRecibo | null, podeEditar: boolean): string {
+  if (!aviso) return "/despesas";
+  return podeEditar ? `/despesas/${id}/editar?aviso=${aviso}` : `/despesas?aviso=${aviso}`;
 }
 
 /** O que a leitura de um recibo devolve ao formulário. Nada disto está gravado. */
@@ -186,11 +222,11 @@ export async function createExpenseAction(
     approverId,
     submittedBy: isSubmitter ? ctx.viewerMemberId : null,
   });
-  await handleReceipt(created.id, ctx.space.id, formData);
+  const aviso = await handleReceipt(created.id, ctx, formData);
 
   revalidatePath("/dashboard");
   revalidatePath("/despesas");
-  redirect("/despesas");
+  redirect(depoisDeGravar(created.id, aviso, !isSubmitter));
 }
 
 // ---- Aprovação de despesas submetidas -------------------------------------
@@ -291,12 +327,12 @@ export async function updateExpenseAction(
     ownerId: data.kind === "personal" ? donoDaPessoal : data.payerId,
     visibleToPartner: data.kind === "personal" ? Boolean(visivel) : false,
   });
-  await handleReceipt(id, ctx.space.id, formData);
+  const aviso = await handleReceipt(id, ctx, formData);
 
   revalidatePath("/dashboard");
   revalidatePath("/despesas");
   revalidatePath("/saldo");
-  redirect("/despesas");
+  redirect(depoisDeGravar(id, aviso, true));
 }
 
 export async function deleteExpenseAction(formData: FormData): Promise<void> {

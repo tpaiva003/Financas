@@ -6,6 +6,7 @@
  * só são acessíveis por URL assinado de curta duração.
  */
 
+import { randomUUID } from "node:crypto";
 import { dataMode } from "@/lib/env";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -44,6 +45,16 @@ export function tipoDoRecibo(contentType: string): string {
   return TIPOS_DE_RECIBO.includes(contentType) ? contentType : "application/octet-stream";
 }
 
+/** O Storage não aceita este tipo de ficheiro: tentar outra vez não resolve. */
+export class TipoDeReciboRecusado extends Error {}
+
+/**
+ * Envia o recibo para um caminho **novo**, nunca por cima do anterior.
+ *
+ * O caminho era sempre o mesmo por despesa, e substituir um recibo escrevia por
+ * cima: se a seguir falhasse a gravação, o antigo já não existia. Assim o antigo
+ * continua a valer até a despesa apontar para o novo.
+ */
 export async function uploadReceipt(
   expenseId: string,
   spaceId: string,
@@ -51,15 +62,25 @@ export async function uploadReceipt(
 ): Promise<string | null> {
   if (dataMode() !== "supabase" || !isUploadable(file)) return null;
   const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const path = `${spaceId}/${expenseId}.${ext}`;
+  const path = `${spaceId}/${expenseId}-${randomUUID()}.${ext}`;
   const db = getSupabaseAdmin();
   const buffer = Buffer.from(await file.arrayBuffer());
   const { error } = await db.storage.from(BUCKET).upload(path, buffer, {
     contentType: tipoDoRecibo(file.type),
-    upsert: true,
+    upsert: false,
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    const recusado =
+      (error as { statusCode?: string }).statusCode === "415" || /mime type/i.test(error.message);
+    throw recusado ? new TipoDeReciboRecusado(error.message) : new Error(error.message);
+  }
   return path;
+}
+
+/** Tira do Storage um recibo acabado de enviar que não ficou ligado a nada. */
+export async function discardReceipt(path: string): Promise<void> {
+  if (dataMode() !== "supabase") return;
+  await getSupabaseAdmin().storage.from(BUCKET).remove([path]);
 }
 
 export async function signedReceiptUrl(path: string, expiresIn = 120): Promise<string | null> {

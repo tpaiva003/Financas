@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getSpaceContext } from "@/lib/space";
 import { PlanoAviso } from "@/components/PlanoAviso";
 import { getRepository } from "@/lib/data";
+import { AvisoDoRecibo } from "@/components/AvisoDoRecibo";
 import { ExpenseRow } from "@/components/ExpenseRow";
 import { ExpensesFilter } from "@/components/ExpensesFilter";
 import { addDays, hojeEmPortugal, type Expense, type ExpenseKind } from "@/lib/domain";
@@ -19,6 +20,7 @@ interface SearchParams {
   status?: string;
   liquidadas?: string;
   limite?: string;
+  aviso?: string;
 }
 
 /**
@@ -107,7 +109,7 @@ export default async function DespesasPage({ searchParams }: { searchParams: Sea
   // ruído. Ficam a um clique, sem sair da página.
   const showSettled = searchParams.liquidadas === "1";
   const qs = new URLSearchParams(
-    Object.entries(searchParams).filter(([k, v]) => v && k !== "liquidadas") as [string, string][],
+    Object.entries(searchParams).filter(([k, v]) => v && k !== "liquidadas" && k !== "aviso") as [string, string][],
   );
   const hideSettledHref = `/despesas${qs.toString() ? `?${qs}` : ""}`;
   qs.set("liquidadas", "1");
@@ -115,13 +117,18 @@ export default async function DespesasPage({ searchParams }: { searchParams: Sea
 
   // O «mostrar mais»: o dobro, preservando os filtros e as liquidadas.
   const qsMais = new URLSearchParams(
-    Object.entries(searchParams).filter(([k, v]) => v && k !== "limite") as [string, string][],
+    Object.entries(searchParams).filter(([k, v]) => v && k !== "limite" && k !== "aviso") as [string, string][],
   );
   qsMais.set("limite", String(limite * 2));
   const maisHref = `/despesas?${qsMais}`;
 
   return (
     <div className="space-y-7">
+      <AvisoDoRecibo
+        codigo={searchParams.aviso}
+        vez={Date.now()}
+        saida="Guarda o original e pede a quem aprova a despesa para o juntar."
+      />
       {/* Quanto falta até ao tecto, quando já vale a pena saber. */}
       <PlanoAviso spaceId={ctx.space.id} plan={ctx.space.plan} kind="expenses" />
       <div className="flex items-end justify-between">

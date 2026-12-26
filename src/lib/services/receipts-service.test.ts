@@ -33,6 +33,6 @@ describe("o tipo com que um recibo fica guardado", () => {
 
   it("o nome do ficheiro só contribui com a extensão, limpa", async () => {
     await uploadReceipt("e1", "casa", new File(["x"], "a./../../b", { type: "image/png" }));
-    expect(guardado.caminho).toBe("casa/e1.b");
+    expect(guardado.caminho).toMatch(/^casa\/e1-[0-9a-f-]{36}\.b$/);
   });
 });

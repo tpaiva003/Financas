@@ -3544,3 +3544,18 @@ de erro e perdia o formulário. O limite passa a 4 MB **por envio**, num sítio 
   é quase sempre digitalizado, sem texto. Se fizer falta, o caminho é o dos
   anexos: URL assinado para o Storage, ler no servidor e apagar a seguir, o que
   obriga a rever a promessa de que o contrato não fica guardado em lado nenhum.
+
+### Um recibo que não ficou guardado diz-se
+
+A falha era engolida: a despesa gravava-se sem recibo e ninguém dava por isso. A
+despesa continua a gravar-se sempre, e quem a gravou vai para a edição **dela**,
+com o aviso e o campo do recibo à mão, em vez de repetir a despesa. Quem só
+submete não edita, e vê o aviso na lista. No URL vai um código de uma lista
+fechada (`lib/aviso-recibo.ts`), nunca texto.
+
+- **Cada envio tem um caminho novo no Storage.** Era um por despesa, e trocar o
+  recibo escrevia por cima do antigo antes de se saber se corria bem. O preço: o
+  antigo fica no Storage depois de trocado, e ninguém o apaga ainda.
+- **Só se apaga o que se acabou de enviar e se confirmou que está solto.** Se a
+  gravação deu erro mas ficou feita, o recibo vale. Se não se conseguir
+  confirmar, fica um ficheiro a mais.

@@ -43,7 +43,9 @@ export function EditExpenseForm({
   initial: Initial;
   hasReceipt: boolean;
 }) {
-  const [state, formAction] = useFormState(updateExpenseAction, empty);
+  const [resposta, formAction] = useFormState(updateExpenseAction, empty);
+  // Um redirecionamento para esta mesma página (o recibo falhou) chega sem estado.
+  const state = resposta ?? empty;
 
   const [kind, setKind] = useState(initial.kind);
   const [splitType, setSplitType] = useState(initial.splitType);
