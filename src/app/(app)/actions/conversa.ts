@@ -18,7 +18,8 @@ import {
   buildSituacao,
   buildCreditoPlano,
   parseCreditTerms,
-  derivePosition,
+  normalizeText,
+  comPosicaoDeHoje,
 } from "@/lib/domain";
 import type { ActionState } from "./_tipos";
 
@@ -90,9 +91,10 @@ async function buildSituacaoDoAmbiente(
   const spaceId = ctx.space.id;
   const viewerId = ctx.viewerMemberId;
   const repo = getRepository();
-  const [stored, trades, expenses, incomes, categories, historico, saldo] = await Promise.all([
+  const [stored, trades, splits, expenses, incomes, categories, historico, saldo] = await Promise.all([
     repo.listAssets(spaceId).catch(() => []),
     repo.listAssetTrades(spaceId).catch(() => []),
+    repo.listAssetSplits(spaceId).catch(() => []),
     repo.listExpenses({ spaceId, viewerId }).catch(() => []),
     repo.listIncome(spaceId).catch(() => []),
     repo.listCategories(spaceId).catch(() => []),
@@ -104,14 +106,7 @@ async function buildSituacaoDoAmbiente(
     getSpaceBalance(spaceId, ctx.fullMembers, viewerId).catch(() => null),
   ]);
 
-  const tradesByAsset = new Map<string, typeof trades>();
-  for (const t of trades) {
-    tradesByAsset.set(t.assetId, [...(tradesByAsset.get(t.assetId) ?? []), t]);
-  }
-  const assets = stored.map((a) => {
-    const d = derivePosition(a, tradesByAsset.get(a.id) ?? []);
-    return d.derived ? { ...a, quantity: d.quantity, unitCostCents: d.unitCostCents } : a;
-  });
+  const assets = comPosicaoDeHoje(stored, trades, splits);
   const net = buildNetWorth(assets);
   const today = new Date().toISOString().slice(0, 10);
 
@@ -147,8 +142,20 @@ async function buildSituacaoDoAmbiente(
   // Rendimento: o que se recebe por mês, dos registos recorrentes. Os pontuais
   // ficam de fora — um prémio de um ano não é rendimento mensal.
   const recorrentes = incomes.filter((i) => i.recurring);
+  //
+  // Quem regista o ordenado todos os meses tem um registo por mês, e somá-los
+  // dava doze ordenados mensais ao fim de um ano. De cada rendimento conta o
+  // registo mais recente; quem o escreveu uma vez só fica como estava.
+  const ultimoDeCada = new Map<string, (typeof recorrentes)[number]>();
+  for (const i of recorrentes) {
+    const chave = `${i.kind}|${normalizeText(i.description)}`;
+    const visto = ultimoDeCada.get(chave);
+    if (!visto || i.date > visto.date) ultimoDeCada.set(chave, i);
+  }
   const monthlyIncomeCents =
-    recorrentes.length > 0 ? recorrentes.reduce((s, i) => s + i.amountCents, 0) : null;
+    ultimoDeCada.size > 0
+      ? [...ultimoDeCada.values()].reduce((s, i) => s + i.amountCents, 0)
+      : null;
 
   const dividas = net.assets
     .filter((a) => a.kind === "divida")
@@ -260,19 +267,12 @@ async function resumoDosOutrosAmbientes(
         const eu = membros.find((m) => m.linkedUserId === ctx.user.id);
         if (!eu || eu.role === "submitter") return null;
 
-        const [bens, movimentos] = await Promise.all([
+        const [bens, movimentos, splits] = await Promise.all([
           repo.listAssets(espaco.id),
           repo.listAssetTrades(espaco.id),
+          repo.listAssetSplits(espaco.id),
         ]);
-        const porBem = new Map<string, typeof movimentos>();
-        for (const t of movimentos) {
-          porBem.set(t.assetId, [...(porBem.get(t.assetId) ?? []), t]);
-        }
-        const comPosicao = bens.map((a) => {
-          const d = derivePosition(a, porBem.get(a.id) ?? []);
-          return d.derived ? { ...a, quantity: d.quantity, unitCostCents: d.unitCostCents } : a;
-        });
-        const n = buildNetWorth(comPosicao);
+        const n = buildNetWorth(comPosicaoDeHoje(bens, movimentos, splits));
 
         // O saldo desta pessoa naquele ambiente.
         const cheios = membros.filter((m) => (m.role ?? "full") !== "submitter");

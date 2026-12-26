@@ -80,11 +80,16 @@ export function xirr(flows: CashFlow[], finalValueCents: number, valueDate: stri
   let fHigh = npv(high);
   if (Number.isNaN(fLow) || Number.isNaN(fHigh)) return null;
   if (fLow * fHigh > 0) return null;
+  // Comprado e avaliado no mesmo dia: não passou tempo, qualquer taxa zera a
+  // conta, e a bissecção devolvia uma ao calhas (450% ao ano numa compra de hoje).
+  if (yearsBetween(start, sorted.at(-1)!.date) <= 0) return null;
 
   for (let i = 0; i < 200; i++) {
     const mid = (low + high) / 2;
     const fMid = npv(mid);
-    if (Math.abs(fMid) < 1 || high - low < 1e-9) return mid * 100;
+    // Pára pela taxa e não por "falta menos de um cêntimo": em poucos dias, ou
+    // com pouco dinheiro, há muitas taxas diferentes a menos de um cêntimo.
+    if (fMid === 0 || high - low < 1e-9) return mid * 100;
     if (fLow * fMid < 0) {
       high = mid;
       fHigh = fMid;

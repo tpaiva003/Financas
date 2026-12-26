@@ -57,7 +57,7 @@ export interface Position {
   /** Dinheiro que saiu por vendas. */
   proceedsCents: number;
   dividendsCents: number;
-  /** Ganho já realizado: vendas menos o custo do que foi vendido. */
+  /** Ganho já realizado: vendas e dividendos, menos o custo do que foi vendido. */
   realizedGainCents: number;
   /** Fluxos datados, prontos para a TIR. */
   flows: CashFlow[];
@@ -124,12 +124,21 @@ export function sortTrades(trades: Trade[]): Trade[] {
   });
 }
 
+/**
+ * O que se perde a somar frações em binário, em proporção do que se comprou.
+ *
+ * 0,1 + 0,2 - 0,3 dá 0,00000000000000005, e não zero. Muito abaixo de qualquer
+ * fração que uma corretora venda, por isso uma sobra a sério nunca cai aqui.
+ */
+const FOLGA_DE_FRACOES = 1e-9;
+
 export function buildPosition(trades: Trade[]): Position {
   if (trades.length === 0) return EMPTY;
 
   const sorted = sortTrades(trades);
 
   let quantity = 0;
+  let compradas = 0;
   let costCents = 0;
   let investedCents = 0;
   let proceedsCents = 0;
@@ -145,6 +154,7 @@ export function buildPosition(trades: Trade[]): Position {
     switch (t.kind) {
       case "compra": {
         quantity += qty;
+        compradas += qty;
         costCents += amount;
         investedCents += amount;
         flows.push({ date: t.date, amountCents: amount });
@@ -153,8 +163,10 @@ export function buildPosition(trades: Trade[]): Position {
       case "venda": {
         // Custo médio à data da venda: é o que sai da posição com as unidades.
         const avg = quantity > 0 ? costCents / quantity : 0;
-        const sold = Math.min(qty, quantity);
-        if (qty > quantity) oversold = true;
+        const folga = compradas * FOLGA_DE_FRACOES;
+        const fecha = qty >= quantity - folga;
+        const sold = fecha ? quantity : qty;
+        if (qty > quantity + folga) oversold = true;
         const costOfSold = Math.round(avg * sold);
         quantity -= sold;
         costCents -= costOfSold;
@@ -180,8 +192,11 @@ export function buildPosition(trades: Trade[]): Position {
     }
   }
 
-  // A posição pode fechar a zero com cêntimos de sobra por arredondamento.
+  // Numa posição fechada não há unidades a que atribuir custo. O que sobrar é a
+  // comissão da venda que a fechou (ordena-se depois dela), e é dinheiro que
+  // saiu mesmo: desconta no ganho em vez de desaparecer.
   if (quantity <= 0) {
+    realizedGainCents -= costCents;
     quantity = 0;
     costCents = 0;
   }

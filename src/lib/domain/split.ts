@@ -70,17 +70,38 @@ export function validateSplit(
 }
 
 /**
+ * Quem entra na conta: os participantes de agora, e quem a divisão nomeia.
+ *
+ * Uma divisão com pesos escritos já diz quem suporta o quê. Quem entretanto
+ * deixou de ser participante pleno continua a dever a parte que lá está: sem
+ * ele as percentagens deixavam de somar 100, e uma despesa antiga bastava para
+ * o saldo do ambiente inteiro não abrir.
+ */
+function quemSuporta(split: Split, participants: UserId[]): UserId[] {
+  return [...new Set([...participants, ...nomeadosNaDivisao(split)])];
+}
+
+/** Quem tem uma parte escrita nesta divisão. Em partes iguais, ninguém tem. */
+export function nomeadosNaDivisao(split: Split): UserId[] {
+  if (split.type === "EQUAL") return [];
+  return Object.entries(split.weights ?? {})
+    .filter(([, peso]) => peso !== 0)
+    .map(([u]) => u);
+}
+
+/**
  * Calcula a quota-parte (em cêntimos) de cada participante.
  * A soma das quotas é sempre exatamente igual a `amountCents`.
  */
 export function computeShares(
   amountCents: number,
   split: Split,
-  participants: UserId[],
+  membros: UserId[],
 ): Record<UserId, number> {
-  if (participants.length === 0) {
+  if (membros.length === 0) {
     throw new Error("Sem participantes para dividir a despesa.");
   }
+  const participants = quemSuporta(split, membros);
 
   const weights = split.weights ?? {};
   const out: Record<UserId, number> = {};

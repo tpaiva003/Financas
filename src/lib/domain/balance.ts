@@ -11,7 +11,7 @@
  *  - "Quem pagou" é independente da divisão.
  */
 
-import { computeShares } from "./split";
+import { computeShares, nomeadosNaDivisao } from "./split";
 import type { Expense, Settlement, UserId } from "./types";
 
 export interface BalanceContribution {
@@ -90,10 +90,15 @@ export function computeBalance(params: ComputeBalanceParams): BalanceResult {
    * Inclui quem pagou mesmo que não conste nos membros. Antes não incluía, e o
    * crédito de quem tinha pago era simplesmente descartado enquanto as quotas
    * continuavam a ser debitadas — o saldo deixava de somar zero e as duas
-   * pessoas apareciam a dever dinheiro a ninguém.
+   * pessoas apareciam a dever dinheiro a ninguém. Pela mesma razão inclui quem
+   * tem uma parte escrita numa despesa e já não é membro pleno.
    */
   const chaves = new Set<UserId>(users);
-  for (const e of expenses) if (countsTowardsBalance(e)) chaves.add(e.payerId);
+  for (const e of expenses) {
+    if (!countsTowardsBalance(e)) continue;
+    chaves.add(e.payerId);
+    for (const u of nomeadosNaDivisao(e.split)) chaves.add(u);
+  }
   for (const s of settlements) {
     chaves.add(s.fromUserId);
     chaves.add(s.toUserId);
