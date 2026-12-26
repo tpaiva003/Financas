@@ -21,6 +21,29 @@ function isUploadable(file: unknown): file is File {
   );
 }
 
+/** O que um recibo pode ser: a fotografia dele, ou o PDF. */
+const TIPOS_DE_RECIBO = [
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/heic",
+  "image/heif",
+];
+
+/**
+ * O tipo com que o recibo fica guardado, e portanto com que é servido.
+ *
+ * O `accept` do formulário é uma sugestão ao browser, e o tipo que chega é o
+ * que o cliente quis dizer. O que não for fotografia nem PDF guarda-se na mesma
+ * (há telemóveis que não dizem o tipo, e um recibo não se perde por isso), mas
+ * como ficheiro para descarregar e não como página para abrir.
+ */
+export function tipoDoRecibo(contentType: string): string {
+  return TIPOS_DE_RECIBO.includes(contentType) ? contentType : "application/octet-stream";
+}
+
 export async function uploadReceipt(
   expenseId: string,
   spaceId: string,
@@ -32,7 +55,7 @@ export async function uploadReceipt(
   const db = getSupabaseAdmin();
   const buffer = Buffer.from(await file.arrayBuffer());
   const { error } = await db.storage.from(BUCKET).upload(path, buffer, {
-    contentType: file.type || "application/octet-stream",
+    contentType: tipoDoRecibo(file.type),
     upsert: true,
   });
   if (error) throw new Error(error.message);
