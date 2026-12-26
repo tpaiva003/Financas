@@ -169,3 +169,40 @@ describe("tirar o acesso de submissão", () => {
     expect((await lido(membro.id))?.linkedUserId).toBe(conta.id);
   });
 });
+
+describe("os acertos são entre quem participa no saldo", () => {
+  it("quem só submete não paga nem recebe um acerto", async () => {
+    const { createSettlementAction } = await import("./actions/acertos");
+    const sub = await repo.addMember({ spaceId: casa.id, name: "Sub", linkedUserId: `u-sub-${n}` });
+    await repo.updateMember(sub.id, casa.id, { role: "submitter" });
+    const r = await createSettlementAction(
+      {},
+      form({ fromUserId: sub.id, toUserId: ana.id, amount: "10", date: "2026-08-01" }),
+    );
+    expect(r.error).toBe("Participante inválido.");
+    expect(await repo.listSettlements(casa.id)).toHaveLength(0);
+  });
+
+  it("o saldo não se transfere para cima de quem, no destino, só submete", async () => {
+    const { transferBalanceToSpaceAction } = await import("./actions/acertos");
+    await repo.createExpense({
+      spaceId: casa.id,
+      description: "Jantar",
+      amountCents: 4000,
+      currency: "EUR",
+      transactionDate: "2026-08-01",
+      payerId: ana.id,
+      kind: "shared",
+      split: { type: "EQUAL" },
+      origin: "manual",
+      ownerId: ana.id,
+      createdBy: sessao.user.id,
+    });
+    const { space, membros } = await ambiente("Viagem", [sessao.user.id, rui.linkedUserId!]);
+    await repo.updateMember(membros[1]!.id, space.id, { role: "submitter" });
+
+    const r = await transferBalanceToSpaceAction({}, form({ targetSpaceId: space.id }));
+    expect(r.error).toMatch(/não tem os mesmos participantes/);
+    expect(await repo.listExpenses({ spaceId: space.id, viewerId: membros[0]!.id })).toHaveLength(0);
+  });
+});

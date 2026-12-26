@@ -43,7 +43,9 @@ export async function createSettlementAction(
   // Como no pagador de uma despesa: um id vindo do formulário não é prova de
   // nada. Um acerto entre ids que não são participantes deste ambiente
   // distorcia o saldo — e o saldo tem de ser sempre explicável.
-  const idsDeMembros = ctx.members.map((m) => m.id);
+  // Só os plenos: quem submete não entra no saldo, e um acerto com essa pessoa
+  // punha lá uma parcela que nenhuma despesa explica.
+  const idsDeMembros = ctx.fullMembers.map((m) => m.id);
   if (!idsDeMembros.includes(data.fromUserId) || !idsDeMembros.includes(data.toUserId)) {
     return { error: "Participante inválido." };
   }
@@ -163,7 +165,9 @@ export async function transferBalanceToSpaceAction(
   }
 
   const targetSpace = target.space;
-  const targetMembers = target.members;
+  // Plenos também lá: 100% de uma despesa em cima de quem só submete não é uma
+  // dívida transferida, é uma despesa que ninguém deve.
+  const targetMembers = target.fullMembers;
   const debtorY = targetMembers.find((m) => m.linkedUserId === debtorX.linkedUserId);
   const creditorY = targetMembers.find((m) => m.linkedUserId === creditorX.linkedUserId);
   if (!debtorY || !creditorY) {
