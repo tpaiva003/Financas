@@ -6,7 +6,8 @@ import { ESCRITA_CONGELADA } from "@/lib/congelamento";
 import { getRepository } from "@/lib/data";
 import { buildBrokerPreview, type BrokerPreview } from "@/lib/services/broker-import";
 import { lerPayloadDaCorretora } from "@/lib/import/payload";
-import { commitTradesImport } from "@/lib/services/trades-import";
+import { ativosPorCriar, commitTradesImport } from "@/lib/services/trades-import";
+import { recusaPorLimite } from "@/lib/domain";
 import type { TradeMapping } from "@/lib/import/trades";
 import type { HoldingMapping } from "@/lib/import/holdings";
 
@@ -118,6 +119,42 @@ export async function commitBrokerAction(
 
   const repo = getRepository();
 
+  /**
+   * O `existingAssetId` vem do payload do cliente e não é de confiar.
+   *
+   * Confronta-se com os ativos deste ambiente; um id que não esteja na lista
+   * passa a `null`, e o movimento procura o ativo pelo nome ou cria um novo, em
+   * vez de escrever no alheio.
+   *
+   * É também daqui que sai a conta do limite, por isso uma leitura falhada
+   * fecha: sem saber o que lá está, não se grava.
+   */
+  let assets: Awaited<ReturnType<typeof repo.listAssets>>;
+  try {
+    assets = await repo.listAssets(ctx.space.id);
+  } catch {
+    return {
+      error: "Não deu para confirmar o que já está registado. Não foi importado nada: tenta outra vez.",
+    };
+  }
+  const meus = new Set(assets.map((a) => a.id));
+  const groups = payload.groups.map((g) => ({
+    ...g,
+    existingAssetId: g.existingAssetId && meus.has(g.existingAssetId) ? g.existingAssetId : null,
+  }));
+
+  // Os dois tipos de ficheiro contam juntos, e antes da primeira escrita.
+  const cheio = recusaPorLimite({
+    kind: "assets",
+    current: assets.length,
+    novos: ativosPorCriar(assets, groups, payload.holdings),
+    plan: ctx.space.plan ?? "free",
+    onde: ctx.space.name,
+  });
+  if (cheio) {
+    return { error: `${cheio} Não foi importado nada: desliga um ficheiro ou importa menos.` };
+  }
+
   const tpl = payload.saveTemplate;
   if (tpl?.fingerprint && tpl.label.trim()) {
     await repo
@@ -140,23 +177,7 @@ export async function commitBrokerAction(
   const totalPosicoes = payload.holdings.filter((h) => h.name && h.quantity).length;
 
   try {
-    if (payload.groups.length > 0) {
-      /**
-       * O `existingAssetId` vem do payload do cliente e não é de confiar.
-       *
-       * Ia direto para a escrita: bastava trocar o id por um de outro ambiente
-       * para pendurar movimentos num ativo que não é nosso. Aqui confronta-se
-       * com os ativos deste ambiente; um id que não esteja na lista passa a
-       * `null`, e o movimento cria um ativo novo em vez de escrever no alheio.
-       */
-      const meus = new Set(
-        (await repo.listAssets(ctx.space.id).catch(() => [])).map((a) => a.id),
-      );
-      const groups = payload.groups.map((g) => ({
-        ...g,
-        existingAssetId: g.existingAssetId && meus.has(g.existingAssetId) ? g.existingAssetId : null,
-      }));
-
+    if (groups.length > 0) {
       const r = await commitTradesImport({
         spaceId: ctx.space.id,
         userId: ctx.user.id,

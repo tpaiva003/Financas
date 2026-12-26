@@ -12,7 +12,7 @@
  */
 
 import { getRepository } from "@/lib/data";
-import { classify, stableUid, suggestReconciliation } from "@/lib/domain";
+import { classify, recusaPorLimite, stableUid, suggestReconciliation } from "@/lib/domain";
 import type { Split, NormalizedTransaction } from "@/lib/domain";
 import {
   detectMapping,
@@ -334,24 +334,6 @@ export async function commitImport(params: {
 
   const repo = getRepository();
 
-  // O utilizador confirmou que os dados saíram certos: guardamos a estrutura
-  // para o próximo ficheiro deste banco ser reconhecido logo, por qualquer
-  // pessoa. Só nomes de colunas e índices, nunca valores nem montantes.
-  const tpl = payload.saveTemplate;
-  if (tpl?.fingerprint && tpl.label.trim()) {
-    await repo
-      .saveImportTemplate({
-        fingerprint: tpl.fingerprint,
-        label: tpl.label.trim().slice(0, 60),
-        header: tpl.header,
-        mapping: tpl.mapping,
-        createdBy: userId,
-      })
-      .catch(() => {
-        // Guardar o template é um extra: nunca deve impedir a importação.
-      });
-  }
-
   const grouped = new Map<string, typeof rows>();
   for (const row of rows) {
     const id = row.spaceId || defaultTarget.space.id;
@@ -376,15 +358,29 @@ export async function commitImport(params: {
   // As categorias que cada ambiente aceita: as suas e as padrão. A chave
   // estrangeira só confirma que a categoria existe algures.
   const categorias = new Map<string, Set<string>>();
+  const semLugar: string[] = [];
   try {
     for (const [spaceId, spaceRows] of grouped) {
-      const vistos = new Set((await repo.listExpenseUids(spaceId)).map((e) => e.uid));
+      const existentes = await repo.listExpenseUids(spaceId);
+      const vistos = new Set(existentes.map((e) => e.uid));
       const novas = spaceRows.filter((r) => {
         if (vistos.has(r.uid)) return false;
         vistos.add(r.uid);
         return true;
       });
       novasPorAmbiente.set(spaceId, novas);
+      // O limite é do ambiente de destino e só conta o que é mesmo novo. A lista
+      // acima traz todas as despesas não eliminadas, que são as que o ocupam: se
+      // ela não se conseguir ler, não se grava, e o limite também falha fechado.
+      const { name, plan } = byId.get(spaceId)!.space;
+      const cheio = recusaPorLimite({
+        kind: "expenses",
+        current: existentes.length,
+        novos: novas.length,
+        plan: plan ?? "free",
+        onde: name,
+      });
+      if (cheio) semLugar.push(cheio);
       if (novas.some((r) => r.categoryId)) {
         categorias.set(spaceId, new Set((await repo.listCategories(spaceId)).map((c) => c.id)));
       }
@@ -392,6 +388,30 @@ export async function commitImport(params: {
   } catch {
     return { ...resultado, falhou: true };
   }
+  if (semLugar.length > 0) {
+    throw new ImportError(
+      `${semLugar.join(" ")} Não foi importado nada: desliga algumas linhas ou escolhe outro ambiente.`,
+    );
+  }
+
+  // O utilizador confirmou que os dados saíram certos: guardamos a estrutura
+  // para o próximo ficheiro deste banco ser reconhecido logo, por qualquer
+  // pessoa. Só nomes de colunas e índices, nunca valores nem montantes.
+  const tpl = payload.saveTemplate;
+  if (tpl?.fingerprint && tpl.label.trim()) {
+    await repo
+      .saveImportTemplate({
+        fingerprint: tpl.fingerprint,
+        label: tpl.label.trim().slice(0, 60),
+        header: tpl.header,
+        mapping: tpl.mapping,
+        createdBy: userId,
+      })
+      .catch(() => {
+        // Guardar o template é um extra: nunca deve impedir a importação.
+      });
+  }
+
   for (const [spaceId, novas] of novasPorAmbiente) {
     const repetidas = grouped.get(spaceId)!.length - novas.length;
     resultado.repetidas += repetidas;

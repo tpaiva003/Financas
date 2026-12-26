@@ -10,6 +10,7 @@ import type { MockRepository } from "@/lib/data/mock-repository";
 
 const ESPACO = "casa-importar-actions";
 const revalidadas: string[] = [];
+const estado = vi.hoisted(() => ({ plano: "full" }));
 
 vi.mock("@/lib/data", async () => {
   const { MockRepository: M } = await import("@/lib/data/mock-repository");
@@ -22,7 +23,7 @@ vi.mock("next/navigation", () => ({ redirect: () => {} }));
 vi.mock("@/lib/space", () => {
   const membros = [{ id: "m1", spaceId: "casa-importar-actions", name: "Ana", linkedUserId: "u1" }];
   const ambiente = {
-    space: { id: "casa-importar-actions", name: "Casa", plan: "full", createdAt: "" },
+    space: { id: "casa-importar-actions", name: "Casa", get plan() { return estado.plano; }, createdAt: "" },
     members: membros,
     fullMembers: membros,
     viewerRole: "full",
@@ -55,6 +56,7 @@ function pedido(payload: unknown): FormData {
 beforeEach(() => {
   vi.restoreAllMocks();
   revalidadas.length = 0;
+  estado.plano = "full";
 });
 
 describe("commitImportAction", () => {
@@ -171,5 +173,68 @@ describe("commitBrokerAction", () => {
       pedido({ groups: [], holdings: [{ name: "Outra de teste", quantity: 1 }] }),
     );
     expect(r.error).toContain("0 de 1 posição(ões)");
+  });
+});
+
+describe("o limite de bens de um ambiente gratuito, na corretora", () => {
+  const posicao = (name: string) => ({ name, quantity: 1, unitCostCents: 1, unitPriceCents: 1 });
+  const grupo = (name: string, dia = "2026-03-01") => ({
+    name,
+    existingAssetId: null,
+    trades: [
+      {
+        date: dia,
+        name,
+        kind: "compra",
+        quantity: 1,
+        unitPriceCents: 1000,
+        amountCents: 1000,
+        currency: null,
+        fxRate: null,
+        exchange: null,
+      },
+    ],
+  });
+  const nomes = async () => (await repo.listAssets(ESPACO)).map((a) => a.name);
+
+  beforeEach(async () => {
+    for (const a of await repo.listAssets(ESPACO)) await repo.deleteAsset(a.id, ESPACO);
+    for (let i = 0; i < 8; i++) await commitBrokerAction({}, pedido({ holdings: [posicao(`Bem ${i}`)] }));
+    estado.plano = "free";
+  });
+
+  it("conta os dois tipos de ficheiro juntos, e recusa antes de criar qualquer um", async () => {
+    const r = await commitBrokerAction(
+      {},
+      pedido({ groups: [grupo("Novo A"), grupo("Novo B")], holdings: [posicao("Novo C")] }),
+    );
+    expect(r.error).toContain("Em Casa ainda cabem 2 bens e esta importação traz 3 novos.");
+    expect(await nomes()).toHaveLength(8);
+    expect(await repo.listAssetTrades(ESPACO)).toEqual(
+      expect.not.arrayContaining([expect.objectContaining({ date: "2026-03-01" })]),
+    );
+  });
+
+  it("um produto que já existe, ou que vem duas vezes, não gasta lugar", async () => {
+    const r = await commitBrokerAction(
+      {},
+      pedido({
+        groups: [grupo("Novo A"), grupo("novo a ", "2026-03-02"), grupo("Bem 0")],
+        holdings: [posicao("Bem 1"), posicao("Novo A"), posicao("Novo C")],
+      }),
+    );
+    expect(r.ok).toBe(true);
+    expect(await nomes()).toHaveLength(10);
+
+    // Cheio, continua a aceitar movimentos do que já lá está.
+    const mais = await commitBrokerAction({}, pedido({ groups: [grupo("Novo A", "2026-03-09")] }));
+    expect(mais.ok).toBe(true);
+  });
+
+  it("sem conseguir contar, não grava", async () => {
+    vi.spyOn(repo, "listAssets").mockRejectedValueOnce(new Error("sem ligação"));
+    const r = await commitBrokerAction({}, pedido({ groups: [grupo("Novo A")] }));
+    expect(r.error).toContain("Não foi importado nada");
+    expect(await nomes()).toHaveLength(8);
   });
 });

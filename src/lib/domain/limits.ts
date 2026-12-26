@@ -127,6 +127,42 @@ export function checkLimit(kind: LimitKind, current: number, plan: SpacePlan): L
 }
 
 /**
+ * Cabem todos os que esta importação traz?
+ *
+ * O `checkLimit` responde a "cabe mais um?", que é a pergunta de um formulário.
+ * Uma importação traz muitos de uma vez, e o que serve a quem lê é quantos
+ * ainda cabem. **Ou cabem todos ou não entra nenhum**: gravar os primeiros e
+ * deixar os outros de fora era escolher por quem importa.
+ *
+ * `null` quando cabem.
+ */
+export function recusaPorLimite(input: {
+  kind: "expenses" | "assets";
+  current: number;
+  novos: number;
+  plan: SpacePlan;
+  /** O nome do ambiente: uma importação pode tocar em vários. */
+  onde: string;
+}): string | null {
+  const { kind, current, novos, plan, onde } = input;
+  const { remaining, limit } = checkLimit(kind, current, plan);
+  if (remaining === null || novos <= remaining) return null;
+
+  const nome = NOMES[kind];
+  const novo = kind === "expenses" ? "nova" : "novo";
+  const cabem =
+    remaining === 0
+      ? `não cabem mais ${nome.plural}`
+      : remaining === 1
+        ? `ainda cabe 1 ${nome.singular}`
+        : `ainda cabem ${remaining} ${nome.plural}`;
+  return (
+    `Em ${onde} ${cabem} e esta importação traz ${novos} ${novo}${novos === 1 ? "" : "s"}. ` +
+    `Um ambiente gratuito vai até ${limit}. O que já lá está mantém-se.`
+  );
+}
+
+/**
  * O plano de um ambiente novo.
  *
  * Quem está na lista de emails das variáveis de ambiente são os donos da casa e

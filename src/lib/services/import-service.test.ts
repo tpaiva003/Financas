@@ -26,14 +26,16 @@ const repo = getRepository() as unknown as MockRepository;
 let n = 0;
 let CASA = "";
 let FERIAS = "";
+/** O plano de Férias; Casa é sempre completo. */
+let planoFerias: "free" | "full" = "full";
 
-function ambiente(id: string, name: string): TargetSpace {
+function ambiente(id: string, name: string, plan: "free" | "full" = "full"): TargetSpace {
   const membros = [
     { id: `${id}-ana`, spaceId: id, name: "Ana", linkedUserId: "u-ana" },
     { id: `${id}-rui`, spaceId: id, name: "Rui", linkedUserId: "u-rui" },
   ];
   return {
-    space: { id, name, createdAt: "2026-01-01T00:00:00Z" },
+    space: { id, name, plan, createdAt: "2026-01-01T00:00:00Z" },
     members: membros,
     fullMembers: membros,
     viewerMemberId: `${id}-ana`,
@@ -68,7 +70,7 @@ function importar(rows: ImportCommitRow[], extra: Partial<ImportCommitPayload> =
       rows,
       ...extra,
     },
-    targets: [ambiente(CASA, "Casa"), ambiente(FERIAS, "Férias")],
+    targets: [ambiente(CASA, "Casa"), ambiente(FERIAS, "Férias", planoFerias)],
     defaultSpaceId: CASA,
     userId: "u-ana",
   });
@@ -93,6 +95,7 @@ beforeEach(() => {
   n += 1;
   CASA = `casa-imp-${n}`;
   FERIAS = `ferias-imp-${n}`;
+  planoFerias = "full";
 });
 
 describe("importação em blocos", () => {
@@ -290,5 +293,41 @@ describe("a categoria de cada linha", () => {
     const r = await importar(linhas(2, CASA).map((l) => ({ ...l, categoryId: "cat_x" })));
     expect(r).toMatchObject({ imported: 0, faltam: 2, falhou: true });
     expect(await gravadas(CASA)).toHaveLength(0);
+  });
+});
+
+describe("o limite de um ambiente gratuito", () => {
+  beforeEach(() => {
+    planoFerias = "free";
+  });
+
+  it("recusa antes de gravar, em qualquer ambiente, e diz quantas cabem", async () => {
+    await importar(linhas(95, FERIAS, "velha"));
+    const rows = [...linhas(3, CASA, "c"), ...linhas(6, FERIAS, "f")];
+
+    await expect(importar(rows)).rejects.toThrow(
+      "Em Férias ainda cabem 5 despesas e esta importação traz 6 novas.",
+    );
+    // Nem o que cabia, nem o ambiente que não tem limite, nem um lote vazio.
+    expect(await gravadas(CASA)).toHaveLength(0);
+    expect(await gravadas(FERIAS)).toHaveLength(95);
+    expect(await repo.listImportBatches(FERIAS)).toHaveLength(1);
+
+    // À conta certa, entra.
+    expect(await importar(rows.slice(0, 8))).toMatchObject({ imported: 8, falhou: false });
+    expect(await gravadas(FERIAS)).toHaveLength(100);
+  });
+
+  it("as que já lá estão não contam: um ambiente cheio aceita repetir o ficheiro", async () => {
+    const rows = linhas(100, FERIAS);
+    await importar(rows);
+    expect(await importar(rows)).toMatchObject({ imported: 0, repetidas: 100, falhou: false });
+    await expect(importar([...rows, linhas(1, FERIAS, "nova")[0]!])).rejects.toThrow(
+      "Em Férias não cabem mais despesas e esta importação traz 1 nova.",
+    );
+  });
+
+  it("um ambiente completo não tem limite", async () => {
+    expect(await importar(linhas(130, CASA))).toMatchObject({ imported: 130 });
   });
 });
