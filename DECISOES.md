@@ -3359,3 +3359,28 @@ ativo outra vez, com os mesmos movimentos dentro. E dois ficheiros com o mesmo
 produto novo passam a dar um ativo em vez de dois, com a contagem a valer entre
 eles, que é o que já acontecia quando o ativo existia. As posições continuam uma
 a uma: são atualizações pelo nome, e repetir dá o mesmo resultado.
+
+## Juntar comerciantes: a pergunta passa a ter onde guardar a resposta
+
+O domínio já sabia propor "isto parece o mesmo sítio" e ninguém lho perguntava.
+Em Em que gasto passa a haver propostas a confirmar, juntar dois à mão, dar nome
+e desfazer. Continua a **nunca juntar sozinho**. A `0047` cria a tabela
+`merchant_aliases`, por ambiente; enquanto não correr, os relatórios são os de
+sempre e gravar diz que falta a migração.
+
+- **Junta-se o grupo, não a descrição.** O apelido procurava-se pelas palavras
+  de cada descrição. Uma marca tem dezenas de palavras diferentes, por isso
+  juntá-la a outra coisa levava só uma parte, e juntar "loja online" tirava à
+  Worten uma "LOJA ONLINE WORTEN" que nunca lá esteve. Passa a procurar-se pela
+  chave do grupo (marca ou primeiras palavras), e marcas juntam-se como o resto.
+- **Sem cadeias nem ciclos, nos dois lados.** Gravar aponta tudo diretamente
+  para o destino final. Ler resolve na mesma o que lá estiver, porque duas
+  pessoas ao mesmo tempo podem deixar uma cadeia.
+- **Desfazer separa um de cada vez.** O nome que o destino tinha volta; o que
+  tinha sido dado ao que foi juntado perde-se.
+- **O "Não" vale só na sessão do browser.** Guardá-lo pedia outra tabela e uma
+  forma de o desfazer. Se cansar, é aí que se mexe.
+- **Só se vê o que se podia ver.** Uma junção feita com uma despesa pessoal
+  escondida não aparece aos outros. O nome escolhido, esse, aparece a todos.
+- **Propostas menos tolas.** Partilhar "restaurante" ou "padaria" já não chega,
+  "bar" deixa de ser prefixo de "barbearia", e nomes curtos não toleram gralhas.

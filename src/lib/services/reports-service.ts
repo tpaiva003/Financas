@@ -14,7 +14,12 @@ import {
   type MonthComparison,
   type MonthlyAmount,
 } from "@/lib/domain";
-import { identifyMerchant } from "@/lib/domain";
+import {
+  agruparComerciantes,
+  identifyMerchant,
+  resolverAlcunhas,
+  type GrupoComerciante,
+} from "@/lib/domain";
 
 export interface Slice {
   key: string;
@@ -35,6 +40,11 @@ export interface SpaceReport {
   byPayer: Slice[];
   /** Onde se gasta mais, agrupado por comerciante. */
   byMerchant: Slice[];
+  /**
+   * Todos os comerciantes do histórico que quem vê pode ver, já com as junções
+   * do ambiente aplicadas. É daqui que saem as propostas e o "desfazer".
+   */
+  merchantGroups: GrupoComerciante[];
   count: number;
   comparison: MonthComparison;
   periodLabel: string;
@@ -87,7 +97,13 @@ export async function getSpaceReport(
   const period = REPORT_PERIODS.find((p) => p.id === periodId) ?? REPORT_PERIODS[2];
   const from = periodStart(period.months);
 
-  const allExpenses = (await repo.listExpenses({ spaceId, viewerId: viewerMemberId })).filter(
+  const [lidas, alcunhas] = await Promise.all([
+    repo.listExpenses({ spaceId, viewerId: viewerMemberId }),
+    repo.listMerchantAliases(spaceId),
+  ]);
+  const aliases = resolverAlcunhas(alcunhas);
+
+  const allExpenses = lidas.filter(
     (e) =>
       e.status === "confirmed" &&
       e.approvalStatus !== "pending" &&
@@ -128,9 +144,10 @@ export async function getSpaceReport(
       myShareCents += e.amountCents;
     }
 
-    // Agrupa por comerciante: marcas conhecidas primeiro, depois palavras.
+    // Agrupa por comerciante: o que o ambiente juntou à mão, depois as marcas
+    // conhecidas, depois palavras.
     // É isto que faz "Continente Modelo" e "Cont Bom Dia" contarem juntos.
-    const merchant = identifyMerchant(e.description);
+    const merchant = identifyMerchant(e.description, aliases);
     const mKey = merchant.key || e.description.toLowerCase();
     const cur = merchantTotals.get(mKey);
     if (cur) cur.cents += e.amountCents;
@@ -228,7 +245,7 @@ export async function getSpaceReport(
   });
 
   const monthlyByMerchant: MonthlyAmount[] = allExpenses.map((e) => {
-    const m = identifyMerchant(e.description);
+    const m = identifyMerchant(e.description, aliases);
     return {
     key: m.key || e.description.toLowerCase(),
     label: m.label,
@@ -260,6 +277,10 @@ export async function getSpaceReport(
     byMonth,
     byPayer,
     byMerchant,
+    merchantGroups: agruparComerciantes(
+      allExpenses.map((e) => e.description),
+      alcunhas,
+    ),
     count: expenses.length,
     comparison,
     periodLabel: period.label,

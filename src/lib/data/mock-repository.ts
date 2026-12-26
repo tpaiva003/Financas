@@ -6,6 +6,7 @@
  * suas pessoais, mais as que o dono tornou visíveis.
  */
 
+import type { AlcunhaGuardada } from "@/lib/domain";
 import { randomUUID } from "node:crypto";
 import { stableUid, ticketAberto } from "@/lib/domain";
 import type { Expense, Settlement, ClassificationRule, Split, TicketStatus, EtapaAvaliacao } from "@/lib/domain";
@@ -29,6 +30,7 @@ import type {
   ImportTemplate,
   ImportReminder,
   SpendingGoal,
+  MerchantAlias,
   Asset,
   AssetTrade,
   StoredQuote,
@@ -95,6 +97,7 @@ interface Store {
   importTemplates: ImportTemplate[];
   importReminders: ImportReminder[];
   spendingGoals: SpendingGoal[];
+  merchantAliases: MerchantAlias[];
   assets: Asset[];
   assetTrades: AssetTrade[];
   netWorthSnapshots: NetWorthSnapshotRow[];
@@ -143,6 +146,7 @@ function getStore(): Store {
       importTemplates: [],
       importReminders: [],
       spendingGoals: [],
+      merchantAliases: [],
       // Semeados: sem eles, metade dos ecrãs abre vazia e não há capturas para
       // a landing. As coleções que ficam a zero são as que ainda não têm
       // exemplo escrito.
@@ -907,6 +911,43 @@ export class MockRepository implements Repository {
     );
   }
 
+  async listMerchantAliases(spaceId: string): Promise<MerchantAlias[]> {
+    return getStore()
+      .merchantAliases.filter((a) => a.spaceId === spaceId)
+      .map((a) => ({ ...a }));
+  }
+
+  async upsertMerchantAliases(
+    spaceId: string,
+    rows: AlcunhaGuardada[],
+    createdBy: string | null,
+  ): Promise<void> {
+    const store = getStore();
+    for (const { originKey, targetKey, targetName } of rows) {
+      const cur = store.merchantAliases.find(
+        (a) => a.spaceId === spaceId && a.originKey === originKey,
+      );
+      if (cur) Object.assign(cur, { targetKey, targetName, createdBy });
+      else {
+        store.merchantAliases.push({
+          spaceId,
+          originKey,
+          targetKey,
+          targetName,
+          createdBy,
+          createdAt: new Date().toISOString(),
+        });
+      }
+    }
+  }
+
+  async deleteMerchantAliases(spaceId: string, originKeys: string[]): Promise<void> {
+    const store = getStore();
+    store.merchantAliases = store.merchantAliases.filter(
+      (a) => !(a.spaceId === spaceId && originKeys.includes(a.originKey)),
+    );
+  }
+
   async listAssets(spaceId: string): Promise<Asset[]> {
     // A mesma regra do Supabase: a ordem escolhida à mão primeiro, e quem nunca
     // foi mexido fica por ordem de criação. Um mock mais permissivo do que a
@@ -1187,6 +1228,8 @@ export class MockRepository implements Repository {
     store.expenses = store.expenses.filter((e) => !soleSpaces.includes(e.spaceId ?? ""));
     store.members = store.members.filter((m) => !soleSpaces.includes(m.spaceId));
     store.spaces = store.spaces.filter((s) => !soleSpaces.includes(s.id));
+    // Na base de dados isto cai pelo "on delete cascade".
+    store.merchantAliases = store.merchantAliases.filter((a) => !soleSpaces.includes(a.spaceId));
     await this.unlinkUserFromMembers(userId);
     store.appUsers = store.appUsers.filter((u) => u.id !== userId);
   }

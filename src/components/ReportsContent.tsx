@@ -12,6 +12,7 @@ import {
 import {
   formatCents,
   monthLabel,
+  proporJuncoes,
   sameMonthLastYear,
   type BaselineMode,
   type CategoryDelta,
@@ -19,6 +20,7 @@ import {
 } from "@/lib/domain";
 import { MonthlyChart } from "@/components/MonthlyChart";
 import { CategoryAverages } from "@/components/CategoryAverages";
+import { JuntarComerciantes } from "@/components/JuntarComerciantes";
 
 export type ReportView = "resumo" | "categorias" | "evolucao";
 
@@ -286,6 +288,17 @@ async function CorpoDoRelatorio({
             <Section title="Onde gastas mais">
               <BarList slices={report.byMerchant} />
             </Section>
+          ) : null}
+          {report.merchantGroups.length > 0 ? (
+            <section>
+              <h2 className="eyebrow mb-3">Juntar comerciantes</h2>
+              <JuntarComerciantes
+                key={spaceId}
+                spaceId={spaceId}
+                grupos={report.merchantGroups}
+                propostas={proporJuncoes(report.merchantGroups)}
+              />
+            </section>
           ) : null}
           </>
           ) : null}

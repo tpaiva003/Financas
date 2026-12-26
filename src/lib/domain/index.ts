@@ -15,6 +15,7 @@ export * from "./networth";
 export * from "./fire";
 export * from "./loan";
 export * from "./merchants";
+export * from "./juntar-comerciantes";
 export * from "./access";
 export * from "./income";
 export * from "./returns";
