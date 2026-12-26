@@ -42,6 +42,7 @@ export async function generateDueRecurring(spaceId: string, asOf?: string): Prom
 
       const { occurrences, nextDate, finished } = enumerateDue({
         nextDate: t.nextDate,
+        anchorDay: t.anchorDay,
         frequency: t.frequency,
         asOf: today,
         endDate: t.endDate,

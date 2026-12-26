@@ -19,7 +19,7 @@ import {
   assinatura,
   primeiroMovimento,
 } from "@/lib/domain";
-import { fotografarDepoisDoMovimento, parseNumber, semEspaco } from "./_partilhado";
+import { fotografarDepoisDoMovimento, parseMoney, parseNumber, semEspaco } from "./_partilhado";
 import type { ActionState } from "./_tipos";
 
 // ---- Património: bens, investimentos e dívidas ----------------------------
@@ -93,7 +93,7 @@ export async function saveAssetAction(
   const quantity = parseNumber(formData.get("quantity"));
   const unitCost = parseNumber(formData.get("unitCost"));
   const unitPrice = parseNumber(formData.get("unitPrice"));
-  const value = parseNumber(formData.get("value"));
+  const value = parseMoney(formData.get("value"));
 
   const id = String(formData.get("id") ?? "").trim();
 
@@ -115,7 +115,7 @@ export async function saveAssetAction(
     if (unitCost === null || unitCost < 0) return { error: "Indica o preço de compra por unidade." };
   } else if (kind !== "investimento" && value === null && kind !== "imovel") {
     return { error: "Indica o valor." };
-  } else if (kind === "imovel" && value === null && parseNumber(formData.get("purchasePrice")) === null) {
+  } else if (kind === "imovel" && value === null && parseMoney(formData.get("purchasePrice")) === null) {
     // Num imóvel, o valor de hoje é estimado a partir do que custou. Um dos
     // dois tem de existir, senão não há por onde começar.
     return { error: "Indica quanto custou, ou o valor de hoje." };
@@ -126,7 +126,7 @@ export async function saveAssetAction(
   // sentido em dívidas, e guardam-se apenas aí para não ficarem valores
   // órfãos numa conta à ordem.
   const rate = parseNumber(formData.get("interestRatePct"));
-  const monthlyPayment = parseNumber(formData.get("monthlyPayment"));
+  const monthlyPayment = parseMoney(formData.get("monthlyPayment"));
   const term = parseNumber(formData.get("termMonths"));
   const rawRateKind = String(formData.get("rateKind") ?? "").trim();
   const isDebt = kind === "divida";
@@ -155,9 +155,9 @@ export async function saveAssetAction(
    */
   const isImovel = kind === "imovel";
   const rawArea = parseNumber(formData.get("areaM2"));
-  const rawPrecoM2 = parseNumber(formData.get("priceRefEurM2"));
-  const rawCompra = parseNumber(formData.get("purchasePrice"));
-  const rawObras = parseNumber(formData.get("works"));
+  const rawPrecoM2 = parseMoney(formData.get("priceRefEurM2"));
+  const rawCompra = parseMoney(formData.get("purchasePrice"));
+  const rawObras = parseMoney(formData.get("works"));
 
   /**
    * A compra que dá origem a um investimento novo.
@@ -254,7 +254,7 @@ export async function saveAssetAction(
     contractedAmountCents:
       kind === "divida"
         ? (() => {
-            const v = parseNumber(formData.get("contractedAmount"));
+            const v = parseMoney(formData.get("contractedAmount"));
             return v === null ? null : toCents(v);
           })()
         : null,

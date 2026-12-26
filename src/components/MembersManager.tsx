@@ -8,9 +8,12 @@ import {
   grantSubmitterAction,
   revokeSubmitterAction,
   cancelMemberInviteAction,
+  leaveSpaceAction,
   linkMemberAccountAction,
+  removeMemberAccessAction,
 } from "@/app/(app)/actions/participantes";
 import type { ActionState } from "@/app/(app)/actions/_tipos";
+import { Modal } from "@/components/Modal";
 
 interface MemberOpt {
   id: string;
@@ -30,11 +33,14 @@ export function MembersManager({
   members,
   accounts = [],
   pendingInvites = {},
+  currentUserId,
 }: {
   members: MemberOpt[];
   accounts?: AccountOpt[];
   /** Participante → email do convite pendente (ainda por aceitar). */
   pendingInvites?: Record<string, string>;
+  /** Quem está a ver: só a própria pessoa desliga a sua conta. */
+  currentUserId: string;
 }) {
   return (
     <ul className="card divide-y divide-hair2 p-2">
@@ -45,6 +51,7 @@ export function MembersManager({
           accounts={accounts}
           canDelete={members.length > 1}
           inviteEmail={pendingInvites[m.id] ?? null}
+          souEu={m.linkedUserId === currentUserId}
         />
       ))}
     </ul>
@@ -58,11 +65,13 @@ function MemberRow({
   accounts,
   canDelete,
   inviteEmail,
+  souEu,
 }: {
   member: MemberOpt;
   accounts: AccountOpt[];
   canDelete: boolean;
   inviteEmail: string | null;
+  souEu: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [granting, setGranting] = useState(false);
@@ -160,7 +169,7 @@ function MemberRow({
         Conta associada: é o que identifica a MESMA pessoa em vários ambientes.
         Sem isto não é possível transferir saldos entre ambientes.
       */}
-      {accounts.length > 0 && member.role !== "submitter" ? (
+      {accounts.length > 0 && !member.linkedUserId ? (
         <form action={linkAction} className="mt-2 flex flex-wrap items-center gap-2">
           <input type="hidden" name="memberId" value={member.id} />
           <label className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-fg-faint" htmlFor={`acc-${member.id}`}>
@@ -169,8 +178,7 @@ function MemberRow({
           <select
             id={`acc-${member.id}`}
             name="userId"
-            key={`acc:${member.id}:${member.linkedUserId ?? ""}`}
-            defaultValue={member.linkedUserId ?? ""}
+            defaultValue=""
             /*
               O `w-auto` cresce com a opção mais comprida da lista — um nome
               com email a seguir — e com a letra do sistema aumentada saía do
@@ -189,8 +197,11 @@ function MemberRow({
           {linkState.error ? (
             <span role="alert" className="text-[0.6875rem] text-debt">{linkState.error}</span>
           ) : null}
-          {linkState.ok ? <span className="text-[0.6875rem] text-credit">Associada.</span> : null}
         </form>
+      ) : null}
+
+      {member.linkedUserId && !isSubmitter ? (
+        <TirarAcesso member={member} souEu={souEu} />
       ) : null}
 
       {granting && !member.linkedUserId ? (
@@ -214,6 +225,56 @@ function MemberRow({
         <p className="mt-2 break-all text-xs text-credit">{grantState.message}</p>
       ) : null}
     </li>
+  );
+}
+
+/**
+ * Sair, ou tirar o acesso a outra pessoa. São duas ações diferentes, e ambas
+ * dizem o que acontece às despesas antes de se confirmar.
+ */
+function TirarAcesso({ member, souEu }: { member: MemberOpt; souEu: boolean }) {
+  const [aConfirmar, setAConfirmar] = useState(false);
+  const [estado, acao] = useFormState(souEu ? leaveSpaceAction : removeMemberAccessAction, empty);
+  return (
+    <div className="mt-1">
+      <button type="button" onClick={() => setAConfirmar(true)} className="btn-ghost px-2.5 text-xs">
+        {souEu ? "Sair do ambiente" : `Retirar acesso a ${member.name}`}
+      </button>
+      {aConfirmar ? (
+        <Modal
+          titulo={souEu ? "Sair deste ambiente?" : `Retirar o acesso a ${member.name}?`}
+          aoFechar={() => setAConfirmar(false)}
+        >
+          <div className="mt-2 space-y-2 text-sm text-fg-muted">
+            <p>
+              As despesas partilhadas e os acertos ficam como estão, para o saldo não mudar.
+            </p>
+            <p>
+              {souEu
+                ? "As tuas despesas pessoais continuam escondidas dos outros. Só dá para voltar se partilhares outro ambiente com alguém daqui, que associa outra vez a tua conta."
+                : `As despesas pessoais de ${member.name} continuam escondidas. Se as houver, só essa conta pode voltar a este lugar, e apenas enquanto partilharem outro ambiente.`}
+            </p>
+          </div>
+          {estado.error ? <p role="alert" className="mt-3 text-xs text-debt">{estado.error}</p> : null}
+          <form action={acao} className="mt-4 flex flex-wrap justify-end gap-2">
+            <input type="hidden" name="memberId" value={member.id} />
+            <button type="button" onClick={() => setAConfirmar(false)} className="btn-ghost text-sm">
+              Cancelar
+            </button>
+            <TirarAcessoButton label={souEu ? "Sair" : "Retirar acesso"} />
+          </form>
+        </Modal>
+      ) : null}
+    </div>
+  );
+}
+
+function TirarAcessoButton({ label }: { label: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" disabled={pending} className="btn-secondary text-sm text-debt">
+      {pending ? "Um momento…" : label}
+    </button>
   );
 }
 

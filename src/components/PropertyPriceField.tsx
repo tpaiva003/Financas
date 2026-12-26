@@ -20,6 +20,7 @@
  * primeira era acertar por sorte numa em duas, e o erro ficava lá calado.
  */
 
+import { parseMoneyInput } from "@/lib/money-input";
 import { useState, useTransition } from "react";
 import {
   lookupPropertyPriceAction,
@@ -84,13 +85,13 @@ export function PropertyPriceField({
   const [aProcurar, procurar] = useTransition();
 
   const precoCents = (() => {
-    const n = parse(preco);
+    const n = parseMoneyInput(preco);
     return n !== null && n > 0 ? Math.round(n * 100) : null;
   })();
   const estimativa = estimatedPropertyCents({ areaM2: parse(area), priceRefCents: precoCents });
 
   const cents = (v: string) => {
-    const n = parse(v);
+    const n = parseMoneyInput(v);
     return n !== null && n > 0 ? Math.round(n * 100) : null;
   };
   const custoCents = custoTotalImovel({

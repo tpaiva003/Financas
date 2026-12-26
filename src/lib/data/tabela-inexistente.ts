@@ -17,3 +17,16 @@ export function tabelaInexistente(e: unknown, tabela: string): boolean {
     new RegExp(`^relation "(public\\.)?${tabela}" does not exist`).test(msg)
   );
 }
+
+/**
+ * O mesmo, para uma coluna que uma migração ainda não criou.
+ *
+ * PGRST204 é o PostgREST a não a conhecer; a segunda frase é a do Postgres.
+ */
+export function colunaInexistente(e: { message?: string } | null, coluna: string): boolean {
+  const msg = e?.message ?? "";
+  return (
+    msg.includes(`Could not find the '${coluna}' column`) ||
+    new RegExp(`^column "?([a-z_]+\\.)?${coluna}"? .*does not exist`).test(msg)
+  );
+}

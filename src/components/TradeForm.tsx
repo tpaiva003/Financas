@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { addAssetTradeAction } from "@/app/(app)/actions/movimentos";
 import type { ActionState } from "@/app/(app)/actions/_tipos";
+import { parseMoneyInput } from "@/lib/money-input";
 import {
   FX_CURRENCIES,
   TRADE_KIND_LABELS,
@@ -45,7 +46,7 @@ export function TradeForm({ assetId, assetName }: { assetId: string; assetName: 
 
   const hasUnits = kind === "compra" || kind === "venda";
   const foreign = currency !== "EUR";
-  const amountValue = parse(amount);
+  const amountValue = parseMoneyInput(amount);
   const rateValue = parse(rate);
   const eurPreview =
     foreign && amountValue !== null && rateValue !== null && rateValue > 0

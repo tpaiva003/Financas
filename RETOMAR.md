@@ -6,10 +6,9 @@
 > Última atualização: 2026-12-26. **Começa pela secção 0-hoje.**
 >
 > A base em produção é o `main`. O trabalho de 26/12 está no **PR #60**, em
-> rascunho e **por rever**. Traz a migração **`0047`, por aplicar**: a app
-> funciona sem ela e só a fusão de comerciantes avisa ao gravar.
->
-> **Há decisões à espera do Tiago**, no fim da secção de hoje.
+> rascunho e **por rever**. Traz **duas migrações por aplicar, `0047` e `0048`**:
+> a app funciona sem elas. Sem a primeira, a fusão de comerciantes avisa ao
+> gravar; sem a segunda, uma recorrente de dia 31 continua a ficar no 28.
 
 ---
 
@@ -55,14 +54,18 @@ para confirmar que não traz `X-Robots-Tag`.
   plano; só se sabe ao confirmar.
 - Transferir um saldo entre ambientes faz duas escritas sem transação.
 - A rentabilidade ponderada pelo tempo (TWR) ignora dividendos.
+- Quem sai de um ambiente só volta se partilhar outro com alguém de lá: não há
+  convite para quem já tem conta.
 
-### Decisões à espera do Tiago
+### Decidido pelo Tiago a 26/12, e feito
 
-1. Só quem importou um lote pode anulá-lo? (recomendado: sim)
-2. Só o próprio pode desligar a sua conta de um ambiente? (recomendado: sim)
-3. Uma recorrência no dia 31 volta ao 31 depois de fevereiro? Precisa de uma
-   coluna. (recomendado: sim)
-4. "1.500" lê-se 1500 €, e não 1,50 €? (recomendado: sim)
+1. Só quem importou um lote o anula.
+2. Só o próprio desliga a sua conta. Retirar o acesso a outra pessoa é uma ação
+   à parte, com confirmação, e não abre as despesas pessoais dela.
+3. Uma recorrente de dia 31 volta ao 31 (migração `0048`). As que já
+   escorregaram para 28 corrigem-se à mão, escolhendo a próxima data.
+4. "1.500" em dinheiro são 1500 €. Quantidades, taxas, câmbios e preços por
+   unidade continuam a ler 1,5.
 
 ---
 

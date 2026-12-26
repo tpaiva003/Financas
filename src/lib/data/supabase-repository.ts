@@ -69,7 +69,7 @@ import type {
 } from "./repository";
 import { EscritaIncertaError } from "./repository";
 import { randomUUID } from "node:crypto";
-import { tabelaInexistente } from "./tabela-inexistente";
+import { colunaInexistente, tabelaInexistente } from "./tabela-inexistente";
 
 /** O código do Postgres para uma linha que choca com um índice único. */
 const UID_REPETIDO = "23505";
@@ -159,6 +159,23 @@ function rowToImportBatch(r: any): ImportBatch {
   };
 }
 
+/** Um lote sem autor registado não é de ninguém, por isso ninguém o anula inteiro. */
+async function loteEDesteAutor(
+  batchId: string,
+  spaceId: string,
+  userId: string,
+): Promise<boolean> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("import_batches")
+    .select("id")
+    .eq("id", batchId)
+    .eq("space_id", spaceId)
+    .eq("created_by", userId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return Boolean(data);
+}
+
 function rowToRecurring(r: any): RecurringTemplate {
   return {
     id: r.id,
@@ -172,6 +189,7 @@ function rowToRecurring(r: any): RecurringTemplate {
     valueType: r.value_type,
     frequency: r.frequency,
     nextDate: r.next_date,
+    anchorDay: r.anchor_day ?? null,
     endDate: r.end_date,
     status: r.status,
     createdBy: r.created_by,
@@ -481,6 +499,31 @@ export class SupabaseRepository implements Repository {
     return (exp.count ?? 0) + (set.count ?? 0);
   }
 
+  async hasHiddenPersonalExpenses(
+    memberId: string,
+    spaceId: string,
+    exceptUserId: string | null,
+  ): Promise<boolean> {
+    const db = getSupabaseAdmin();
+    const escondidas = () =>
+      db
+        .from("expenses")
+        .select("id", { count: "exact", head: true })
+        .eq("space_id", spaceId)
+        .eq("owner_id", memberId)
+        .neq("kind", "shared")
+        .not("visible_to_partner", "is", true)
+        .is("deleted_at", null);
+    const todas = await escondidas();
+    if (todas.error) throw new Error(todas.error.message);
+    if (!todas.count || exceptUserId === null) return Boolean(todas.count);
+    // Duas contagens em vez de um "diferente de": em SQL, uma autoria vazia não
+    // é diferente de nada, e a despesa sem autor passava por ser da pessoa.
+    const dela = await escondidas().eq("created_by", exceptUserId);
+    if (dela.error) throw new Error(dela.error.message);
+    return todas.count > (dela.count ?? 0);
+  }
+
   async listExpenses(filters: ExpenseFilters): Promise<Expense[]> {
     const db = getSupabaseAdmin();
     // Paginado porque o saldo se calcula sobre isto: um corte aos mil dava um
@@ -715,26 +758,28 @@ export class SupabaseRepository implements Repository {
   async createRecurring(input: CreateRecurringInput): Promise<RecurringTemplate> {
     const db = getSupabaseAdmin();
     const id = `rec_${randomUUID()}`;
-    const { data, error } = await db
-      .from("recurring_templates")
-      .insert({
-        id,
-        space_id: input.spaceId,
-        description: input.description,
-        category_id: input.categoryId ?? null,
-        payer_id: input.payerId,
-        kind: input.kind,
-        split: input.split,
-        amount_cents: input.amountCents ?? null,
-        value_type: input.valueType,
-        frequency: input.frequency,
-        next_date: input.nextDate,
-        end_date: input.endDate ?? null,
-        status: "active",
-        created_by: input.createdBy ?? null,
-      })
-      .select("*")
-      .single();
+    const linha = {
+      id,
+      space_id: input.spaceId,
+      description: input.description,
+      category_id: input.categoryId ?? null,
+      payer_id: input.payerId,
+      kind: input.kind,
+      split: input.split,
+      amount_cents: input.amountCents ?? null,
+      value_type: input.valueType,
+      frequency: input.frequency,
+      next_date: input.nextDate,
+      end_date: input.endDate ?? null,
+      status: "active",
+      created_by: input.createdBy ?? null,
+    };
+    const inserir = (l: Record<string, unknown>) =>
+      db.from("recurring_templates").insert(l).select("*").single();
+    let { data, error } = await inserir({ ...linha, anchor_day: input.anchorDay ?? null });
+    // Só enquanto a 0048 não correr: a recorrente grava-se na mesma, e o dia
+    // comporta-se como dantes.
+    if (error && colunaInexistente(error, "anchor_day")) ({ data, error } = await inserir(linha));
     if (error) throw new Error(error.message);
     return rowToRecurring(data);
   }
@@ -752,11 +797,12 @@ export class SupabaseRepository implements Repository {
     if (patch.nextDate !== undefined) update.next_date = patch.nextDate;
     if (patch.endDate !== undefined) update.end_date = patch.endDate;
     if (patch.status !== undefined) update.status = patch.status;
-    const { error } = await db
-      .from("recurring_templates")
-      .update(update)
-      .eq("id", id)
-      .eq("space_id", spaceId);
+    const gravar = (u: Record<string, unknown>) =>
+      db.from("recurring_templates").update(u).eq("id", id).eq("space_id", spaceId);
+    let { error } = await gravar(
+      patch.anchorDay !== undefined ? { ...update, anchor_day: patch.anchorDay } : update,
+    );
+    if (error && colunaInexistente(error, "anchor_day")) ({ error } = await gravar(update));
     if (error) throw new Error(error.message);
   }
 
@@ -2523,8 +2569,9 @@ export class SupabaseRepository implements Repository {
     return data.map(rowToImportBatch);
   }
 
-  async undoImportBatch(batchId: string, spaceId: string, _userId: string): Promise<number> {
+  async undoImportBatch(batchId: string, spaceId: string, userId: string): Promise<number> {
     const db = getSupabaseAdmin();
+    if (!(await loteEDesteAutor(batchId, spaceId, userId))) return 0;
     const { data, error } = await db
       .from("expenses")
       .update({ deleted_at: new Date().toISOString() })

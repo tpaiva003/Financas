@@ -17,7 +17,7 @@ vi.mock("@/lib/data", async () => {
 
 let n = 0;
 
-async function comRenda(endDate: string | null = null) {
+async function comRenda(endDate: string | null = null, nextDate = "2026-01-05") {
   const { getRepository } = await import("@/lib/data");
   const repo = getRepository() as unknown as MockRepository;
   const spaceId = `casa-recorrente-${(n += 1)}`;
@@ -30,7 +30,8 @@ async function comRenda(endDate: string | null = null) {
     amountCents: 70_000,
     valueType: "fixed",
     frequency: "monthly",
-    nextDate: "2026-01-05",
+    nextDate,
+    anchorDay: Number(nextDate.slice(8)),
     endDate,
   });
   const datas = async () =>
@@ -44,6 +45,15 @@ afterEach(() => {
 });
 
 describe("generateDueRecurring", () => {
+  it("visita a visita, a renda de dia 31 não fica presa ao 28", async () => {
+    const { generateDueRecurring } = await import("./recurring-service");
+    const { spaceId, datas } = await comRenda(null, "2026-01-31");
+    for (const hoje of ["2026-01-31", "2026-03-01", "2026-04-02"]) {
+      await generateDueRecurring(spaceId, hoje);
+    }
+    expect(await datas()).toEqual(["2026-01-31", "2026-02-28", "2026-03-31"]);
+  });
+
   it("volta a tentar a ocorrência que falhou, sem duplicar as outras", async () => {
     const { repo, spaceId, t, datas } = await comRenda("2026-03-20");
     const { generateDueRecurring } = await import("./recurring-service");

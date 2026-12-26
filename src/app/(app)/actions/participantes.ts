@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
 import { getSpaceContext } from "@/lib/space";
 import { ESCRITA_CONGELADA } from "@/lib/congelamento";
@@ -13,6 +14,10 @@ import { sendMemberInvite, emailConfigured, siteUrl } from "@/lib/email/send";
 import { hojeEmPortugal, accountsVisibleTo, nomeadosNaDivisao } from "@/lib/domain";
 import { semEspaco } from "./_partilhado";
 import type { ActionState } from "./_tipos";
+
+/** O lugar guarda despesas pessoais de quem lá esteve: só essa conta volta a entrar nele. */
+const LUGAR_COM_PESSOAIS =
+  "Este participante tem despesas pessoais de quem o usava, e só essa conta o pode voltar a ocupar. Acrescenta outro participante.";
 
 // ---- Acesso de submissão (role submitter) ---------------------------------
 
@@ -82,6 +87,10 @@ export async function grantSubmitterAction(
   }
   if (await getRepository().getAppUserByEmail(email)) {
     return { error: "Esse email já tem acesso." };
+  }
+
+  if (await getRepository().hasHiddenPersonalExpenses(memberId, ctx.space.id, null)) {
+    return { error: LUGAR_COM_PESSOAIS };
   }
 
   const resultado = await criarConviteDeSubmissao(ctx, memberId, email);
@@ -254,26 +263,84 @@ export async function linkMemberAccountAction(
     return { error: "Este participante tem acesso próprio: usa Revogar." };
   }
 
-  if (!userId) {
-    await getRepository().updateMember(memberId, ctx.space.id, { linkedUserId: null });
-  } else {
-    const known = await listKnownAccounts();
-    const account = known.find((a) => a.id === userId);
-    if (!account) return { error: "Conta desconhecida." };
-    // Duas pessoas diferentes não podem partilhar a mesma conta no ambiente.
-    const taken = ctx.members.find((m) => m.id !== memberId && m.linkedUserId === userId);
-    if (taken) return { error: `Essa conta já está associada a ${taken.name}.` };
-
-    await getRepository().updateMember(memberId, ctx.space.id, {
-      linkedUserId: userId,
-      email: account.email,
-    });
+  if (!userId) return { error: "Escolhe uma conta." };
+  // Trocar a conta de quem já tem uma é tirar-lhe o acesso com outro nome.
+  if (member.linkedUserId) {
+    return member.linkedUserId === userId
+      ? { ok: true }
+      : { error: `${member.name} já tem conta associada. Só essa pessoa a pode desligar.` };
   }
+
+  const known = await listKnownAccounts();
+  const account = known.find((a) => a.id === userId);
+  if (!account) return { error: "Conta desconhecida." };
+  // Duas pessoas diferentes não podem partilhar a mesma conta no ambiente.
+  const taken = ctx.members.find((m) => m.id !== memberId && m.linkedUserId === userId);
+  if (taken) return { error: `Essa conta já está associada a ${taken.name}.` };
+  if (await getRepository().hasHiddenPersonalExpenses(memberId, ctx.space.id, userId)) {
+    return { error: LUGAR_COM_PESSOAIS };
+  }
+
+  await getRepository().updateMember(memberId, ctx.space.id, {
+    linkedUserId: userId,
+    email: account.email,
+  });
 
   revalidatePath("/ambiente");
   revalidatePath("/acertos");
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+/**
+ * Sair do ambiente: a própria pessoa desliga a sua conta.
+ *
+ * As despesas ficam, porque o saldo dos outros depende delas. Se mais ninguém
+ * puder entrar, recusa-se: o ambiente ficava sem dono e ninguém lá voltava.
+ */
+export async function leaveSpaceAction(
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  const ctx = await getSpaceContext();
+  if (ctx.viewerRole === "submitter") return { error: "Sem permissão." };
+  if (ctx.congelado) return { error: ESCRITA_CONGELADA };
+  const eu = ctx.members.find((m) => m.linkedUserId === ctx.user.id);
+  if (!eu) return { error: "Participante inválido." };
+  if (!ctx.fullMembers.some((m) => m.id !== eu.id && m.linkedUserId)) {
+    return { error: "És a única pessoa com acesso a este ambiente: se saíres, ninguém volta a entrar." };
+  }
+  await getRepository().updateMember(eu.id, ctx.space.id, { linkedUserId: null });
+  await getRepository().deleteMemberInvites(eu.id, ctx.space.id).catch(() => {});
+  revalidatePath("/", "layout");
+  redirect("/dashboard");
+}
+
+/**
+ * Retirar o acesso a OUTRA pessoa.
+ *
+ * Separado de associar contas de propósito: é uma decisão com nome e com
+ * confirmação, não uma opção vazia numa lista. O que era pessoal continua
+ * escondido, porque o lugar só volta a abrir com a conta de quem saiu.
+ */
+export async function removeMemberAccessAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const ctx = await getSpaceContext();
+  if (ctx.viewerRole === "submitter") return { error: "Sem permissão." };
+  if (ctx.congelado) return { error: ESCRITA_CONGELADA };
+  const member = ctx.members.find((m) => m.id === String(formData.get("memberId") ?? ""));
+  if (!member?.linkedUserId) return { error: "Participante inválido." };
+  if (member.linkedUserId === ctx.user.id) return { error: "Para saíres tu, usa Sair do ambiente." };
+  if (member.role === "submitter") {
+    return { error: "Este participante tem acesso próprio: usa Revogar." };
+  }
+  await getRepository().updateMember(member.id, ctx.space.id, { linkedUserId: null });
+  await getRepository().deleteMemberInvites(member.id, ctx.space.id).catch(() => {});
+  revalidatePath("/ambiente");
+  revalidatePath("/", "layout");
+  return { ok: true, message: `${member.name} deixou de ter acesso. As despesas ficaram.` };
 }
 
 /**

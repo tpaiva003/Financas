@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { saveAssetAction } from "@/app/(app)/actions/patrimonio";
 import type { ActionState } from "@/app/(app)/actions/_tipos";
+import { parseMoneyInput } from "@/lib/money-input";
 import {
   ASSET_KIND_LABELS,
   RATE_KIND_LABELS,
@@ -64,10 +65,8 @@ function decimal(cents?: number | null): string {
 
 /** O inverso do `decimal`: "1234,56" dá 123456. `null` quando não é número. */
 function paraCentimos(v: string): number | null {
-  const t = v.trim();
-  if (!t) return null;
-  const n = Number(t.replace(/\s/g, "").replace(",", "."));
-  return Number.isFinite(n) ? Math.round(n * 100) : null;
+  const n = parseMoneyInput(v);
+  return n === null ? null : Math.round(n * 100);
 }
 
 function plain(n?: number | null): string {

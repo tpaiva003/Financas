@@ -70,6 +70,8 @@ export interface RecurringTemplate {
   valueType: RecurringValueType;
   frequency: RecurringFrequency;
   nextDate: string;
+  /** Dia do mês pedido (1 a 31), que o `nextDate` perde ao passar por fevereiro. */
+  anchorDay?: number | null;
   endDate?: string | null;
   status: RecurringStatus;
   createdBy?: string | null;
@@ -87,6 +89,7 @@ export interface CreateRecurringInput {
   valueType: RecurringValueType;
   frequency: RecurringFrequency;
   nextDate: string;
+  anchorDay?: number | null;
   endDate?: string | null;
   createdBy?: string | null;
 }
@@ -100,6 +103,7 @@ export interface UpdateRecurringInput {
   valueType?: RecurringValueType;
   frequency?: RecurringFrequency;
   nextDate?: string;
+  anchorDay?: number | null;
   endDate?: string | null;
   status?: RecurringStatus;
 }
@@ -983,6 +987,18 @@ export interface Repository {
   deleteMember(id: string, spaceId: string): Promise<void>;
   /** Nº de despesas/acertos (não eliminados) que referenciam este participante, no seu ambiente. */
   countMemberActivity(memberId: string, spaceId: string): Promise<number>;
+  /**
+   * Este participante tem despesas pessoais que só ele vê, criadas por outra
+   * conta que não `exceptUserId`? Com `null`, conta qualquer uma.
+   *
+   * Quem se liga a um participante passa a ver as pessoais dele. Isto é o que
+   * separa "voltar ao meu lugar" de "ocupar o lugar de outra pessoa".
+   */
+  hasHiddenPersonalExpenses(
+    memberId: string,
+    spaceId: string,
+    exceptUserId: string | null,
+  ): Promise<boolean>;
 
   listExpenses(filters: ExpenseFilters): Promise<Expense[]>;
   /**
@@ -1354,6 +1370,7 @@ export interface Repository {
   updateImportBatch(id: string, spaceId: string, patch: UpdateImportBatchInput): Promise<void>;
   listImportBatches(spaceId: string): Promise<ImportBatch[]>;
   /** Anula um lote: elimina (soft-delete) as despesas que criou. */
+  /** Só anula o lote de quem o importou. Devolve 0, sem tocar em nada, para os outros. */
   undoImportBatch(batchId: string, spaceId: string, userId: string): Promise<number>;
 
   // Desdobramentos. Ver `splits.ts` no domínio para o porquê de existirem.

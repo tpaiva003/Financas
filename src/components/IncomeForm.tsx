@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { saveIncomeAction } from "@/app/(app)/actions/rendimentos";
 import type { ActionState } from "@/app/(app)/actions/_tipos";
+import { parseMoneyInput } from "@/lib/money-input";
 import {
   INCOME_KIND_LABELS,
   TAXA_SEGURANCA_SOCIAL_PCT,
@@ -202,7 +203,7 @@ function DoBruto({
     return Number.isFinite(n) ? n : Number.NaN;
   };
   const conta = liquidoDoBruto({
-    brutoCents: Math.round(num(bruto) * 100),
+    brutoCents: Math.round((parseMoneyInput(bruto) ?? Number.NaN) * 100),
     irsPct: irs.trim() === "" ? null : num(irs),
     ssPct: ss.trim() === "" ? undefined : num(ss),
   });

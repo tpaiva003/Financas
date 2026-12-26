@@ -6,7 +6,7 @@ import { getSpaceContext } from "@/lib/space";
 import { parseAmountCents } from "@/lib/form-helpers";
 import { ESCRITA_CONGELADA } from "@/lib/congelamento";
 import { getRepository } from "@/lib/data";
-import { hojeEmPortugal, nextOccurrence } from "@/lib/domain";
+import { diaDoMes, hojeEmPortugal, nextOccurrence } from "@/lib/domain";
 import { buildSplit, categoriaInvalida } from "./_partilhado";
 import type { ActionState } from "./_tipos";
 
@@ -82,6 +82,7 @@ export async function createRecurringAction(
     valueType: d.valueType,
     frequency: d.frequency,
     nextDate: d.nextDate,
+    anchorDay: diaDoMes(d.nextDate),
     endDate,
     createdBy: ctx.user.id,
   });
@@ -155,6 +156,11 @@ export async function updateRecurringAction(
     valueType: d.valueType,
     frequency: d.frequency,
     nextDate: d.nextDate,
+    // Quem edita outra coisa em fevereiro vê "dia 28" no campo e não o pediu:
+    // só uma data (ou frequência) mexida à mão muda o dia.
+    ...(d.nextDate !== existing.nextDate || d.frequency !== existing.frequency
+      ? { anchorDay: diaDoMes(d.nextDate) }
+      : {}),
     endDate,
   });
 
@@ -203,7 +209,7 @@ export async function recurringOpAction(formData: FormData): Promise<void> {
     const tpl = await repo.getRecurring(id, ctx.space.id);
     if (tpl) {
       await repo.updateRecurring(id, ctx.space.id, {
-        nextDate: nextOccurrence(tpl.nextDate, tpl.frequency),
+        nextDate: nextOccurrence(tpl.nextDate, tpl.frequency, tpl.anchorDay),
       });
     }
   } else if (op === "end") {

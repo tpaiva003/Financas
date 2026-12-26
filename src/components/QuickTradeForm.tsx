@@ -24,6 +24,7 @@ import { useEffect, useRef, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { addAssetTradeAction } from "@/app/(app)/actions/movimentos";
 import type { ActionState } from "@/app/(app)/actions/_tipos";
+import { parseMoneyInput } from "@/lib/money-input";
 import { hojeEmPortugal, formatCents } from "@/lib/domain";
 
 const empty: ActionState = {};
@@ -72,7 +73,7 @@ export function QuickTradeForm({
   }, [state, onDone]);
 
   const qtd = parse(quantidade);
-  const val = parse(valor);
+  const val = parseMoneyInput(valor);
 
   /**
    * O valor sugerido à cotação de hoje.

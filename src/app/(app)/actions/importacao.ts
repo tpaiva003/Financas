@@ -261,7 +261,12 @@ export async function commitImportAction(
   }
 }
 
-/** Anula um lote de importação: as despesas que criou são eliminadas. */
+/**
+ * Anula um lote de importação: as despesas que criou são eliminadas.
+ *
+ * Só quem importou, e quem o garante é o repositório: um lote pode trazer
+ * despesas pessoais que os outros nem sabem que lá estão.
+ */
 export async function undoImportBatchAction(formData: FormData): Promise<void> {
   const ctx = await getSpaceContext();
   const id = String(formData.get("id") ?? "");

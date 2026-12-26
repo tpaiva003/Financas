@@ -4,7 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSpaceContext } from "@/lib/space";
-import { normalizeAmount } from "@/lib/form-helpers";
+import { normalizeMoney } from "@/lib/form-helpers";
 import { ESCRITA_CONGELADA } from "@/lib/congelamento";
 import { getRepository } from "@/lib/data";
 import type { AvisoRecibo } from "@/lib/aviso-recibo";
@@ -137,7 +137,7 @@ export async function previewReceiptAction(
 
 
 const amountField = z.preprocess(
-  normalizeAmount,
+  normalizeMoney,
   z.coerce.number().refine((n) => Number.isFinite(n) && n !== 0, "Valor inválido"),
 );
 

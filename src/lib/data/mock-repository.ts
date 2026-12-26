@@ -330,6 +330,22 @@ export class MockRepository implements Repository {
     return exp + set;
   }
 
+  async hasHiddenPersonalExpenses(
+    memberId: string,
+    spaceId: string,
+    exceptUserId: string | null,
+  ): Promise<boolean> {
+    return getStore().expenses.some(
+      (e) =>
+        e.spaceId === spaceId &&
+        !e.deletedAt &&
+        e.kind !== "shared" &&
+        e.ownerId === memberId &&
+        e.visibleToPartner !== true &&
+        (exceptUserId === null || e.createdBy !== exceptUserId),
+    );
+  }
+
   async listExpenses(filters: ExpenseFilters): Promise<Expense[]> {
     const store = getStore();
     return store.expenses
@@ -466,6 +482,7 @@ export class MockRepository implements Repository {
       valueType: input.valueType,
       frequency: input.frequency,
       nextDate: input.nextDate,
+      anchorDay: input.anchorDay ?? null,
       endDate: input.endDate ?? null,
       status: "active",
       createdBy: input.createdBy ?? null,
@@ -486,6 +503,7 @@ export class MockRepository implements Repository {
     if (patch.valueType !== undefined) r.valueType = patch.valueType;
     if (patch.frequency !== undefined) r.frequency = patch.frequency;
     if (patch.nextDate !== undefined) r.nextDate = patch.nextDate;
+    if (patch.anchorDay !== undefined) r.anchorDay = patch.anchorDay;
     if (patch.endDate !== undefined) r.endDate = patch.endDate;
     if (patch.status !== undefined) r.status = patch.status;
   }
@@ -1374,8 +1392,10 @@ export class MockRepository implements Repository {
       .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
   }
 
-  async undoImportBatch(batchId: string, spaceId: string, _userId: string): Promise<number> {
+  async undoImportBatch(batchId: string, spaceId: string, userId: string): Promise<number> {
     const store = getStore();
+    const lote = store.importBatches.find((b) => b.id === batchId && b.spaceId === spaceId);
+    if (!lote?.createdBy || lote.createdBy !== userId) return 0;
     const now = new Date().toISOString();
     let removed = 0;
     for (const e of store.expenses) {

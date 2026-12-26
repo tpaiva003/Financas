@@ -3586,3 +3586,28 @@ Fecha a dívida que tinha ficado aos 26 px de raiz: a app cabe no ecrã até 32 
 
 Por converter ficam o `ImportWizard`, o `ReportsContent` e a página de importar
 (a lista está em `letra-grande.test.ts` e só pode encolher).
+
+### Quatro regras decididas pelo Tiago (2026-12-26)
+
+**Quem desliga a conta de quem.** Associar uma conta só serve para lugares
+vazios. Sair é da própria pessoa; retirar o acesso a outra é uma ação separada,
+com confirmação. As despesas ficam, porque o saldo depende delas.
+
+- **O lugar de quem saiu guarda as pessoais escondidas.** Só a conta que as
+  criou o pode voltar a ocupar, por associação ou por convite. Usa-se a autoria
+  que cada despesa já tinha, sem mudar o modelo de dados.
+- **A última pessoa com acesso não sai**: ninguém voltava a entrar.
+
+**Só quem importou anula o lote.** Quem o garante é o repositório; o botão
+escondido é só cortesia. Um lote sem autor registado não se anula inteiro:
+apagam-se as despesas uma a uma.
+
+**O dia de uma recorrente é o que se pediu** (`anchor_day`, migração `0048`).
+Editar outra coisa em fevereiro não o muda; mexer na data ou na frequência muda.
+Até a migração correr, grava-se sem o dia e tudo fica como estava. As que já
+tinham escorregado ficam como estão: não há como saber que dia era.
+
+**"1.500" em dinheiro são mil e quinhentos** (`normalizeMoney`). Só se aplica a
+totais em dinheiro e ao preço por m². Quantidades, taxas, câmbios e o preço por
+unidade de um investimento continuam em `normalizeAmount`, onde "1.085" é mesmo
+1,085. O ecrã e o servidor usam a mesma função.

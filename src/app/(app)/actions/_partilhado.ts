@@ -8,7 +8,7 @@
  * componente de cliente não o importa.
  */
 
-import { normalizeAmount } from "@/lib/form-helpers";
+import { normalizeAmount, normalizeMoney } from "@/lib/form-helpers";
 import { getRepository } from "@/lib/data";
 import { captureNetWorthSnapshot } from "@/lib/services/networth-history-service";
 import { estimarValoresDeImoveis } from "@/lib/services/imovel-service";
@@ -113,6 +113,11 @@ export function parseNumber(raw: unknown): number | null {
   if (!s) return null;
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
+}
+
+/** O mesmo, para um total em dinheiro: "1.500" são mil e quinhentos. */
+export function parseMoney(raw: unknown): number | null {
+  return parseNumber(normalizeMoney(String(raw ?? "")));
 }
 
 /**

@@ -48,6 +48,11 @@ export async function acceptMemberInviteAction(
   if (!member || member.linkedUserId) {
     return { error: "Este convite já não é válido: fala com quem te convidou." };
   }
+  // Um convite antigo não pode abrir as pessoais de quem entretanto usou o
+  // lugar. Se não der para confirmar, não entra.
+  if (await repo.hasHiddenPersonalExpenses(member.id, convite.spaceId, null).catch(() => true)) {
+    return { error: "Este convite já não é válido: fala com quem te convidou." };
+  }
   if (await repo.getAppUserByEmail(convite.email).catch(() => null)) {
     return { error: "Já existe uma conta com este email. Entra com ela, ou recupera a palavra-chave." };
   }

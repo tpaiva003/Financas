@@ -17,7 +17,7 @@ import {
   ficaVazio,
   primeiroMovimento,
 } from "@/lib/domain";
-import { fotografarDepoisDoMovimento, parseNumber } from "./_partilhado";
+import { fotografarDepoisDoMovimento, parseMoney, parseNumber } from "./_partilhado";
 import type { ActionState } from "./_tipos";
 
 /**
@@ -151,7 +151,7 @@ export async function addAssetTradeAction(
 
   const quantity = parseNumber(formData.get("quantity"));
   const unitPrice = parseNumber(formData.get("unitPrice"));
-  const amount = parseNumber(formData.get("amount"));
+  const amount = parseMoney(formData.get("amount"));
 
   if ((kind === "compra" || kind === "venda") && (quantity === null || quantity <= 0)) {
     return { error: "Indica quantas unidades." };

@@ -10,7 +10,7 @@ import { computeBalance, simplifyDebts } from "./balance";
 import { gerador, type Gerador } from "./gerador-de-teste";
 import { allocateByWeights } from "./money";
 import { canonicalKey, stableUid } from "./normalize";
-import { enumerateDue, nextOccurrence } from "./recurring";
+import { diaDoMes, enumerateDue, nextOccurrence } from "./recurring";
 import { computeShares } from "./split";
 import type { Expense, NormalizedTransaction, Settlement, Split } from "./types";
 
@@ -191,10 +191,13 @@ describe("recorrências: datas que existem e nenhuma a mais nem a menos", () => 
       const nextDate = `2026-01-${String(g.inteiro(1, 31)).padStart(2, "0")}`;
       const frequency = g.escolhe(["weekly", "monthly"] as const);
       const deUmaVez = enumerateDue({ nextDate, frequency, asOf: "2027-06-30" });
+      // O dia pedido viaja com a recorrente, como na base de dados: a próxima
+      // data sozinha esquece-o ao passar por fevereiro.
+      const anchorDay = diaDoMes(nextDate);
       let cur = nextDate;
       const aosPoucos: string[] = [];
       for (const asOf of ["2026-02-10", "2026-03-31", "2026-12-31", "2027-06-30"]) {
-        const r = enumerateDue({ nextDate: cur, frequency, asOf });
+        const r = enumerateDue({ nextDate: cur, anchorDay, frequency, asOf });
         aosPoucos.push(...r.occurrences);
         cur = r.nextDate;
       }

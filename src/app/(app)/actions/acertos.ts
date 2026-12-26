@@ -4,7 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSpaceContext, getTargetSpace } from "@/lib/space";
-import { normalizeAmount } from "@/lib/form-helpers";
+import { normalizeMoney } from "@/lib/form-helpers";
 import { ESCRITA_CONGELADA } from "@/lib/congelamento";
 import { getRepository } from "@/lib/data";
 import { getSpaceBalance } from "@/lib/services/balance-service";
@@ -15,7 +15,7 @@ import type { ActionState } from "./_tipos";
 const settlementSchema = z.object({
   fromUserId: z.string().min(1),
   toUserId: z.string().min(1),
-  amount: z.preprocess(normalizeAmount, z.coerce.number().positive("Valor tem de ser positivo")),
+  amount: z.preprocess(normalizeMoney, z.coerce.number().positive("Valor tem de ser positivo")),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida"),
   note: z.string().trim().max(200).optional().nullable(),
 });

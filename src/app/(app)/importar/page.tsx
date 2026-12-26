@@ -82,6 +82,7 @@ export default async function ImportarPage() {
                     {b.duplicateCount > 0 ? ` · ${b.duplicateCount} ignorada(s)` : ""}
                   </p>
                 </div>
+                {b.createdBy === ctx.user.id ? (
                 <form action={undoImportBatchAction}>
                   <input type="hidden" name="id" value={b.id} />
                   <input type="hidden" name="spaceId" value={b.spaceId} />
@@ -89,6 +90,9 @@ export default async function ImportarPage() {
                     Anular lote
                   </button>
                 </form>
+                ) : (
+                  <p className="text-xs text-fg-faint">Só quem importou pode anular</p>
+                )}
               </li>
             ))}
           </ul>
