@@ -3434,3 +3434,15 @@ resto, e o resto confirma-se na action:
 
 Guardam-no `despesas-privadas.test.ts` e `fronteiras-das-actions.test.ts`, que
 correm contra o `lib/space` verdadeiro: só a sessão é fingida.
+
+### O que volta do ecrã de revisão valida-se antes de gravar
+
+A pré-visualização sai do servidor, é editada no browser e volta em JSON. As
+duas importações passam a confirmar a forma do que recebem
+(`lib/import/payload.ts`): datas que existem no calendário, montantes inteiros e
+dentro do razoável, tipos conhecidos e até dez mil linhas.
+
+**As regras são as da leitura do ficheiro, não mais apertadas.** Há testes que
+passam o que os leitores produzem por esta porta. Um texto comprido corta-se, e
+um formato estragado ignora-se, porque guardá-lo é um extra. Um valor errado
+recusa a importação toda e diz qual é a linha, para se poder desligar essa.

@@ -4,14 +4,11 @@ import { revalidatePath } from "next/cache";
 import { getSpaceContext } from "@/lib/space";
 import { ESCRITA_CONGELADA } from "@/lib/congelamento";
 import { getRepository } from "@/lib/data";
-import {
-  buildBrokerPreview,
-  type BrokerPreview,
-  type TradeGroup,
-} from "@/lib/services/broker-import";
+import { buildBrokerPreview, type BrokerPreview } from "@/lib/services/broker-import";
+import { lerPayloadDaCorretora } from "@/lib/import/payload";
 import { commitTradesImport } from "@/lib/services/trades-import";
 import type { TradeMapping } from "@/lib/import/trades";
-import type { HoldingMapping, HoldingRow } from "@/lib/import/holdings";
+import type { HoldingMapping } from "@/lib/import/holdings";
 
 export interface BrokerState {
   error?: string;
@@ -112,22 +109,10 @@ export async function commitBrokerAction(
   if (ctx.viewerRole === "submitter") return { error: "Sem permissão." };
   if (ctx.congelado) return { error: ESCRITA_CONGELADA };
 
-  let payload: {
-    groups: TradeGroup[];
-    holdings: HoldingRow[];
-    saveTemplate?: {
-      fingerprint: string;
-      label: string;
-      header: string[];
-      mapping: Record<string, number>;
-    } | null;
-  };
-  try {
-    payload = JSON.parse(String(formData.get("payload") ?? ""));
-  } catch {
-    return { error: "Dados inválidos." };
-  }
-  if (!payload.groups?.length && !payload.holdings?.length) {
+  const lido = lerPayloadDaCorretora(formData.get("payload"));
+  if ("error" in lido) return lido;
+  const payload = lido.dados;
+  if (payload.groups.length === 0 && payload.holdings.length === 0) {
     return { error: "Não escolheste nada para importar." };
   }
 
@@ -140,7 +125,7 @@ export async function commitBrokerAction(
         fingerprint: tpl.fingerprint,
         label: tpl.label.trim().slice(0, 60),
         header: tpl.header,
-        mapping: tpl.mapping as unknown as Record<string, number | boolean>,
+        mapping: tpl.mapping,
         createdBy: ctx.user.id,
       })
       .catch(() => {
@@ -152,10 +137,10 @@ export async function commitBrokerAction(
   // As posições não têm bloco: cada uma procura-se pelo nome e atualiza-se, e
   // repetir dá o mesmo resultado. Conta-se só para poder dizer onde parou.
   let posicoesTratadas = 0;
-  const totalPosicoes = (payload.holdings ?? []).filter((h) => h.name && h.quantity).length;
+  const totalPosicoes = payload.holdings.filter((h) => h.name && h.quantity).length;
 
   try {
-    if (payload.groups?.length) {
+    if (payload.groups.length > 0) {
       /**
        * O `existingAssetId` vem do payload do cliente e não é de confiar.
        *
@@ -214,7 +199,7 @@ export async function commitBrokerAction(
 
     // Uma posição com o mesmo nome atualiza o que já lá está, em vez de criar um
     // segundo ativo igual. Importar duas vezes não duplica a carteira.
-    if (payload.holdings?.length) {
+    if (payload.holdings.length > 0) {
       // Sem saber o que lá está não se grava: uma leitura falhada fazia nascer a
       // carteira toda outra vez.
       const assets = await repo.listAssets(ctx.space.id);

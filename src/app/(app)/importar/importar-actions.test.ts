@@ -96,6 +96,17 @@ describe("commitImportAction", () => {
         "60 despesa(s) importada(s): 60 em Casa. 60 já estavam registadas e não entraram outra vez.",
     });
   });
+
+  it("uma linha estragada recusa a importação antes de gravar, e diz qual é", async () => {
+    const antes = (await repo.listExpenseUids(ESPACO)).length;
+    const rows = [
+      { ...payload.rows[0], uid: "boa-1" },
+      { ...payload.rows[0], uid: "ma-1", description: "Café", transactionDate: "2026-02-30" },
+    ];
+    const r = await commitImportAction({}, pedido({ ...payload, rows }));
+    expect(r.error).toContain('A linha "Café" tem uma data que não existe');
+    expect(await repo.listExpenseUids(ESPACO)).toHaveLength(antes);
+  });
 });
 
 describe("commitBrokerAction", () => {
@@ -140,6 +151,17 @@ describe("commitBrokerAction", () => {
     expect(repetiu.ok).toBe(true);
     expect(await repo.listAssetTrades(ESPACO)).toHaveLength(3);
     expect(await repo.listAssets(ESPACO)).toHaveLength(3);
+  });
+
+  it("um movimento estragado recusa a importação antes de criar o ativo", async () => {
+    const antes = (await repo.listAssets(ESPACO)).length;
+    const mau = { ...mov("2026-01-01"), amountCents: 10.5 };
+    const r = await commitBrokerAction(
+      {},
+      pedido({ groups: [{ ...grupoDe("Fundo C de teste", []), trades: [mau] }], holdings: [] }),
+    );
+    expect(r.error).toContain("tem um valor que não consigo usar");
+    expect(await repo.listAssets(ESPACO)).toHaveLength(antes);
   });
 
   it("uma posição que falha diz onde parou", async () => {
