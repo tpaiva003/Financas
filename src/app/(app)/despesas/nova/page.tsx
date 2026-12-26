@@ -1,3 +1,4 @@
+import { hojeEmPortugal } from "@/lib/domain";
 import Link from "next/link";
 import { getSpaceContext } from "@/lib/space";
 import { getRepository } from "@/lib/data";
@@ -14,7 +15,7 @@ export default async function NovaDespesaPage() {
     repo.listCategories(ctx.space.id),
     repo.listExpenses({ spaceId: ctx.space.id, viewerId: ctx.viewerMemberId }),
   ]);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = hojeEmPortugal();
 
   // Descrições já usadas neste ambiente, para sugestão (distintas, mais recentes).
   const descriptions = Array.from(

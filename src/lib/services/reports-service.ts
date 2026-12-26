@@ -8,6 +8,7 @@ import type { Member, Category } from "@/lib/data";
 import {
   buildAverages,
   buildMonthComparison,
+  hojeEmPortugal,
   quotasDaDespesa,
   type AveragesResult,
   type BaselineMode,
@@ -73,7 +74,7 @@ export type ReportPeriodId = (typeof REPORT_PERIODS)[number]["id"];
 /** Primeira data incluída no período (ISO), ou null se for "tudo". */
 function periodStart(months: number): string | null {
   if (months <= 0) return null;
-  const d = new Date();
+  const d = new Date(`${hojeEmPortugal()}T00:00:00Z`);
   // O dia 1 primeiro: a 31 de agosto, recuar dois meses dava "31 de junho", que
   // o JavaScript lê como 1 de julho, e o relatório perdia um mês inteiro.
   d.setUTCDate(1);
@@ -203,11 +204,10 @@ export async function getSpaceReport(
    * por isso o ecrã do "este mês vs o anterior" anunciava quedas de 75% que
    * eram só calendário.
    */
-  const today = new Date();
-  const todayYm = today.toISOString().slice(0, 7);
+  const hoje = hojeEmPortugal();
   const analysedMonth =
     [...new Set(allExpenses.map((e) => e.transactionDate.slice(0, 7)))].sort().at(-1) ?? null;
-  const throughDay = analysedMonth === todayYm ? today.getUTCDate() : null;
+  const throughDay = analysedMonth === hoje.slice(0, 7) ? Number(hoje.slice(8)) : null;
 
   // A comparação usa TODO o histórico (o homólogo precisa do ano anterior),
   // mesmo quando os totais mostrados são só do período escolhido.

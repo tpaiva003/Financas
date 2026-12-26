@@ -3446,3 +3446,10 @@ uma parte escrita numa despesa, tal como não se eliminava quem a pagou.
 
 A próxima data só avança por cima do que ficou gravado (ou já lá estava). Avançar
 sempre era perder a renda desse mês sem ninguém dar por isso.
+
+### O dia de hoje é o de Portugal, os instantes continuam em UTC
+
+`hojeEmPortugal()` decide a data que se grava e o mês que se mostra. Ficam em UTC,
+de propósito: carimbos e validades (são instantes), as cotações, o câmbio e a
+Euribor (a data é a da fonte), a retenção, o tecto de contas novas por dia e a
+curva de uso da plataforma (contam por `created_at`).

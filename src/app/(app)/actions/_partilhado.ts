@@ -13,6 +13,7 @@ import { getRepository } from "@/lib/data";
 import { captureNetWorthSnapshot } from "@/lib/services/networth-history-service";
 import { estimarValoresDeImoveis } from "@/lib/services/imovel-service";
 import {
+  hojeEmPortugal,
   validateSplit,
   type Split,
   checkLimit,
@@ -128,7 +129,7 @@ export function parseNumber(raw: unknown): number | null {
 export async function fotografarDepoisDoMovimento(spaceId: string): Promise<void> {
   try {
     const repo = getRepository();
-    const hoje = new Date().toISOString().slice(0, 10);
+    const hoje = hojeEmPortugal();
     const [stored, trades, splits] = await Promise.all([
       repo.listAssets(spaceId),
       repo.listAssetTrades(spaceId),

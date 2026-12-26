@@ -8,7 +8,7 @@ import { normalizeAmount } from "@/lib/form-helpers";
 import { ESCRITA_CONGELADA } from "@/lib/congelamento";
 import { getRepository } from "@/lib/data";
 import { getSpaceBalance } from "@/lib/services/balance-service";
-import { toCents, type Split } from "@/lib/domain";
+import { hojeEmPortugal, toCents, type Split } from "@/lib/domain";
 import { semEspaco } from "./_partilhado";
 import type { ActionState } from "./_tipos";
 
@@ -81,7 +81,7 @@ export async function settleAndPayAction(): Promise<void> {
   if (ctx.viewerRole === "submitter") return;
   if (ctx.congelado) return;
   const { transfers } = await getSpaceBalance(ctx.space.id, ctx.fullMembers, ctx.viewerMemberId);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = hojeEmPortugal();
 
   for (const t of transfers) {
     if (t.amountCents <= 0) continue;
@@ -174,7 +174,7 @@ export async function transferBalanceToSpaceAction(
     return { error: `O ambiente "${targetSpace.name}" não tem os mesmos participantes.` };
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = hojeEmPortugal();
 
   // Recria a dívida no destino: despesa paga por quem é credor, 100% do devedor.
   const split: Split = { type: "PERCENT", weights: { [debtorY.id]: 100, [creditorY.id]: 0 } };

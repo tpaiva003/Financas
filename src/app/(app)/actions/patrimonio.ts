@@ -7,6 +7,7 @@ import { porqueNaoGravou } from "@/lib/form-helpers";
 import { ESCRITA_CONGELADA } from "@/lib/congelamento";
 import { getRepository } from "@/lib/data";
 import {
+  hojeEmPortugal,
   toCents,
   normalizeSymbol,
   INDEXANTES,
@@ -170,7 +171,7 @@ export async function saveAssetAction(
           quantity,
           unitCostCents: unitCost !== null ? toCents(unitCost) : null,
           purchasedAt: String(formData.get("purchasedAt") ?? ""),
-          hoje: new Date().toISOString().slice(0, 10),
+          hoje: hojeEmPortugal(),
         })
       : null;
 

@@ -4,7 +4,7 @@ import { PlanoAviso } from "@/components/PlanoAviso";
 import { getRepository } from "@/lib/data";
 import { ExpenseRow } from "@/components/ExpenseRow";
 import { ExpensesFilter } from "@/components/ExpensesFilter";
-import type { Expense, ExpenseKind } from "@/lib/domain";
+import { addDays, hojeEmPortugal, type Expense, type ExpenseKind } from "@/lib/domain";
 
 export const metadata = { title: "Despesas · Rachar" };
 export const dynamic = "force-dynamic";
@@ -47,13 +47,9 @@ function groupByDate(items: Expense[]): { date: string; items: Expense[] }[] {
 }
 
 function dateHeader(iso: string): string {
-  const today = new Date();
-  const todayIso = today.toISOString().slice(0, 10);
-  const yest = new Date(today);
-  yest.setDate(yest.getDate() - 1);
-  const yestIso = yest.toISOString().slice(0, 10);
-  if (iso === todayIso) return "Hoje";
-  if (iso === yestIso) return "Ontem";
+  const hoje = hojeEmPortugal();
+  if (iso === hoje) return "Hoje";
+  if (iso === addDays(hoje, -1)) return "Ontem";
   return new Date(iso).toLocaleDateString("pt-PT", {
     weekday: "short",
     day: "2-digit",

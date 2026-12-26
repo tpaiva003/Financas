@@ -56,3 +56,4 @@ export * from "./serie-comparacao";
 export * from "./janelas";
 export * from "./recibo";
 export * from "./streak";
+export * from "./hoje";

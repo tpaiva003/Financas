@@ -8,6 +8,7 @@ import { ESCRITA_CONGELADA } from "@/lib/congelamento";
 import { getRepository } from "@/lib/data";
 import { investimentosSemMovimentos } from "@/lib/services/movimentos-em-falta";
 import {
+  hojeEmPortugal,
   toCents,
   isForeign,
   toEurCents,
@@ -61,7 +62,7 @@ export async function criarMovimentosEmFaltaAction(
       quantity: bem.quantity,
       unitCostCents: bem.unitCostCents,
       purchasedAt: data,
-      hoje: new Date().toISOString().slice(0, 10),
+      hoje: hojeEmPortugal(),
     });
     if (!movimento) continue;
 
