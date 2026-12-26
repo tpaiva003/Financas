@@ -19,7 +19,7 @@ vi.mock("@/lib/data", async () => {
 });
 
 import { getRepository } from "@/lib/data";
-import { commitImport, descreverImportacao } from "./import-service";
+import { buildImportPreview, commitImport, descreverImportacao } from "./import-service";
 
 const repo = getRepository() as unknown as MockRepository;
 
@@ -329,5 +329,37 @@ describe("o limite de um ambiente gratuito", () => {
 
   it("um ambiente completo não tem limite", async () => {
     expect(await importar(linhas(130, CASA))).toMatchObject({ imported: 130 });
+  });
+});
+
+describe("um ficheiro que não se lê nunca desaparece calado", () => {
+  const prever = (files: File[]) =>
+    buildImportPreview({
+      files,
+      source: "banco",
+      targets: [ambiente(CASA, "Casa")],
+      defaultSpaceId: CASA,
+    });
+
+  it("uma folha recusada diz o motivo, e não culpa as colunas", async () => {
+    const XLSX = await import("xlsx");
+    const ws = XLSX.utils.aoa_to_sheet([["Data"]]);
+    XLSX.utils.sheet_add_aoa(ws, [["fim"]], { origin: "A60000" });
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Folha1");
+    const buf: Buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+    await expect(prever([new File([new Uint8Array(buf)], "grande.xlsx")])).rejects.toThrow(
+      /grande\.xlsx.*60 000/,
+    );
+  });
+
+  it("com vários ficheiros, o que falhou vem dito pelo nome", async () => {
+    const bom = new File(
+      ["Data;Descrição;Valor\n02-01-2026;Café;-1,20\n03-01-2026;Pão;-2,30\n"],
+      "bom.csv",
+    );
+    const p = await prever([bom, new File(["nada que se leia"], "estranho.csv")]);
+    expect(p.rowCount).toBe(2);
+    expect(p.failedFiles).toEqual(["estranho.csv"]);
   });
 });

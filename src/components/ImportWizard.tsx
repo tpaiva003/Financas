@@ -627,6 +627,13 @@ function PreviewStep({
         <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.04em] text-fg-faint">
           {preview.mappingLabel}
         </p>
+        {preview.failedFiles.length > 0 ? (
+          <p role="alert" className="mt-2 text-sm text-debt">
+            {preview.failedFiles.length === 1 ? "Este ficheiro não foi lido" : "Estes ficheiros não foram lidos"}{" "}
+            e não entra nada dele{preview.failedFiles.length === 1 ? "" : "s"} nesta importação:{" "}
+            {preview.failedFiles.join(", ")}. Tenta importar cada um à parte.
+          </p>
+        ) : null}
         {preview.knownTemplate ? (
           <p className="mt-2 text-xs text-credit">
             Formato conhecido: <span className="font-medium">{preview.knownTemplate}</span>. Foi

@@ -3504,3 +3504,16 @@ investimento que já existe.
 
 **Ou cabem todas ou não entra nenhuma, e diz-se quantas cabem.** Gravar as
 primeiras cem era escolher por quem importa quais ficavam de fora.
+
+### Uma folha de cálculo não mexe na app, nem se lê a meio
+
+O `xlsx` do npm não tem correção e não se troca de biblioteca por agora. O que
+passa a ser verificado em cada leitura de Excel:
+
+- **Os objetos de base do JavaScript saem como entraram.** São comparados e
+  repostos à volta da leitura, mesmo que ela rebente, e o ficheiro que lhes mexa
+  é recusado. Ler em arrays não bastava, ao contrário do que o código dizia.
+- **Uma folha com mais de 50 000 linhas é recusada, com o número dito.** Nunca
+  se importam só as primeiras. Uma folha que declare mais linhas do que tem
+  preenchidas também é recusada: o engano possível é pedir para a dividir, e não
+  o de dar por inteiro um extrato cortado.

@@ -11,7 +11,7 @@
  * por conta. Cada um é lido por si, e um que falhe não estraga os outros.
  */
 
-import { readUploadToGrid, MAX_IMPORT_BYTES } from "@/lib/import/read-file";
+import { FicheiroRecusado, readUploadToGrid, MAX_IMPORT_BYTES } from "@/lib/import/read-file";
 import {
   describeTradeMapping,
   detectTradeMapping,
@@ -114,8 +114,11 @@ async function readGrid(file: File): Promise<{ grid: Grid | null; problem: strin
   }
   try {
     return { grid: await readUploadToGrid(file), problem: null };
-  } catch {
-    return { grid: null, problem: "Não consegui ler o ficheiro." };
+  } catch (e) {
+    return {
+      grid: null,
+      problem: e instanceof FicheiroRecusado ? e.message : "Não consegui ler o ficheiro.",
+    };
   }
 }
 

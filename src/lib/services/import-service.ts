@@ -23,7 +23,7 @@ import {
 import type { ColumnMapping, Grid } from "@/lib/import/columns";
 import { EscritaIncertaError } from "@/lib/data/repository";
 import { emBlocos, LINHAS_POR_BLOCO } from "@/lib/import/blocos";
-import { readUploadToGrid, MAX_IMPORT_BYTES } from "@/lib/import/read-file";
+import { FicheiroRecusado, readUploadToGrid, MAX_IMPORT_BYTES } from "@/lib/import/read-file";
 import type {
   ImportCommitPayload,
   ImportCommitRow,
@@ -93,7 +93,9 @@ export async function buildImportPreview(params: {
     let grid;
     try {
       grid = await readUploadToGrid(file);
-    } catch {
+    } catch (e) {
+      // Recusado de propósito: diz-se porquê, em vez de o culpar pelas colunas.
+      if (e instanceof FicheiroRecusado) throw new ImportError(`${file.name}: ${e.message}`);
       failed.push(file.name);
       continue;
     }
