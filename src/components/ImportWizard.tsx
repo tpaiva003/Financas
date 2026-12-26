@@ -9,6 +9,7 @@ import {
   type ImportPreviewState,
 } from "@/app/(app)/actions/importacao";
 import type { ActionState } from "@/app/(app)/actions/_tipos";
+import { CampoFicheiro } from "@/components/CampoFicheiro";
 import { formatCents } from "@/lib/domain";
 import { findSimilar } from "@/lib/import/similar";
 import {
@@ -98,10 +99,10 @@ export function ImportWizard({
 
         <div>
           <label className="label" htmlFor="imp-file">Ficheiro</label>
-          <input
+          <CampoFicheiro
             id="imp-file"
             name="file"
-            type="file"
+            seNaoCouber="Exporta do banco um período mais curto, ou em Excel ou CSV em vez de PDF."
             required
             multiple
             accept=".xlsx,.xls,.csv,.txt,.tsv,.pdf"

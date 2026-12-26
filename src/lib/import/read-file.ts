@@ -16,8 +16,6 @@ import type { Range, WorkSheet } from "xlsx";
 import type { Grid } from "./columns";
 import { universoLinesToGrid } from "./pdf-universo";
 
-export const MAX_IMPORT_BYTES = 8 * 1024 * 1024; // 8 MB
-
 /** Linhas por folha de cálculo. Décadas de extratos cabem aqui. */
 export const MAX_IMPORT_ROWS = 50_000;
 

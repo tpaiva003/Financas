@@ -3517,3 +3517,30 @@ passa a ser verificado em cada leitura de Excel:
   se importam só as primeiras. Uma folha que declare mais linhas do que tem
   preenchidas também é recusada: o engano possível é pedir para a dividir, e não
   o de dar por inteiro um extrato cortado.
+
+### O cabeçalho dizia `noindex` às páginas que o sitemap anunciava
+
+O `X-Robots-Tag: noindex, nofollow` do `next.config.mjs` ia em todas as rotas,
+landing incluída, e anulava o SEO de agosto: um cabeçalho vale tanto como a
+meta. Há agora uma lista só (`lib/paginas-indexaveis.mjs`) de onde saem o sitemap
+e a exceção ao cabeçalho. Tudo o resto leva `noindex` por omissão, incluindo o
+`/login`, o `/recuperar`, as páginas de token e a API: uma rota nova nasce
+escondida. `seo.test.ts` cruza as duas coisas com todas as rotas que existem.
+
+### Um limite de envio só, e a fotografia reduz-se antes de sair
+
+A app prometia 8 MB (recibos, extratos) e 15 MB (contratos), e a Vercel recusa
+qualquer pedido acima de ~4,5 MB antes de o código correr: a pessoa via o ecrã
+de erro e perdia o formulário. O limite passa a 4 MB **por envio**, num sítio só
+(`lib/limites-envio.mjs`), e o campo di-lo antes de enviar.
+
+- **O 1 MB das server actions não era o que cortava.** No Next 14.2 esse limite
+  só mede os campos de texto de um formulário com ficheiros. O `bodySizeLimit`
+  fica definido na mesma: a confirmação de um extrato é um campo de texto.
+- **A fotografia do recibo reduz-se no browser**, por área (~5 megapíxeis) e não
+  pelo lado maior, para um talão comprido continuar a ler-se. Se o browser não a
+  souber abrir (HEIC fora do Safari), segue o original, se couber.
+- **O contrato baixa de 15 para 4 MB.** Só se lê o texto, e um PDF desse tamanho
+  é quase sempre digitalizado, sem texto. Se fizer falta, o caminho é o dos
+  anexos: URL assinado para o Storage, ler no servidor e apagar a seguir, o que
+  obriga a rever a promessa de que o contrato não fica guardado em lado nenhum.

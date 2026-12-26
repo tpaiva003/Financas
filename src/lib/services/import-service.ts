@@ -23,7 +23,8 @@ import {
 import type { ColumnMapping, Grid } from "@/lib/import/columns";
 import { EscritaIncertaError } from "@/lib/data/repository";
 import { emBlocos, LINHAS_POR_BLOCO } from "@/lib/import/blocos";
-import { FicheiroRecusado, readUploadToGrid, MAX_IMPORT_BYTES } from "@/lib/import/read-file";
+import { FicheiroRecusado, readUploadToGrid } from "@/lib/import/read-file";
+import { naoCabeNoEnvio } from "@/lib/limites-envio.mjs";
 import type {
   ImportCommitPayload,
   ImportCommitRow,
@@ -68,9 +69,8 @@ export async function buildImportPreview(params: {
 
   const usable = files.filter((f) => f && f.size > 0);
   if (usable.length === 0) throw new ImportError("Escolhe pelo menos um ficheiro.");
-  if (usable.some((f) => f.size > MAX_IMPORT_BYTES)) {
-    throw new ImportError("Há um ficheiro demasiado grande (máximo 8 MB por ficheiro).");
-  }
+  const grande = naoCabeNoEnvio(usable);
+  if (grande) throw new ImportError(grande);
 
   const transactions: NormalizedTransaction[] = [];
   /**

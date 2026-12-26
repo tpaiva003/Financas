@@ -17,9 +17,8 @@ import { parseDate } from "./columns";
 import type { ImportCommitPayload } from "./types";
 
 /**
- * Linhas por importação. Uma confirmação cabe em 1 MB, que é o limite do
- * servidor, e isso dá menos de metade disto: nenhum ficheiro que hoje passe
- * fica de fora.
+ * Linhas por importação. Um envio leva mais do que isto (ver `limites-envio`),
+ * mas 10 000 movimentos são anos de extratos, e acima diz-se para dividir.
  */
 export const MAX_LINHAS = 10_000;
 /** Dez mil milhões de euros. Acima disto a coluna lida não era a do valor. */

@@ -5,6 +5,7 @@ import { useFormState, useFormStatus } from "react-dom";
 import { updateExpenseAction, deleteExpenseAction } from "@/app/(app)/actions/despesas";
 import type { ActionState } from "@/app/(app)/actions/_tipos";
 import { ehEntrada, palavrasDoMontante } from "@/lib/domain";
+import { CampoFicheiro } from "@/components/CampoFicheiro";
 import { QuotaLida } from "@/components/QuotaLida";
 import { parseMoneyToCents } from "@/lib/money-input";
 import type { Category } from "@/lib/data";
@@ -143,16 +144,16 @@ export function EditExpenseForm({
                 </a>
               ) : null}
             </div>
-            <input
+            <CampoFicheiro
               id="receipt"
               name="receipt"
-              type="file"
+              fotografia
               accept="image/*,application/pdf"
               className="block w-full text-sm text-fg-muted file:mr-3 file:rounded-lg file:border-0 file:bg-panel2 file:px-3 file:py-2 file:text-sm file:text-fg hover:file:bg-panel2/70"
             />
-            <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.06em] text-fg-faint">
-              {hasReceipt ? "Anexar substitui o atual" : "Foto ou PDF, opcional"}
-            </p>
+            {hasReceipt ? (
+              <p className="mt-1 text-xs text-fg-faint">Anexar outro substitui o atual.</p>
+            ) : null}
           </div>
         </div>
 
