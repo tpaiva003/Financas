@@ -3446,3 +3446,12 @@ dentro do razoável, tipos conhecidos e até dez mil linhas.
 passam o que os leitores produzem por esta porta. Um texto comprido corta-se, e
 um formato estragado ignora-se, porque guardá-lo é um extra. Um valor errado
 recusa a importação toda e diz qual é a linha, para se poder desligar essa.
+
+### A categoria de uma linha importada é do ambiente para onde ela vai
+
+Confirma-se contra as categorias de cada ambiente de destino (as dele e as
+padrão), lidas uma vez por ambiente. No formulário de uma despesa uma categoria
+que não serve recusa-se; **aqui a despesa entra sem categoria, e a app diz
+quantas ficaram assim**. É diferente porque uma categoria pode ser apagada entre
+a revisão e a confirmação, e recusar por isso prendia o ficheiro inteiro. Uma
+despesa sem categoria corrige-se num toque e não mexe no saldo.

@@ -244,3 +244,51 @@ describe("importação em blocos", () => {
     expect(r).toMatchObject({ imported: 120, faltam: 0, falhou: false });
   });
 });
+
+describe("a categoria de cada linha", () => {
+  const criar = (spaceId: string, name: string) =>
+    repo.createCategory({ spaceId, name, color: "#000000" });
+
+  it("vale a do ambiente para onde a linha vai, e as padrão", async () => {
+    const [padrao] = await repo.listCategories();
+    const daCasa = await criar(CASA, "Obras");
+    const dasFerias = await criar(FERIAS, "Hotel");
+    const espia = vi.spyOn(repo, "listCategories");
+
+    const r = await importar([
+      { ...linhas(1, CASA, "a")[0]!, categoryId: daCasa.id },
+      { ...linhas(1, CASA, "b")[0]!, categoryId: padrao!.id },
+      // A categoria existe, mas é de outro ambiente da mesma pessoa.
+      { ...linhas(1, CASA, "c")[0]!, categoryId: dasFerias.id },
+      { ...linhas(1, FERIAS, "d")[0]!, categoryId: dasFerias.id },
+      { ...linhas(1, FERIAS, "e")[0]!, categoryId: daCasa.id },
+    ]);
+
+    expect(r).toMatchObject({ imported: 5, semCategoria: 2, falhou: false });
+    const categoria = async (spaceId: string) =>
+      Object.fromEntries((await gravadas(spaceId)).map((e) => [e.uid, e.categoryId]));
+    expect(await categoria(CASA)).toEqual({ "a-0": daCasa.id, "b-0": padrao!.id, "c-0": null });
+    expect(await categoria(FERIAS)).toEqual({ "d-0": dasFerias.id, "e-0": null });
+    // Uma leitura por ambiente, e não uma por linha.
+    expect(espia).toHaveBeenCalledTimes(2);
+  });
+
+  it("uma categoria apagada entretanto não prende o ficheiro, e diz-se", async () => {
+    const cat = await criar(CASA, "Obras");
+    const rows = linhas(3, CASA).map((l) => ({ ...l, categoryId: cat.id }));
+    await repo.deleteCategory(cat.id, CASA);
+
+    const r = await importar(rows);
+    expect(r).toMatchObject({ imported: 3, semCategoria: 3, falhou: false });
+    expect(descreverImportacao(r)).toContain("3 ficaram sem categoria");
+    // Repetir não volta a falar delas: já lá estavam.
+    expect(await importar(rows)).toMatchObject({ imported: 0, semCategoria: 0 });
+  });
+
+  it("sem conseguir ler as categorias, não grava nada", async () => {
+    vi.spyOn(repo, "listCategories").mockRejectedValueOnce(new Error("sem ligação"));
+    const r = await importar(linhas(2, CASA).map((l) => ({ ...l, categoryId: "cat_x" })));
+    expect(r).toMatchObject({ imported: 0, faltam: 2, falhou: true });
+    expect(await gravadas(CASA)).toHaveLength(0);
+  });
+});

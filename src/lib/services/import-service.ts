@@ -26,6 +26,7 @@ import { emBlocos, LINHAS_POR_BLOCO } from "@/lib/import/blocos";
 import { readUploadToGrid, MAX_IMPORT_BYTES } from "@/lib/import/read-file";
 import type {
   ImportCommitPayload,
+  ImportCommitRow,
   ImportPreview,
   ImportPreviewRow,
   ImportSpaceInfo,
@@ -287,6 +288,8 @@ export interface ImportResult {
   faltam: number;
   /** Do bloco em que a ligação caiu sem se conseguir saber se entrou. */
   porConfirmar: number;
+  /** Entraram, mas sem a categoria escolhida: não é (ou já não é) do ambiente. */
+  semCategoria: number;
   falhou: boolean;
 }
 
@@ -363,12 +366,16 @@ export async function commitImport(params: {
     repetidas: 0,
     faltam: rows.length,
     porConfirmar: 0,
+    semCategoria: 0,
     falhou: false,
   };
 
   // Antes de gravar seja o que for, vê-se o que já lá está em cada ambiente. É
   // o que permite dizer quantas faltam sem contar as que nunca iam entrar.
   const novasPorAmbiente = new Map<string, typeof rows>();
+  // As categorias que cada ambiente aceita: as suas e as padrão. A chave
+  // estrangeira só confirma que a categoria existe algures.
+  const categorias = new Map<string, Set<string>>();
   try {
     for (const [spaceId, spaceRows] of grouped) {
       const vistos = new Set((await repo.listExpenseUids(spaceId)).map((e) => e.uid));
@@ -378,6 +385,9 @@ export async function commitImport(params: {
         return true;
       });
       novasPorAmbiente.set(spaceId, novas);
+      if (novas.some((r) => r.categoryId)) {
+        categorias.set(spaceId, new Set((await repo.listCategories(spaceId)).map((c) => c.id)));
+      }
     }
   } catch {
     return { ...resultado, falhou: true };
@@ -408,6 +418,14 @@ export async function commitImport(params: {
     // Data da transação mais recente que entrou: é daqui que sai o "importar
     // desde" da próxima vez, sem ter de varrer o histórico todo.
     let lastTransactionDate: string | null = null;
+
+    /**
+     * Uma categoria que não serve cai, e a despesa entra sem ela. Recusar
+     * prendia o ficheiro: quem apagasse a categoria a meio ficava a repetir uma
+     * importação que nunca mais passava.
+     */
+    const categoriaDe = (row: ImportCommitRow) =>
+      row.categoryId && categorias.get(spaceId)?.has(row.categoryId) ? row.categoryId : null;
 
     const contagens = () => ({
       importedCount: entraram,
@@ -457,7 +475,7 @@ export async function commitImport(params: {
               amountCents: row.amountCents,
               currency: "EUR",
               transactionDate: row.transactionDate,
-              categoryId: row.categoryId || null,
+              categoryId: categoriaDe(row),
               payerId,
               kind,
               split: kind === "personal" ? { type: "EQUAL" } : split,
@@ -479,7 +497,9 @@ export async function commitImport(params: {
         resultado.faltam -= bloco.length;
         const entrou = new Set(criadas);
         for (const row of bloco) {
-          if (entrou.has(row.uid)) lastTransactionDate = row.transactionDate;
+          if (!entrou.has(row.uid)) continue;
+          lastTransactionDate = row.transactionDate;
+          if (row.categoryId && !categoriaDe(row)) resultado.semCategoria += 1;
         }
       } catch (e) {
         resultado.falhou = true;
@@ -518,9 +538,16 @@ export function descreverImportacao(r: ImportResult): string {
         ? " 1 já estava registada e não entrou outra vez."
         : ` ${r.repetidas} já estavam registadas e não entraram outra vez.`;
 
+  const semCategoria =
+    r.semCategoria === 0
+      ? ""
+      : r.semCategoria === 1
+        ? " 1 ficou sem categoria, porque a escolhida não existe nesse ambiente."
+        : ` ${r.semCategoria} ficaram sem categoria, porque a escolhida não existe nesse ambiente.`;
+
   if (!r.falhou) {
     if (r.imported === 0) return `Nada de novo para importar.${jaLa}`;
-    return `${r.imported} despesa(s) importada(s): ${detalhe}.${jaLa}`;
+    return `${r.imported} despesa(s) importada(s): ${detalhe}.${jaLa}${semCategoria}`;
   }
 
   const partes = [
@@ -536,7 +563,7 @@ export function descreverImportacao(r: ImportResult): string {
     );
   }
   if (r.faltam > 0) partes.push(r.faltam === 1 ? "Falta 1." : `Faltam ${r.faltam}.`);
-  return `${partes.join(" ")}${jaLa} Podes importar outra vez, aqui ou com o mesmo ficheiro: só entra o que falta e nada fica repetido.`;
+  return `${partes.join(" ")}${jaLa}${semCategoria} Podes importar outra vez, aqui ou com o mesmo ficheiro: só entra o que falta e nada fica repetido.`;
 }
 
 function buildImportSplit(payload: ImportCommitPayload, memberIds: string[]): Split {
