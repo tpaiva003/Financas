@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { addMemberAction, type ActionState } from "@/app/(app)/actions";
+import { addMemberAction } from "@/app/(app)/actions/participantes";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 
 const initial: ActionState = {};
 

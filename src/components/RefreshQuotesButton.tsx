@@ -1,8 +1,8 @@
 "use client";
 
 import { useFormState, useFormStatus } from "react-dom";
-import { refreshAllQuotesAction } from "@/app/(app)/actions";
-import type { ActionState } from "@/app/(app)/actions";
+import { refreshAllQuotesAction } from "@/app/(app)/actions/cotacoes";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 
 const vazio: ActionState = {};
 

@@ -15,7 +15,8 @@
  */
 
 import { useFormState, useFormStatus } from "react-dom";
-import { confirmarSplitAction, type ActionState } from "@/app/(app)/actions";
+import { confirmarSplitAction } from "@/app/(app)/actions/movimentos";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 
 const vazio: ActionState = {};
 

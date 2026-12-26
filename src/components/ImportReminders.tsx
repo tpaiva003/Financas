@@ -1,7 +1,7 @@
 import {
   saveImportReminderAction,
   deleteImportReminderAction,
-} from "@/app/(app)/actions";
+} from "@/app/(app)/actions/importacao";
 import { FREQUENCY_LABELS, type ReminderState } from "@/lib/domain";
 import { IMPORT_SOURCES } from "@/lib/import/types";
 import type { SpaceReminders } from "@/lib/services/reminder-service";

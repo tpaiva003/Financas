@@ -5,9 +5,9 @@ import { useFormState, useFormStatus } from "react-dom";
 import {
   createExpenseAction,
   previewReceiptAction,
-  type ActionState,
   type ReciboPreviewState,
-} from "@/app/(app)/actions";
+} from "@/app/(app)/actions/despesas";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import { CategoryCombobox } from "@/components/CategoryCombobox";
 import { ehEntrada, palavrasDoMontante } from "@/lib/domain";
 import { QuotaLida } from "@/components/QuotaLida";

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { createRecurringAction, type ActionState } from "@/app/(app)/actions";
+import { createRecurringAction } from "@/app/(app)/actions/recorrentes";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import { formatCents } from "@/lib/domain";
 import { parseMoneyToCents } from "@/lib/money-input";
 import type { Category } from "@/lib/data";

@@ -151,7 +151,7 @@ describe("quem convida já não cria contas (leitura do código)", () => {
   // O teste diferencial deste commit: contra o código antigo — em que dar
   // acesso criava logo a conta pela mão de quem convidava — isto falha.
   const fonte = readFileSync(
-    join(process.cwd(), "src", "app", "(app)", "actions.ts"),
+    join(process.cwd(), "src", "app", "(app)", "actions", "participantes.ts"),
     "utf8",
   );
 

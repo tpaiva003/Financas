@@ -26,13 +26,9 @@ import { AssetAttachments } from "@/components/AssetAttachments";
 import { SplitSugerido } from "@/components/SplitSugerido";
 import { SplitManual } from "@/components/SplitManual";
 import { RemoverInvestimento } from "@/components/RemoverInvestimento";
-import {
-  deleteAssetTradeAction,
-  fetchAssetQuoteAction,
-  updateAssetPriceAction,
-  updateAssetSymbolAction,
-  apagarSplitAction,
-} from "@/app/(app)/actions";
+import { deleteAssetTradeAction, apagarSplitAction } from "@/app/(app)/actions/movimentos";
+import { fetchAssetQuoteAction, updateAssetSymbolAction } from "@/app/(app)/actions/cotacoes";
+import { updateAssetPriceAction } from "@/app/(app)/actions/patrimonio";
 import { lerFrescura } from "@/lib/services/quotes-service";
 import { getAssetTwr } from "@/lib/services/asset-twr";
 import { tickerSuggestAvailable } from "@/lib/services/ticker-suggest";

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { updateExpenseAction, deleteExpenseAction, type ActionState } from "@/app/(app)/actions";
+import { updateExpenseAction, deleteExpenseAction } from "@/app/(app)/actions/despesas";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import { ehEntrada, palavrasDoMontante } from "@/lib/domain";
 import { QuotaLida } from "@/components/QuotaLida";
 import { parseMoneyToCents } from "@/lib/money-input";

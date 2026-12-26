@@ -86,7 +86,7 @@ async function readXlsx(buf: Buffer): Promise<Grid> {
   // Import dinâmico, como o pdf-parse logo abaixo e pela mesma razão: são
   // 7,3 MB que só interessam a quem carregou mesmo uma folha de cálculo. Com
   // o import estático, todas as rotas que alcançavam este módulo (via
-  // actions.ts) pagavam-no no arranque a frio.
+  // actions/importacao.ts) pagavam-no no arranque a frio.
   const XLSX = await import("xlsx");
   const wb = XLSX.read(buf, { type: "buffer", cellDates: true, raw: true });
   const sheetName = wb.SheetNames[0];

@@ -11,7 +11,7 @@ import {
   markMessageReadAction,
   archiveMessageAction,
   setMessageNotesAction,
-} from "@/app/(app)/actions";
+} from "@/app/(app)/actions/mensagens";
 
 export const metadata = { title: "Mensagens · Rachar" };
 export const dynamic = "force-dynamic";

@@ -1,7 +1,8 @@
 "use client";
 
 import { useFormState, useFormStatus } from "react-dom";
-import { renameSpaceAction, type ActionState } from "@/app/(app)/actions";
+import { renameSpaceAction } from "@/app/(app)/actions/ambientes";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 
 const empty: ActionState = {};
 

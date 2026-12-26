@@ -7,7 +7,7 @@ import {
   settleAndPayAction,
   carryBalanceAction,
   reopenPeriodAction,
-} from "@/app/(app)/actions";
+} from "@/app/(app)/actions/acertos";
 
 export function ClosePeriodPanel({
   hasBalance,

@@ -11,7 +11,7 @@
  * pelo saldo ou pelo património tem de o ver na mesma.
  */
 
-import { reativarAmbienteAction } from "@/app/(app)/actions";
+import { reativarAmbienteAction } from "@/app/(app)/actions/ambientes";
 
 export function AvisoCongelado({ podeReativar }: { podeReativar: boolean }) {
   return (

@@ -9,8 +9,8 @@ import {
   revokeSubmitterAction,
   cancelMemberInviteAction,
   linkMemberAccountAction,
-  type ActionState,
-} from "@/app/(app)/actions";
+} from "@/app/(app)/actions/participantes";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 
 interface MemberOpt {
   id: string;

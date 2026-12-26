@@ -17,7 +17,8 @@
 
 import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { responderPedidoAction, type ActionState } from "@/app/(app)/actions";
+import { responderPedidoAction } from "@/app/(app)/actions/ajuda";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import { TICKET_STATUSES, TICKET_STATUS_LABELS, type TicketStatus } from "@/lib/domain";
 
 const vazio: ActionState = {};

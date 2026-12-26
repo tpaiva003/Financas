@@ -14,11 +14,9 @@
  */
 
 import { useFormState, useFormStatus } from "react-dom";
-import {
-  descobrirMarcasAction,
-  descobrirMarcasFunilAction,
-  type ActionState,
-} from "@/app/(app)/actions";
+import { descobrirMarcasAction } from "@/app/(app)/actions/mercado";
+import { descobrirMarcasFunilAction } from "@/app/(app)/actions/avaliacoes";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 
 const vazio: ActionState = {};
 

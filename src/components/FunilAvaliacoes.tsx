@@ -30,8 +30,8 @@ import {
   apagarAvaliacaoAction,
   editarAvaliacaoAction,
   mudarEtapaAvaliacaoAction,
-  type ActionState,
-} from "@/app/(app)/actions";
+} from "@/app/(app)/actions/avaliacoes";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import { AvaliacaoAnexos, type AnexoAvaliacaoView } from "./AvaliacaoAnexos";
 
 const vazio: ActionState = {};

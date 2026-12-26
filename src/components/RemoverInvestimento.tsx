@@ -18,7 +18,8 @@
  */
 
 import { useFormState, useFormStatus } from "react-dom";
-import { removerInvestimentoAction, type ActionState } from "@/app/(app)/actions";
+import { removerInvestimentoAction } from "@/app/(app)/actions/patrimonio";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 
 const vazio: ActionState = {};
 

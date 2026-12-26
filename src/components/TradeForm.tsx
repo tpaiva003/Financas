@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { addAssetTradeAction, type ActionState } from "@/app/(app)/actions";
+import { addAssetTradeAction } from "@/app/(app)/actions/movimentos";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import {
   FX_CURRENCIES,
   TRADE_KIND_LABELS,

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { inviteUserAction, type ActionState } from "@/app/(app)/actions";
+import { inviteUserAction } from "@/app/(app)/actions/conta";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 
 const empty: ActionState = {};
 

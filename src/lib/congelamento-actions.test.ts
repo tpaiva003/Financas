@@ -20,9 +20,11 @@
 
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 const RAIZ = join(process.cwd(), "src", "app");
+/** Onde estão quase todas as escritas da app, uma área por ficheiro. */
+const PASTA_ACTIONS = join(RAIZ, "(app)", "actions");
 
 /**
  * Actions que não precisam de guarda, cada uma com o motivo.
@@ -122,6 +124,32 @@ describe("guarda de congelamento nas server actions", () => {
     // Se um dia a deteção partir, este teste passa a não testar nada e ninguém
     // dá por isso: o resto do ficheiro ficaria a percorrer uma lista vazia.
     expect(ficheiros.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("a pasta das actions é percorrida inteira, e não vem vazia", () => {
+    // Um ficheiro novo entra sozinho na verificação. O que podia escapar era um
+    // sem `"use server"` no topo, que o percurso salta: só os `_` o podem ser.
+    const naPasta = readdirSync(PASTA_ACTIONS).filter(
+      (n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n),
+    );
+    const areas = naPasta.filter((n) => !n.startsWith("_"));
+    expect(areas.length).toBeGreaterThan(0);
+
+    const percorridos = ficheiros
+      .filter((c) => c.startsWith(PASTA_ACTIONS + "/"))
+      .map((c) => basename(c));
+    expect(percorridos.sort()).toEqual(areas.sort());
+
+    for (const nome of areas) {
+      const texto = readFileSync(join(PASTA_ACTIONS, nome), "utf8");
+      expect(actionsDe(texto).length, `${nome} sem actions`).toBeGreaterThan(0);
+      // Só esta forma é lida lá em cima: um `export const x = async () => …`
+      // seria um endereço público que ninguém verificava.
+      const outras = texto
+        .split("\n")
+        .filter((l) => /^export (?!async function \w|interface |type )/.test(l));
+      expect(outras, nome).toEqual([]);
+    }
   });
 
   it("todas as actions que escrevem olham para o congelamento", () => {

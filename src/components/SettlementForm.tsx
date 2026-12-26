@@ -1,7 +1,8 @@
 "use client";
 
 import { useFormState, useFormStatus } from "react-dom";
-import { createSettlementAction, type ActionState } from "@/app/(app)/actions";
+import { createSettlementAction } from "@/app/(app)/actions/acertos";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 
 interface MemberOpt {
   id: string;

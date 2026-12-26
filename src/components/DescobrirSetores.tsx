@@ -14,7 +14,8 @@
  */
 
 import { useFormState, useFormStatus } from "react-dom";
-import { descobrirSetoresAction, type ActionState } from "@/app/(app)/actions";
+import { descobrirSetoresAction } from "@/app/(app)/actions/mercado";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 
 const vazio: ActionState = {};
 

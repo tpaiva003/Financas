@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { saveIncomeAction, type ActionState } from "@/app/(app)/actions";
+import { saveIncomeAction } from "@/app/(app)/actions/rendimentos";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import {
   INCOME_KIND_LABELS,
   TAXA_SEGURANCA_SOCIAL_PCT,

@@ -1,0 +1,132 @@
+/**
+ * Os ajudantes que mais do que uma área das Server Actions usa.
+ *
+ * **Este ficheiro não tem `"use server"`, e não pode passar a ter.** Tudo o que
+ * um ficheiro `"use server"` exporta fica a ser um endereço público que
+ * qualquer pessoa pode chamar; aqui só vivem ajudantes, que confiam em quem os
+ * chama ter já verificado a sessão e o ambiente. Só corre no servidor: um
+ * componente de cliente não o importa.
+ */
+
+import { normalizeAmount } from "@/lib/form-helpers";
+import { getRepository } from "@/lib/data";
+import { captureNetWorthSnapshot } from "@/lib/services/networth-history-service";
+import {
+  validateSplit,
+  type Split,
+  checkLimit,
+  type SpacePlan,
+  buildNetWorth,
+  derivePosition,
+} from "@/lib/domain";
+
+interface SplitChoice {
+  kind: "shared" | "personal";
+  splitType: "EQUAL" | "PERCENT" | "SOLE";
+  percentA?: number;
+  soleMemberId?: string;
+}
+
+/** Constrói a divisão a partir dos dados do formulário. */
+export function buildSplit(
+  data: SplitChoice,
+  memberIds: string[],
+  amountCents: number,
+): { split: Split } | { error: string } {
+  if (data.kind !== "shared") return { split: { type: "EQUAL" } };
+
+  if (data.splitType === "SOLE") {
+    const sole = data.soleMemberId ?? "";
+    if (!memberIds.includes(sole)) return { error: "Escolhe de quem é a despesa." };
+    const weights: Record<string, number> = {};
+    for (const id of memberIds) weights[id] = id === sole ? 100 : 0;
+    return { split: { type: "PERCENT", weights } };
+  }
+
+  if (data.splitType === "PERCENT" && memberIds.length === 2) {
+    const pa = data.percentA ?? 50;
+    const split: Split = { type: "PERCENT", weights: { [memberIds[0]!]: pa, [memberIds[1]!]: 100 - pa } };
+    const v = validateSplit(split, memberIds, amountCents);
+    if (!v.ok) return { error: v.error ?? "Divisão inválida." };
+    return { split };
+  }
+
+  return { split: { type: "EQUAL" } };
+}
+
+/**
+ * O ambiente ainda tem espaço para mais um?
+ *
+ * Existe porque o registo é aberto: sem tectos, a app passava a ser alojamento
+ * gratuito de dados financeiros de desconhecidos, com o custo e as obrigações de
+ * RGPD que isso traz. Os ambientes de quem foi convidado à mão são `full` e nunca
+ * passam por aqui.
+ *
+ * Devolve a mensagem a mostrar quando não cabe, e `null` quando cabe. **Nunca
+ * apaga nada**: um tecto impede de criar mais, não faz desaparecer o que já lá
+ * está.
+ */
+export async function semEspaco(
+  spaceId: string,
+  plan: SpacePlan | undefined,
+  kind: "expenses" | "assets" | "members",
+): Promise<string | null> {
+  if ((plan ?? "free") === "full") return null;
+  /**
+   * **Um erro na contagem fecha, não abre.** O `catch(() => 0)` transformava
+   * um soluço da base de dados em "este ambiente está vazio" e desligava o
+   * tecto do plano free exatamente no pedido em que menos se sabia o estado.
+   * A mensagem é de tentativa falhada e não a do limite: dizer "atingiste o
+   * tecto" a quem não atingiu era mentir com ar de regra.
+   */
+  let atuais: number;
+  try {
+    atuais = await getRepository().countInSpace(spaceId, kind);
+  } catch {
+    return "Não deu para confirmar o espaço disponível. Tenta outra vez.";
+  }
+  const check = checkLimit(kind, atuais, "free");
+  return check.allowed ? null : check.message;
+}
+
+/** Número europeu ("1.234,56") para número simples. Null se vazio. */
+export function parseNumber(raw: unknown): number | null {
+  const s = String(normalizeAmount(String(raw ?? "")) ?? "").trim();
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Gravar a fotografia do património depois de um movimento.
+ *
+ * **Porquê aqui e não só na visita.** A fotografia é uma por dia. Se só se
+ * gravasse ao abrir o `/patrimonio`, o gráfico tinha a resolução das visitas e
+ * não a dos movimentos: registar uma compra e não abrir a página deixava o dia
+ * de fora, e o salto aparecia depois todo junto no dia em que se abrisse.
+ *
+ * É idempotente — o mesmo dia é sempre a mesma linha — e falha calada: ninguém
+ * fica sem registar um movimento porque a fotografia não deu.
+ */
+export async function fotografarDepoisDoMovimento(spaceId: string): Promise<void> {
+  try {
+    const repo = getRepository();
+    const [stored, trades] = await Promise.all([
+      repo.listAssets(spaceId),
+      repo.listAssetTrades(spaceId),
+    ]);
+    const porAtivo = new Map<string, typeof trades>();
+    for (const t of trades) porAtivo.set(t.assetId, [...(porAtivo.get(t.assetId) ?? []), t]);
+    const assets = stored.map((a) => {
+      const d = derivePosition(a, porAtivo.get(a.id) ?? []);
+      return d.derived ? { ...a, quantity: d.quantity, unitCostCents: d.unitCostCents } : a;
+    });
+    await captureNetWorthSnapshot(
+      spaceId,
+      buildNetWorth(assets),
+      new Date().toISOString().slice(0, 10),
+    );
+  } catch {
+    // Ver o cabeçalho.
+  }
+}

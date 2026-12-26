@@ -21,7 +21,8 @@
 
 import { useEffect, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { criarMovimentosEmFaltaAction, type ActionState } from "@/app/(app)/actions";
+import { criarMovimentosEmFaltaAction } from "@/app/(app)/actions/movimentos";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import { formatCents } from "@/lib/domain";
 import { Modal } from "./Modal";
 

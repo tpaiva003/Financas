@@ -25,7 +25,7 @@ import {
   lookupPropertyPriceAction,
   type InePriceIndice,
   type InePriceOption,
-} from "@/app/(app)/actions";
+} from "@/app/(app)/actions/credito";
 import {
   custoTotalImovel,
   estimatedPropertyCents,

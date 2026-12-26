@@ -6,9 +6,9 @@ import {
   previewImportAction,
   commitImportAction,
   reportMissingBankAction,
-  type ActionState,
   type ImportPreviewState,
-} from "@/app/(app)/actions";
+} from "@/app/(app)/actions/importacao";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import { formatCents } from "@/lib/domain";
 import { findSimilar } from "@/lib/import/similar";
 import {

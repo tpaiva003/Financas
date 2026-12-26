@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Onboarding } from "@/lib/domain";
-import { dismissOnboardingAction } from "@/app/(app)/actions";
+import { dismissOnboardingAction } from "@/app/(app)/actions/conta";
 
 /**
  * Primeiros passos, no ecrã principal.

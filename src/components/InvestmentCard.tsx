@@ -21,7 +21,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { formatCents, monogramFor } from "@/lib/domain";
-import { moverAtivoAction } from "@/app/(app)/actions";
+import { moverAtivoAction } from "@/app/(app)/actions/patrimonio";
 import { QuickTradeForm } from "./QuickTradeForm";
 
 export interface InvestmentCardData {

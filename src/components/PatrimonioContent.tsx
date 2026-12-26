@@ -59,10 +59,10 @@ import { AssetForm } from "@/components/AssetForm";
 import { AssetAttachments, type AnexoView } from "@/components/AssetAttachments";
 import {
   deleteAssetAction,
-  fetchAssetQuoteAction,
   moverAtivoAction,
   updateAssetPriceAction,
-} from "@/app/(app)/actions";
+} from "@/app/(app)/actions/patrimonio";
+import { fetchAssetQuoteAction } from "@/app/(app)/actions/cotacoes";
 import { InvestmentGrid } from "@/components/InvestmentGrid";
 import { RefreshQuotesButton } from "@/components/RefreshQuotesButton";
 import { DescobrirMarcas } from "@/components/DescobrirMarcas";

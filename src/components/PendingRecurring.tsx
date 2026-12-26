@@ -1,7 +1,8 @@
 "use client";
 
 import { useFormState, useFormStatus } from "react-dom";
-import { confirmRecurringExpenseAction, type ActionState } from "@/app/(app)/actions";
+import { confirmRecurringExpenseAction } from "@/app/(app)/actions/recorrentes";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 
 export interface PendingItem {
   id: string;

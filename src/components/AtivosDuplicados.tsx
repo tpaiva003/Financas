@@ -16,7 +16,8 @@
 
 import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { fundirAtivosAction, type ActionState } from "@/app/(app)/actions";
+import { fundirAtivosAction } from "@/app/(app)/actions/patrimonio";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import type { GrupoDuplicado } from "@/lib/domain";
 
 const vazio: ActionState = {};

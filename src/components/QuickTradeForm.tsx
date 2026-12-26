@@ -22,7 +22,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { addAssetTradeAction, type ActionState } from "@/app/(app)/actions";
+import { addAssetTradeAction } from "@/app/(app)/actions/movimentos";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import { formatCents } from "@/lib/domain";
 
 const empty: ActionState = {};

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getSpaceContext } from "@/lib/space";
 import { getRepository } from "@/lib/data";
 import { formatCents } from "@/lib/domain";
-import { approveExpenseAction, rejectExpenseAction } from "@/app/(app)/actions";
+import { approveExpenseAction, rejectExpenseAction } from "@/app/(app)/actions/despesas";
 
 export const metadata = { title: "Aprovações · Rachar" };
 export const dynamic = "force-dynamic";

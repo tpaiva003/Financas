@@ -1,12 +1,12 @@
 /**
  * Os ajudantes que as Server Actions partilham.
  *
- * **Vivem fora do `actions.ts` por uma razão técnica e outra prática.** A
- * técnica: um ficheiro `"use server"` só pode exportar funções assíncronas, por
- * isso um ajudante síncrono partilhado não pode sair de lá — fica preso, e
- * qualquer ficheiro que se separe do `actions.ts` deixa de lhe chegar. A
- * prática: são funções puras sobre texto de formulário e mensagens de erro, sem
- * nada de servidor, e é aqui que se testam sem servidor nenhum à volta.
+ * **Vivem fora dos ficheiros de `actions/` por uma razão técnica e outra
+ * prática.** A técnica: um ficheiro `"use server"` só pode exportar funções
+ * assíncronas, por isso um ajudante síncrono que lá nascesse ficava preso, e as
+ * outras áreas não lhe chegavam. A prática: são funções puras sobre texto de
+ * formulário e mensagens de erro, sem nada de servidor, e é aqui que se testam
+ * sem servidor nenhum à volta.
  */
 
 import { toCents } from "@/lib/domain";

@@ -20,7 +20,8 @@ import {
   quandoPorExtenso,
   type DataAProximar,
 } from "@/lib/domain";
-import { atualizarDatasAction, type ActionState } from "@/app/(app)/actions";
+import { atualizarDatasAction } from "@/app/(app)/actions/mercado";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 
 const vazio: ActionState = {};
 

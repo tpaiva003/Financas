@@ -3302,3 +3302,20 @@ da app a servir e de um Chromium, e não entra no `npm run test`. O que entra é
 num degrau sem mexer nos outros, a aritmética deixa de fechar. Confirmado a
 apanhar o bug original — pus o campo de volta nos 14 px e o teste respondeu
 "de fora r=20 com folga 16 pede 10 lá dentro, e tem 14".
+
+### As actions partidas por área, e onde se põe cada coisa
+
+`src/app/(app)/actions.ts` chegou às 4697 linhas e foi partido por área em
+`src/app/(app)/actions/<area>.ts`. Mudou o sítio, não o comportamento: os corpos
+das funções são os mesmos, carácter a carácter. A regra daqui para a frente:
+
+- **Uma action nova** vai para o ficheiro da sua área, ou para um novo com
+  `"use server"` no topo. Declara-se sempre `export async function`, que é a
+  forma que o teste do congelamento lê; ele percorre a pasta sozinho.
+- **Um ajudante de uma área só** fica no ficheiro dela, **sem `export`**: tudo o
+  que um ficheiro `"use server"` exporta é um endereço público, e um ajudante
+  exportado era uma escrita sem verificação de sessão à vista de qualquer um.
+- **Um ajudante de várias áreas** vai para `actions/_partilhado.ts`, que não tem
+  `"use server"`; se for puro e só tratar texto, para `lib/form-helpers.ts`.
+- **O `ActionState`** vem de `actions/_tipos.ts`, que não importa nada, para os
+  componentes de cliente o usarem sem puxar código de servidor.

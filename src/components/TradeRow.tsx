@@ -19,11 +19,8 @@ import { useState } from "react";
 import { usePrivado } from "./PrivacyToggle";
 import { Modal } from "./Modal";
 import { useFormState, useFormStatus } from "react-dom";
-import {
-  addAssetTradeAction,
-  deleteAssetTradeAction,
-  type ActionState,
-} from "@/app/(app)/actions";
+import { addAssetTradeAction, deleteAssetTradeAction } from "@/app/(app)/actions/movimentos";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import {
   FX_CURRENCIES,
   TRADE_KIND_LABELS,

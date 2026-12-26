@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSpaceContext } from "@/lib/space";
 import { getRepository } from "@/lib/data";
-import { listKnownAccounts } from "@/app/(app)/actions";
+import { listKnownAccounts } from "@/app/(app)/actions/participantes";
 import { AddMemberForm } from "@/components/AddMemberForm";
 import { CategoriesManager } from "@/components/CategoriesManager";
 import { MembersManager } from "@/components/MembersManager";

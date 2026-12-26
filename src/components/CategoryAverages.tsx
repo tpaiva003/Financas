@@ -1,4 +1,4 @@
-import { saveSpendingGoalAction } from "@/app/(app)/actions";
+import { saveSpendingGoalAction } from "@/app/(app)/actions/categorias";
 import { formatCents, type AverageRow, type AveragesResult, type GoalState } from "@/lib/domain";
 
 const GOAL_STYLE: Record<GoalState, string> = {

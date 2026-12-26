@@ -4,7 +4,7 @@ import { getSpaceContext } from "@/lib/space";
 import { getRepository } from "@/lib/data";
 import { ImportWizard } from "@/components/ImportWizard";
 import { ImportReminders } from "@/components/ImportReminders";
-import { undoImportBatchAction } from "@/app/(app)/actions";
+import { undoImportBatchAction } from "@/app/(app)/actions/importacao";
 import { getAllReminders } from "@/lib/services/reminder-service";
 import { IMPORT_SOURCES } from "@/lib/import/types";
 

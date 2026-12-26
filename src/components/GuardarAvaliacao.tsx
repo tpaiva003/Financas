@@ -17,7 +17,8 @@
 
 import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { guardarAvaliacaoAction, type ActionState } from "@/app/(app)/actions";
+import { guardarAvaliacaoAction } from "@/app/(app)/actions/avaliacoes";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import {
   ETAPAS,
   ETAPA_EXPLICACAO,

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { setCurrentSpaceAction } from "@/app/(app)/actions";
+import { setCurrentSpaceAction } from "@/app/(app)/actions/ambientes";
 
 interface SpaceOpt {
   id: string;

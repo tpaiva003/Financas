@@ -16,7 +16,7 @@
 
 import { useEffect, useRef } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { buscarFundamentaisAction, type FundamentaisState } from "@/app/(app)/actions";
+import { buscarFundamentaisAction, type FundamentaisState } from "@/app/(app)/actions/avaliacoes";
 import type { Fundamentais } from "@/lib/domain";
 
 const inicial: FundamentaisState = {};

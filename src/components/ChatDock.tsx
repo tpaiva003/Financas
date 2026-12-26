@@ -23,7 +23,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useFormState, useFormStatus } from "react-dom";
-import { conversarAction, type ConversaState } from "@/app/(app)/actions";
+import { conversarAction, type ConversaState } from "@/app/(app)/actions/conversa";
 
 const vazio: ConversaState = {};
 

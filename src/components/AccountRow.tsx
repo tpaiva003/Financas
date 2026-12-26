@@ -2,11 +2,8 @@
 
 import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import {
-  removeAccountAccessAction,
-  deleteAccountDataAction,
-  type ActionState,
-} from "@/app/(app)/actions";
+import { removeAccountAccessAction, deleteAccountDataAction } from "@/app/(app)/actions/conta";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import type { AppUser } from "@/lib/data";
 
 const empty: ActionState = {};

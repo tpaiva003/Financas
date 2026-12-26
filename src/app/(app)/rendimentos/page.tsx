@@ -10,7 +10,7 @@ import {
   type IncomeKind,
 } from "@/lib/domain";
 import { IncomeForm } from "@/components/IncomeForm";
-import { deleteIncomeAction } from "@/app/(app)/actions";
+import { deleteIncomeAction } from "@/app/(app)/actions/rendimentos";
 
 export const metadata = { title: "Rendimentos · Rachar" };
 export const dynamic = "force-dynamic";

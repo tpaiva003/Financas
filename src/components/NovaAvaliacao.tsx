@@ -15,7 +15,8 @@
 
 import { useEffect, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { criarAvaliacaoAction, type ActionState } from "@/app/(app)/actions";
+import { criarAvaliacaoAction } from "@/app/(app)/actions/avaliacoes";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import { ETAPAS, ETAPA_LABEL } from "@/lib/domain";
 
 const vazio: ActionState = {};

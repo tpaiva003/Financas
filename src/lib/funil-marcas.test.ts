@@ -15,7 +15,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const RAIZ = process.cwd();
-const ACTIONS = readFileSync(join(RAIZ, "src", "app", "(app)", "actions.ts"), "utf8");
+const ACTIONS = readFileSync(
+  join(RAIZ, "src", "app", "(app)", "actions", "avaliacoes.ts"),
+  "utf8",
+);
 
 function corpoDe(nome: string): string {
   const inicio = ACTIONS.indexOf(`export async function ${nome}`);

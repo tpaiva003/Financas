@@ -21,8 +21,8 @@ import {
   confirmarAnexoAvaliacaoAction,
   prepararAnexoAvaliacaoAction,
   resumirAnexosAction,
-  type ActionState,
-} from "@/app/(app)/actions";
+} from "@/app/(app)/actions/anexos";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import { ANEXO_MAX_BYTES, ANEXO_TIPOS } from "@/lib/domain";
 
 export interface AnexoAvaliacaoView {

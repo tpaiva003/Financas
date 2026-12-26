@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { saveAssetAction, type ActionState } from "@/app/(app)/actions";
+import { saveAssetAction } from "@/app/(app)/actions/patrimonio";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import {
   ASSET_KIND_LABELS,
   RATE_KIND_LABELS,

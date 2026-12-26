@@ -14,7 +14,8 @@
  */
 
 import { useFormState, useFormStatus } from "react-dom";
-import { saveAssetAction, type ActionState } from "@/app/(app)/actions";
+import { saveAssetAction } from "@/app/(app)/actions/patrimonio";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 
 const vazio: ActionState = {};
 

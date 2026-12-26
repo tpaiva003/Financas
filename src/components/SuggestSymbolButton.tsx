@@ -22,9 +22,9 @@ import { useFormState, useFormStatus } from "react-dom";
 import {
   applySymbolsAction,
   suggestAssetSymbolAction,
-  type ActionState,
   type SuggestSymbolState,
-} from "@/app/(app)/actions";
+} from "@/app/(app)/actions/cotacoes";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 
 const inicial: SuggestSymbolState = {};
 const inicialAplicar: ActionState = {};

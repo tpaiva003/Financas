@@ -35,7 +35,7 @@ import {
   type PeriodoTipo,
   type RatePeriod,
 } from "@/lib/domain";
-import { buscarEuriborAction } from "@/app/(app)/actions";
+import { buscarEuriborAction } from "@/app/(app)/actions/credito";
 
 /** Uma linha na tabela, com os números ainda como texto. */
 interface Linha {

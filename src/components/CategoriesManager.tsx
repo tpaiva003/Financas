@@ -5,8 +5,8 @@ import {
   createCategoryAction,
   updateCategoryAction,
   deleteCategoryAction,
-  type ActionState,
-} from "@/app/(app)/actions";
+} from "@/app/(app)/actions/categorias";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import type { Category } from "@/lib/data";
 
 const empty: ActionState = {};

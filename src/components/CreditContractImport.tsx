@@ -21,7 +21,10 @@
  */
 
 import { useFormState, useFormStatus } from "react-dom";
-import { extractCreditContractAction, type ContractExtractState } from "@/app/(app)/actions";
+import {
+  extractCreditContractAction,
+  type ContractExtractState,
+} from "@/app/(app)/actions/credito";
 import {
   INDEXANTES,
   PERIODO_TIPO_LABELS,

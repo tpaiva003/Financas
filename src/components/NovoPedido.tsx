@@ -12,7 +12,8 @@
 
 import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { abrirPedidoAction, type ActionState } from "@/app/(app)/actions";
+import { abrirPedidoAction } from "@/app/(app)/actions/ajuda";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import { TICKET_ASSUNTO_MAX, TICKET_CORPO_MAX } from "@/lib/domain";
 
 const vazio: ActionState = {};

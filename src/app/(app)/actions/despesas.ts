@@ -1,0 +1,285 @@
+"use server";
+
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { getSpaceContext } from "@/lib/space";
+import { normalizeAmount } from "@/lib/form-helpers";
+import { ESCRITA_CONGELADA } from "@/lib/congelamento";
+import { getRepository } from "@/lib/data";
+import { uploadReceipt } from "@/lib/services/receipts-service";
+import { extractRecibo } from "@/lib/services/recibo-service";
+import { readPdfText } from "@/lib/import/read-file";
+import { toCents, classify } from "@/lib/domain";
+import { buildSplit, semEspaco } from "./_partilhado";
+import type { ActionState } from "./_tipos";
+
+async function handleReceipt(expenseId: string, spaceId: string, formData: FormData) {
+  try {
+    const path = await uploadReceipt(expenseId, spaceId, formData.get("receipt"));
+    if (path) await getRepository().setReceiptPath(expenseId, spaceId, path);
+  } catch {
+    // upload de recibo falhou: não bloqueia a gravação da despesa
+  }
+}
+
+/** O que a leitura de um recibo devolve ao formulário. Nada disto está gravado. */
+export interface ReciboPreviewState {
+  error?: string;
+  proposta?: {
+    amountCents: number;
+    description: string;
+    /** `null` = o recibo não deu data fiável; o formulário usa a de hoje. */
+    date: string | null;
+    /** Sugerida pelas MESMAS regras determinísticas do import, não pelo modelo. */
+    categoryId: string | null;
+    avisos: string[];
+    /** O que o modelo percebeu do documento, para confirmar que leu o certo. */
+    notas: string;
+  };
+}
+
+const RECIBO_IMAGENS = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
+const RECIBO_MAX_BYTES = 8 * 1024 * 1024;
+
+/**
+ * Lê o recibo e PROPÕE a despesa — não grava nada.
+ *
+ * O contrato é o do contrato de crédito: o modelo copia o que está impresso, o
+ * `reviewRecibo` (determinístico, testado) decide o que é utilizável, e a
+ * pessoa confirma no formulário. A categoria nem sequer vem do modelo: sai das
+ * regras de classificação da app, sobre o nome da loja.
+ */
+export async function previewReceiptAction(
+  _prev: ReciboPreviewState,
+  formData: FormData,
+): Promise<ReciboPreviewState> {
+  await getSpaceContext(); // exige sessão; a leitura não toca no ambiente
+  const file = formData.get("receipt");
+  if (!(file instanceof File) || file.size === 0) {
+    return { error: "Escolhe primeiro a fotografia do recibo." };
+  }
+  if (file.size > RECIBO_MAX_BYTES) {
+    return { error: "O ficheiro é grande de mais (máximo 8 MB)." };
+  }
+
+  const hoje = new Date().toISOString().slice(0, 10);
+  let entrada: import("@/lib/services/recibo-service").ReciboInput;
+  if ((RECIBO_IMAGENS as readonly string[]).includes(file.type)) {
+    const bytes = Buffer.from(await file.arrayBuffer());
+    entrada = {
+      kind: "imagem",
+      mediaType: file.type as (typeof RECIBO_IMAGENS)[number],
+      dataBase64: bytes.toString("base64"),
+    };
+  } else if (file.type === "application/pdf") {
+    const texto = await readPdfText(Buffer.from(await file.arrayBuffer())).catch(() => "");
+    entrada = { kind: "texto", texto };
+  } else {
+    return { error: "Formato não suportado: usa uma fotografia (JPG/PNG) ou um PDF." };
+  }
+
+  const lido = await extractRecibo(entrada, hoje);
+  if (!lido.proposta) {
+    return { error: lido.problem ?? "Não consegui ler este recibo." };
+  }
+
+  // A categoria vem das regras da app (as mesmas do import), nunca do modelo.
+  const rules = await getRepository().listClassificationRules().catch(() => []);
+  const sugestao = classify(lido.proposta.description, rules);
+
+  return {
+    proposta: {
+      amountCents: lido.proposta.amountCents,
+      description: lido.proposta.description,
+      date: lido.proposta.date,
+      categoryId: sugestao.categoryId ?? null,
+      avisos: lido.proposta.avisos,
+      notas: lido.notas,
+    },
+  };
+}
+
+
+const amountField = z.preprocess(
+  normalizeAmount,
+  z.coerce.number().refine((n) => Number.isFinite(n) && n !== 0, "Valor inválido"),
+);
+
+const expenseSchema = z.object({
+  description: z.string().trim().min(1, "Descrição obrigatória").max(200),
+  amount: amountField,
+  transactionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida"),
+  categoryId: z.string().optional().nullable(),
+  payerId: z.string().min(1),
+  kind: z.enum(["shared", "personal"]),
+  splitType: z.enum(["EQUAL", "PERCENT", "SOLE"]).default("EQUAL"),
+  percentA: z.coerce.number().min(0).max(100).optional(),
+  soleMemberId: z.string().optional(),
+  visibleToPartner: z.coerce.boolean().optional(),
+});
+
+export async function createExpenseAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const ctx = await getSpaceContext();
+  if (ctx.congelado) return { error: ESCRITA_CONGELADA };
+  const cheio = await semEspaco(ctx.space.id, ctx.space.plan, "expenses");
+  if (cheio) return { error: cheio };
+  // O saldo/divisão é sempre entre os participantes plenos.
+  const memberIds = ctx.fullMembers.map((m) => m.id);
+  const isSubmitter = ctx.viewerRole === "submitter";
+
+  const parsed = expenseSchema.safeParse({
+    description: formData.get("description"),
+    amount: formData.get("amount"),
+    transactionDate: formData.get("transactionDate"),
+    categoryId: formData.get("categoryId") || null,
+    payerId: formData.get("payerId"),
+    // Um submitter só cria despesas partilhadas (não tem despesas pessoais).
+    kind: isSubmitter ? "shared" : formData.get("kind"),
+    splitType: formData.get("splitType") || "EQUAL",
+    percentA: formData.get("percentA") ?? undefined,
+    soleMemberId: formData.get("soleMemberId") ?? undefined,
+    visibleToPartner: formData.get("visibleToPartner") === "on",
+  });
+
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  const data = parsed.data;
+  if (!memberIds.includes(data.payerId)) return { error: "Pagador inválido." };
+
+  /**
+   * O `approverId` deixou de se pedir: era um campo que prometia um controlo
+   * que nunca existiu. O submitter escolhia "quem aprova", mas qualquer membro
+   * pleno podia aprovar — e ainda bem, senão umas férias do escolhido
+   * encravavam as despesas pendentes. Exigir a escolha era pedir uma decisão
+   * que não decidia nada. A despesa de um submitter continua pendente até um
+   * membro pleno a aprovar; o campo continua no modelo (despesas antigas
+   * têm-no e mostra-se), só não se pede mais.
+   */
+  const approverId: string | null = null;
+
+  const amountCents = toCents(data.amount);
+
+  const built = buildSplit(data, memberIds, amountCents);
+  if ("error" in built) return { error: built.error };
+  const split = built.split;
+
+  const created = await getRepository().createExpense({
+    spaceId: ctx.space.id,
+    description: data.description,
+    amountCents,
+    currency: "EUR",
+    transactionDate: data.transactionDate,
+    categoryId: data.categoryId ?? null,
+    payerId: data.payerId,
+    kind: data.kind,
+    split,
+    origin: "manual",
+    status: "confirmed",
+    ownerId: data.kind === "personal" ? ctx.viewerMemberId : data.payerId,
+    visibleToPartner: data.kind === "personal" ? Boolean(data.visibleToPartner) : false,
+    createdBy: ctx.user.id,
+    approvalStatus: isSubmitter ? "pending" : null,
+    approverId,
+    submittedBy: isSubmitter ? ctx.viewerMemberId : null,
+  });
+  await handleReceipt(created.id, ctx.space.id, formData);
+
+  revalidatePath("/dashboard");
+  revalidatePath("/despesas");
+  redirect("/despesas");
+}
+
+// ---- Aprovação de despesas submetidas -------------------------------------
+
+export async function approveExpenseAction(formData: FormData): Promise<void> {
+  const ctx = await getSpaceContext();
+  if (ctx.viewerRole === "submitter") return; // só membros plenos aprovam
+  if (ctx.congelado) return;
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+  await getRepository().setExpenseApproval(id, ctx.space.id, "approved");
+  revalidatePath("/dashboard");
+  revalidatePath("/despesas");
+  revalidatePath("/saldo");
+  revalidatePath("/aprovacoes");
+}
+
+export async function rejectExpenseAction(formData: FormData): Promise<void> {
+  const ctx = await getSpaceContext();
+  if (ctx.viewerRole === "submitter") return;
+  if (ctx.congelado) return;
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+  await getRepository().setExpenseApproval(id, ctx.space.id, "rejected");
+  revalidatePath("/dashboard");
+  revalidatePath("/despesas");
+  revalidatePath("/saldo");
+  revalidatePath("/aprovacoes");
+}
+
+export async function updateExpenseAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const ctx = await getSpaceContext();
+  if (ctx.viewerRole === "submitter") return { error: "Sem permissão." };
+  if (ctx.congelado) return { error: ESCRITA_CONGELADA };
+  const memberIds = ctx.fullMembers.map((m) => m.id);
+  const id = String(formData.get("id") ?? "");
+  if (!id) return { error: "Despesa inválida." };
+
+  const parsed = expenseSchema.safeParse({
+    description: formData.get("description"),
+    amount: formData.get("amount"),
+    transactionDate: formData.get("transactionDate"),
+    categoryId: formData.get("categoryId") || null,
+    payerId: formData.get("payerId"),
+    kind: formData.get("kind"),
+    splitType: formData.get("splitType") || "EQUAL",
+    percentA: formData.get("percentA") ?? undefined,
+    soleMemberId: formData.get("soleMemberId") ?? undefined,
+    visibleToPartner: formData.get("visibleToPartner") === "on",
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  const data = parsed.data;
+  if (!memberIds.includes(data.payerId)) return { error: "Pagador inválido." };
+
+  const amountCents = toCents(data.amount);
+  const built = buildSplit(data, memberIds, amountCents);
+  if ("error" in built) return { error: built.error };
+  const split = built.split;
+
+  await getRepository().updateExpense(id, ctx.space.id, {
+    description: data.description,
+    amountCents,
+    transactionDate: data.transactionDate,
+    categoryId: data.categoryId ?? null,
+    payerId: data.payerId,
+    kind: data.kind,
+    split,
+    ownerId: data.kind === "personal" ? ctx.viewerMemberId : data.payerId,
+    visibleToPartner: data.kind === "personal" ? Boolean(data.visibleToPartner) : false,
+  });
+  await handleReceipt(id, ctx.space.id, formData);
+
+  revalidatePath("/dashboard");
+  revalidatePath("/despesas");
+  revalidatePath("/saldo");
+  redirect("/despesas");
+}
+
+export async function deleteExpenseAction(formData: FormData): Promise<void> {
+  const ctx = await getSpaceContext();
+  if (ctx.viewerRole === "submitter") return;
+  if (ctx.congelado) return;
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+  await getRepository().softDeleteExpense(id, ctx.space.id, ctx.user.id);
+  revalidatePath("/dashboard");
+  revalidatePath("/despesas");
+  revalidatePath("/saldo");
+  redirect("/despesas");
+}

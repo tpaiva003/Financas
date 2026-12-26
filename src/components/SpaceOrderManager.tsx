@@ -1,6 +1,6 @@
 "use client";
 
-import { moveSpaceAction } from "@/app/(app)/actions";
+import { moveSpaceAction } from "@/app/(app)/actions/ambientes";
 
 /**
  * Ordem dos ambientes. Setas em vez de arrastar: funciona bem no telemóvel e

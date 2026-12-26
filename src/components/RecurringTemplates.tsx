@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { recurringOpAction } from "@/app/(app)/actions";
+import { recurringOpAction } from "@/app/(app)/actions/recorrentes";
 import { EditRecurringForm, type RecurringEditInitial } from "@/components/EditRecurringForm";
 
 interface Opt {
