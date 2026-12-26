@@ -111,7 +111,17 @@ export async function revokeSubmitterAction(formData: FormData): Promise<void> {
   // Só revoga submitters (nunca utilizadores base).
   if (!member || member.role !== "submitter" || !member.linkedUserId) return;
 
-  await getRepository().deleteAppUser(member.linkedUserId);
+  /**
+   * A conta só se apaga quando não serve para mais nada.
+   *
+   * O convite cria-a para este ambiente, mas ela pode entretanto ter sido
+   * associada a um participante de outro. Apagá-la aí tirava à pessoa o acesso
+   * a contas que não são deste ambiente, e quem revoga não manda nelas.
+   */
+  const deOutros = (await getRepository().listSpacesForUser(member.linkedUserId)).some(
+    (s) => s.id !== ctx.space.id,
+  );
+  if (!deOutros) await getRepository().deleteAppUser(member.linkedUserId);
   await getRepository().updateMember(memberId, ctx.space.id, {
     role: "full",
     linkedUserId: null,
@@ -237,12 +247,14 @@ export async function linkMemberAccountAction(
   const userId = String(formData.get("userId") ?? "");
   const member = ctx.members.find((m) => m.id === memberId);
   if (!member) return { error: "Participante inválido." };
+  // Quem tem acesso próprio de submissão não troca de conta por aqui, nem para
+  // nenhuma nem para outra: o Revogar trata a conta que lá estiver como a que o
+  // convite criou.
+  if (member.role === "submitter") {
+    return { error: "Este participante tem acesso próprio: usa Revogar." };
+  }
 
   if (!userId) {
-    // Desassociar só faz sentido em participantes sem acesso próprio.
-    if (member.role === "submitter") {
-      return { error: "Este participante tem acesso próprio: usa Revogar." };
-    }
     await getRepository().updateMember(memberId, ctx.space.id, { linkedUserId: null });
   } else {
     const known = await listKnownAccounts();

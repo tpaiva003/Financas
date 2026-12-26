@@ -129,3 +129,43 @@ describe("a categoria que vem do formulário", () => {
     }
   });
 });
+
+describe("tirar o acesso de submissão", () => {
+  async function comSubmissor() {
+    const conta = { id: `u-sub-${n}`, name: "Sub", email: `sub${n}@exemplo.pt` };
+    await repo.createAppUser(conta);
+    const m = await repo.addMember({ spaceId: casa.id, name: "Sub", linkedUserId: conta.id });
+    await repo.updateMember(m.id, casa.id, { role: "submitter" });
+    return { conta, membro: m };
+  }
+  const lido = async (id: string) => (await repo.listMembers(casa.id)).find((m) => m.id === id);
+
+  it("apaga a conta que só servia para aqui", async () => {
+    const { revokeSubmitterAction } = await import("./actions/participantes");
+    const { conta, membro } = await comSubmissor();
+    await revokeSubmitterAction(form({ memberId: membro.id }));
+    expect(await repo.getAppUserByEmail(conta.email)).toBeNull();
+    expect((await lido(membro.id))?.linkedUserId).toBeNull();
+  });
+
+  it("não apaga a conta de quem também está noutro ambiente", async () => {
+    const { revokeSubmitterAction } = await import("./actions/participantes");
+    const { conta, membro } = await comSubmissor();
+    await ambiente("Viagem", [conta.id]);
+    await revokeSubmitterAction(form({ memberId: membro.id }));
+    expect(await repo.getAppUserByEmail(conta.email)).not.toBeNull();
+    expect((await lido(membro.id))?.linkedUserId).toBeNull();
+  });
+
+  it("um participante com acesso próprio não passa para a conta de outra pessoa", async () => {
+    const { linkMemberAccountAction } = await import("./actions/participantes");
+    const { conta, membro } = await comSubmissor();
+    // Alguém que a Ana conhece de outro ambiente, e que não está neste.
+    const outra = { id: `u-eva-${n}`, name: "Eva", email: `eva${n}@exemplo.pt` };
+    await repo.createAppUser(outra);
+    await ambiente("Viagem", [sessao.user.id, outra.id]);
+    const r = await linkMemberAccountAction({}, form({ memberId: membro.id, userId: outra.id }));
+    expect(r.error).toMatch(/usa Revogar/);
+    expect((await lido(membro.id))?.linkedUserId).toBe(conta.id);
+  });
+});
