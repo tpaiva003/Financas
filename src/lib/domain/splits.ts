@@ -37,7 +37,7 @@
  * Lógica pura, sem acesso a dados.
  */
 
-import { tradeAmountCents, type Trade } from "./positions";
+import { derivePosition, tradeAmountCents, type Trade } from "./positions";
 
 /**
  * `AssetSplit` e não `Split` porque `Split` já é a divisão de uma despesa
@@ -109,6 +109,33 @@ export function aplicarSplits(trades: readonly Trade[], splits: readonly AssetSp
           ? t.unitPriceCents
           : Math.round(t.unitPriceCents / f),
     };
+  });
+}
+
+/**
+ * Os bens com a posição de hoje: a dos movimentos, na unidade de hoje.
+ *
+ * É a conta que tem de se fazer antes de somar património, e estava copiada em
+ * três sítios que se esqueciam dos desdobramentos: uma compra anterior a um 10:1
+ * entrava com um décimo das unidades a multiplicar pelo preço novo.
+ */
+export function comPosicaoDeHoje<
+  A extends { id: string; quantity?: number | null; unitCostCents?: number | null },
+>(
+  bens: readonly A[],
+  movimentos: readonly (Trade & { assetId: string })[],
+  splits: readonly AssetSplit[],
+): A[] {
+  const porBem = new Map<string, Trade[]>();
+  for (const t of movimentos) {
+    const lista = porBem.get(t.assetId);
+    if (lista) lista.push(t);
+    else porBem.set(t.assetId, [t]);
+  }
+  return bens.map((a) => {
+    const doBem = splits.filter((s) => s.assetId === a.id);
+    const d = derivePosition(a, aplicarSplits(porBem.get(a.id) ?? [], doBem));
+    return d.derived ? { ...a, quantity: d.quantity, unitCostCents: d.unitCostCents } : a;
   });
 }
 
