@@ -8,6 +8,7 @@
  * Escolha em runtime via `getRepository()` (ver index.ts) conforme a config.
  */
 
+import type { AlcunhaGuardada } from "@/lib/domain";
 import type {
   Currency,
   Expense,
@@ -634,6 +635,18 @@ export interface SpendingGoal {
   createdAt: string;
 }
 
+/**
+ * Uma alcunha de comerciante: "isto é aquilo, e chama-se assim".
+ *
+ * Só agrupa nos relatórios. A descrição da despesa nunca é tocada, e apagar a
+ * alcunha devolve tudo ao que era.
+ */
+export interface MerchantAlias extends AlcunhaGuardada {
+  spaceId: string;
+  createdBy: string | null;
+  createdAt: string;
+}
+
 export interface Space {
   id: string;
   name: string;
@@ -1125,6 +1138,17 @@ export interface Repository {
     createdBy?: string | null;
   }): Promise<void>;
   deleteSpendingGoal(spaceId: string, categoryId: string | null): Promise<void>;
+
+  // Alcunhas de comerciante (junções confirmadas nos relatórios).
+  /** Vazio também quando a tabela ainda não existe; qualquer outro erro sobe. */
+  listMerchantAliases(spaceId: string): Promise<MerchantAlias[]>;
+  /** Grava ou substitui, numa instrução só: uma origem tem um destino. */
+  upsertMerchantAliases(
+    spaceId: string,
+    rows: AlcunhaGuardada[],
+    createdBy: string | null,
+  ): Promise<void>;
+  deleteMerchantAliases(spaceId: string, originKeys: string[]): Promise<void>;
 
   // Património: bens, investimentos e dívidas.
   listAssets(spaceId: string): Promise<Asset[]>;

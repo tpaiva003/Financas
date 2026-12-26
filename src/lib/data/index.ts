@@ -44,6 +44,7 @@ export type {
   ImportReminder,
   ReminderFrequency,
   SpendingGoal,
+  MerchantAlias,
   PlatformStats,
   SpaceSummary,
   Asset,

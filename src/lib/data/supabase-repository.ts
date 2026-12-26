@@ -5,6 +5,7 @@
  * despesas pessoais é aplicada aqui (camada de aplicação), ver server.ts.
  */
 
+import type { AlcunhaGuardada } from "@/lib/domain";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { buildCrescimento, isTicketStatus, lerCenarios, normalizeText, stableUid } from "@/lib/domain";
 import type { EtapaAvaliacao, SpacePlan, TicketStatus } from "@/lib/domain";
@@ -21,6 +22,7 @@ import type {
   ImportTemplate,
   ImportReminder,
   SpendingGoal,
+  MerchantAlias,
   Asset,
   AssetTrade,
   StoredQuote,
@@ -64,6 +66,7 @@ import type {
   UpdateRecurringInput,
 } from "./repository";
 import { randomUUID } from "node:crypto";
+import { tabelaInexistente } from "./tabela-inexistente";
 
 /** O tecto de linhas por pedido da API do Supabase. Não é configurável daqui. */
 const PAGINA = 1000;
@@ -1420,6 +1423,66 @@ export class SupabaseRepository implements Repository {
     let query = db.from("spending_goals").delete().eq("space_id", spaceId);
     query = categoryId ? query.eq("category_id", categoryId) : query.is("category_id", null);
     const { error } = await query;
+    if (error) throw new Error(error.message);
+  }
+
+  async listMerchantAliases(spaceId: string): Promise<MerchantAlias[]> {
+    const db = getSupabaseAdmin();
+    let data: any[];
+    try {
+      data = await todasAsLinhas<any>((de, ate) =>
+        db
+          .from("merchant_aliases")
+          .select("*")
+          .eq("space_id", spaceId)
+          .order("origin_key")
+          .range(de, ate),
+      );
+    } catch (e) {
+      // Só enquanto a 0047 não correr: sem tabela não há junções nenhumas, e os
+      // relatórios são os de sempre. Qualquer outro erro sobe, senão uma falha
+      // de rede desfazia as junções no ecrã sem dizer nada.
+      if (tabelaInexistente(e, "merchant_aliases")) return [];
+      throw e;
+    }
+    return data.map((r) => ({
+      spaceId: r.space_id as string,
+      originKey: r.origin_key as string,
+      targetKey: r.target_key as string,
+      targetName: r.target_name as string,
+      createdBy: (r.created_by as string | null) ?? null,
+      createdAt: r.created_at as string,
+    }));
+  }
+
+  async upsertMerchantAliases(
+    spaceId: string,
+    rows: AlcunhaGuardada[],
+    createdBy: string | null,
+  ): Promise<void> {
+    if (rows.length === 0) return;
+    const db = getSupabaseAdmin();
+    const { error } = await db.from("merchant_aliases").upsert(
+      rows.map((a) => ({
+        space_id: spaceId,
+        origin_key: a.originKey,
+        target_key: a.targetKey,
+        target_name: a.targetName,
+        created_by: createdBy,
+      })),
+      { onConflict: "space_id,origin_key" },
+    );
+    if (error) throw new Error(error.message);
+  }
+
+  async deleteMerchantAliases(spaceId: string, originKeys: string[]): Promise<void> {
+    if (originKeys.length === 0) return;
+    const db = getSupabaseAdmin();
+    const { error } = await db
+      .from("merchant_aliases")
+      .delete()
+      .eq("space_id", spaceId)
+      .in("origin_key", originKeys);
     if (error) throw new Error(error.message);
   }
 
