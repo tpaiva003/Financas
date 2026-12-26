@@ -48,6 +48,14 @@ export interface TradeGroup {
   trades: TradeRow[];
   existingAssetId: string | null;
   duplicates: number;
+  /**
+   * Os ids dos movimentos já gravados que esta leitura descontou.
+   *
+   * A gravação volta a comparar com o que lá está, e tem de saber que estes já
+   * fizeram a sua parte: com três parcelas iguais no ficheiro e duas gravadas,
+   * a que sobra era comparada outra vez com as mesmas duas e não entrava nunca.
+   */
+  jaDescontados: string[];
 }
 
 export interface BrokerFilePreview {
@@ -180,6 +188,7 @@ export async function buildBrokerPreview(params: {
               ? existingTrades
                   .filter((t) => t.assetId === existing.id)
                   .map((t) => ({
+                    id: t.id,
                     date: t.date,
                     kind: t.kind as string,
                     quantity: t.quantity ?? 0,
@@ -189,12 +198,13 @@ export async function buildBrokerPreview(params: {
                     amountCents: t.originalAmountCents ?? t.amountCents,
                   }))
               : [];
-            const { fresh, duplicates } = newTradesOnly(g.trades, mine);
+            const { fresh, duplicates, matched } = newTradesOnly(g.trades, mine);
             return {
               name: g.name,
               trades: fresh,
               existingAssetId: existing?.id ?? null,
               duplicates,
+              jaDescontados: matched.map((m) => m.id),
             };
           });
 

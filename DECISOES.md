@@ -3359,3 +3359,17 @@ ativo outra vez, com os mesmos movimentos dentro. E dois ficheiros com o mesmo
 produto novo passam a dar um ativo em vez de dois, com a contagem a valer entre
 eles, que é o que já acontecia quando o ativo existia. As posições continuam uma
 a uma: são atualizações pelo nome, e repetir dá o mesmo resultado.
+
+### Os movimentos já registados descontam-se uma vez, não duas
+
+Com três parcelas iguais no ficheiro e duas já gravadas, a pré-visualização
+descontava as duas e propunha uma, e a gravação comparava essa uma com as mesmas
+duas e deixava-a de fora. Quem trazia a parcela nova via "1 já estava registado"
+e ficava com unidades a menos.
+
+A gravação continua a comparar, porque é o que torna seguro repetir do mesmo
+ecrã e o que apanha dois ficheiros que se sobrepõem. O que muda é que a leitura
+passa a dizer **quais** os movimentos que já descontou, e a gravação não os conta
+outra vez. Mandar o ficheiro inteiro e descontar só no fim era mais simples, mas
+as duas comparações não são iguais (a leitura compara na moeda do ficheiro, a
+gravação em euros), e perdia-se a primeira.
