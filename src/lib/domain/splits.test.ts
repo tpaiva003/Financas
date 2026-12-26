@@ -181,3 +181,14 @@ describe("ratioPorExtenso", () => {
     expect(ratioPorExtenso(0.1)).toBe("1:10");
   });
 });
+
+describe("um movimento sem o total escrito", () => {
+  it("mantém o dinheiro, mesmo quando o preço por unidade nova não é inteiro", () => {
+    const t: Trade = {
+      id: "x", date: "2022-01-03", kind: "compra", quantity: 10, unitPriceCents: 101, amountCents: 0,
+    };
+    const [s] = aplicarSplits([t], [split({ date: "2022-07-18", ratio: 20 })]);
+    // 10 x 1,01 € = 10,10 €. Com o preço já arredondado saíam 200 x 0,05 € = 10,00 €.
+    expect(buildPosition([s!]).investedCents).toBe(1010);
+  });
+});

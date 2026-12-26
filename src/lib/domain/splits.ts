@@ -37,7 +37,7 @@
  * Lógica pura, sem acesso a dados.
  */
 
-import type { Trade } from "./positions";
+import { tradeAmountCents, type Trade } from "./positions";
 
 /**
  * `AssetSplit` e não `Split` porque `Split` já é a divisão de uma despesa
@@ -100,6 +100,9 @@ export function aplicarSplits(trades: readonly Trade[], splits: readonly AssetSp
     if (f === 1) return t;
     return {
       ...t,
+      // Sem total escrito, o dinheiro sai de unidades x preço. Fixa-se antes de
+      // arredondar o preço novo: 1,01 € a dividir por 20 dá 0,05 € e não 0,0505 €.
+      amountCents: tradeAmountCents(t),
       quantity: t.quantity === null || t.quantity === undefined ? t.quantity : t.quantity * f,
       unitPriceCents:
         t.unitPriceCents === null || t.unitPriceCents === undefined
@@ -143,12 +146,12 @@ export function detetarSplits(trades: readonly Trade[]): SplitSugerido[] {
   const usadas = new Set<string>();
 
   for (const v of vendas) {
-    const dinheiroV = montante(v);
+    const dinheiroV = tradeAmountCents(v);
     if (dinheiroV <= 0) continue;
 
     const par = compras.find((c) => {
       if (usadas.has(c.id) || c.date !== v.date) return false;
-      const dinheiroC = montante(c);
+      const dinheiroC = tradeAmountCents(c);
       if (dinheiroC <= 0) return false;
       const diferenca = Math.abs(dinheiroC - dinheiroV) / dinheiroV;
       if (diferenca > TOLERANCIA) return false;
@@ -174,13 +177,6 @@ export function detetarSplits(trades: readonly Trade[]): SplitSugerido[] {
   }
 
   return out;
-}
-
-function montante(t: Trade): number {
-  if (t.amountCents) return Math.abs(Math.round(t.amountCents));
-  const q = t.quantity ?? 0;
-  const p = t.unitPriceCents ?? 0;
-  return Math.abs(Math.round(q * p));
 }
 
 /** Como se escreve um fator: "20:1", ou "1:10" num agrupamento. */
