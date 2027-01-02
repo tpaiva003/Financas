@@ -52,6 +52,7 @@ export function GuardarAvaliacao({
   anos,
   margemPct,
   precoCents,
+  moeda,
   cenarios,
   notas,
   aoMudarNotas,
@@ -70,6 +71,8 @@ export function GuardarAvaliacao({
   anos: number;
   margemPct: number;
   precoCents: number | null;
+  /** A moeda de todos os valores. Sem ela não se guarda. */
+  moeda: string | null;
   cenarios: CenarioDcf[];
   notas: string;
   aoMudarNotas: (v: string) => void;
@@ -119,6 +122,7 @@ export function GuardarAvaliacao({
     anos,
     margemPct,
     precoCents,
+    moeda,
     cenarios,
     notas,
   ]);
@@ -139,15 +143,19 @@ export function GuardarAvaliacao({
     );
   }
 
-  const semNome = !nome.trim();
+  const falta = !nome.trim()
+    ? "Escreve o nome da empresa para poderes guardar."
+    : !moeda
+      ? "Escolhe a moeda dos valores para poderes guardar."
+      : null;
 
   return (
     <>
       <button
         type="button"
         className="btn-primary w-full"
-        disabled={semNome}
-        aria-describedby={semNome ? "guardar-falta" : undefined}
+        disabled={falta !== null}
+        aria-describedby={falta ? "guardar-falta" : undefined}
         onClick={() => {
           // A fase que o veredicto sugere, e não a que a app impõe: um DCF diz
           // se o preço serve aos pressupostos, não se a empresa se compra. Uma
@@ -158,9 +166,9 @@ export function GuardarAvaliacao({
       >
         Guardar no funil
       </button>
-      {semNome ? (
+      {falta ? (
         <p id="guardar-falta" className="pt-1 text-center text-xs text-fg-muted">
-          Escreve o nome da empresa para poderes guardar.
+          {falta}
         </p>
       ) : null}
       {aberto ? (
@@ -176,6 +184,7 @@ export function GuardarAvaliacao({
             <input type="hidden" name="years" value={anos} />
             <input type="hidden" name="marginPct" value={margemPct} />
             {precoCents !== null ? <input type="hidden" name="priceCents" value={precoCents} /> : null}
+            <input type="hidden" name="currency" value={moeda ?? ""} />
             <input type="hidden" name="scenarios" value={JSON.stringify(cenarios)} />
             <input type="hidden" name="stage" value={etapa} />
             {valuationId ? <input type="hidden" name="valuationId" value={valuationId} /> : null}

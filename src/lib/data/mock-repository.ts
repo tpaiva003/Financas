@@ -1491,6 +1491,7 @@ export class MockRepository implements Repository {
       weightedPriceCents: e?.weightedPriceCents ?? null,
       priceAtStudyCents: e?.priceAtStudyCents ?? null,
       upsidePct: e?.upsidePct ?? null,
+      currency: e?.currency ?? null,
       sector: e?.sector ?? null,
       rocePct: e?.rocePct ?? null,
       margemOperacionalPct: e?.margemOperacionalPct ?? null,
@@ -1514,6 +1515,7 @@ export class MockRepository implements Repository {
     if (patch.symbol !== undefined) v.symbol = patch.symbol;
     if (patch.notes !== undefined) v.notes = patch.notes;
     if (patch.logoDomain !== undefined) v.logoDomain = patch.logoDomain;
+    if (patch.currency !== undefined) v.currency = patch.currency;
     if (patch.aiSummary !== undefined) {
       v.aiSummary = patch.aiSummary;
       v.aiSummaryAt = patch.aiSummary === null ? null : new Date().toISOString();
@@ -1535,6 +1537,7 @@ export class MockRepository implements Repository {
       weightedPriceCents: e.weightedPriceCents,
       priceAtStudyCents: e.priceAtStudyCents,
       upsidePct: e.upsidePct,
+      currency: e.currency,
       valuedAt: e.valuedAt,
       // Só o que vem: um estudo refeito à mão não apaga os rácios que a fonte
       // já tinha dado. Mesma regra da produção.

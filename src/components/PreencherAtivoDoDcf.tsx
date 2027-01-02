@@ -32,11 +32,15 @@ export function PreencherAtivoDoDcf({
   nome,
   simbolo,
   precoCents,
+  moeda,
 }: {
   nome: string;
   simbolo: string;
   precoCents: number | null;
+  /** A moeda da cotação. O património guarda em euros: noutra, o preço não vai. */
+  moeda: string | null;
 }) {
+  const precoEmEuros = moeda === "EUR" ? precoCents : null;
   const [state, criar] = useFormState(saveAssetAction, vazio);
 
   if (!nome.trim()) {
@@ -61,15 +65,18 @@ export function PreencherAtivoDoDcf({
       <input type="hidden" name="name" value={nome} />
       <input type="hidden" name="kind" value="investimento" />
       <input type="hidden" name="symbol" value={simbolo} />
-      {precoCents !== null ? (
-        <input type="hidden" name="unitPrice" value={(precoCents / 100).toFixed(2)} />
+      {precoEmEuros !== null ? (
+        <input type="hidden" name="unitPrice" value={(precoEmEuros / 100).toFixed(2)} />
       ) : null}
 
       <p className="text-sm text-fg">Decidiste investir?</p>
       <p className="text-[0.8125rem] leading-snug text-fg-muted">
         Cria <span className="text-fg-muted">{nome}</span> no património com o
-        símbolo e o preço deste estudo, e sem unidades nenhumas. A quantidade sai
-        dos movimentos que registares: a app não decide quanto investiste.
+        símbolo{precoEmEuros !== null ? " e o preço" : ""} deste estudo, e sem unidades nenhumas. A
+        quantidade sai dos movimentos que registares: a app não decide quanto investiste.
+        {precoCents !== null && precoEmEuros === null
+          ? " O preço não vai, porque o património está em euros: chega com a próxima cotação."
+          : ""}
       </p>
       <div className="flex flex-wrap items-center gap-3 pt-1">
         <Botao />

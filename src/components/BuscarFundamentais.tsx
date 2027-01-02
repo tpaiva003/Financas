@@ -17,7 +17,7 @@
 import { useEffect, useRef } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { buscarFundamentaisAction, type FundamentaisState } from "@/app/(app)/actions/avaliacoes";
-import type { Fundamentais } from "@/lib/domain";
+import type { CambioDasContas, Fundamentais } from "@/lib/domain";
 
 const inicial: FundamentaisState = {};
 
@@ -37,7 +37,7 @@ export function BuscarFundamentais({
 }: {
   simbolo: string;
   aoMudar: (v: string) => void;
-  aoReceber: (dados: Fundamentais) => void;
+  aoReceber: (dados: Fundamentais, cambio: CambioDasContas | null) => void;
 }) {
   const [state, buscar] = useFormState(buscarFundamentaisAction, inicial);
 
@@ -52,8 +52,8 @@ export function BuscarFundamentais({
     const d = state.dados;
     if (!d || jaAplicado.current === d) return;
     jaAplicado.current = d;
-    receber.current(d);
-  }, [state.dados]);
+    receber.current(d, state.cambio ?? null);
+  }, [state.dados, state.cambio]);
 
   return (
     <form action={buscar}>

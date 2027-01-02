@@ -7,7 +7,7 @@
 
 import type { AlcunhaGuardada } from "@/lib/domain";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { buildCrescimento, isTicketStatus, lerCenarios, normalizeText, stableUid } from "@/lib/domain";
+import { buildCrescimento, isTicketStatus, lerCenarios, lerMoeda, normalizeText, stableUid } from "@/lib/domain";
 import type { EtapaAvaliacao, SpacePlan, TicketStatus } from "@/lib/domain";
 import type { Currency, Expense, Settlement, ClassificationRule, Split } from "@/lib/domain";
 import type {
@@ -2672,7 +2672,7 @@ export class SupabaseRepository implements Repository {
     const db = getSupabaseAdmin();
     const id = `val_${randomUUID()}`;
     const e = input.estudo ?? null;
-    const { error } = await db.from("valuations").insert({
+    const linha = {
       id,
       space_id: input.spaceId,
       symbol: input.symbol,
@@ -2696,7 +2696,11 @@ export class SupabaseRepository implements Repository {
       price_at_study_cents: e?.priceAtStudyCents ?? null,
       upside_pct: e?.upsidePct ?? null,
       valued_at: e?.valuedAt ?? null,
-    });
+    };
+    const inserir = (l: Record<string, unknown>) => db.from("valuations").insert(l);
+    let { error } = await inserir(e ? { ...linha, currency: e.currency } : linha);
+    // Só enquanto a 0049 não correr: o estudo grava-se e a moeda fica por confirmar.
+    if (error && colunaInexistente(error, "currency")) ({ error } = await inserir(linha));
     if (error) throw new Error(error.message);
     return id;
   }
@@ -2713,6 +2717,7 @@ export class SupabaseRepository implements Repository {
     if (patch.symbol !== undefined) row.symbol = patch.symbol;
     if (patch.notes !== undefined) row.notes = patch.notes;
     if (patch.logoDomain !== undefined) row.logo_domain = patch.logoDomain;
+    if (patch.currency !== undefined) row.currency = patch.currency;
     if (patch.aiSummary !== undefined) {
       row.ai_summary = patch.aiSummary;
       // A data anda sempre com o texto: um resumo sem data lê-se como o resumo
@@ -2726,35 +2731,36 @@ export class SupabaseRepository implements Repository {
 
   async setValuationEstudo(id: string, spaceId: string, e: ValuationEstudo): Promise<void> {
     const db = getSupabaseAdmin();
-    const { error } = await db
-      .from("valuations")
-      .update({
-        fcf_cents: e.fcfCents,
-        shares: e.shares,
-        net_debt_cents: e.netDebtCents,
-        discount_pct: e.discountPct,
-        perpetual_pct: e.perpetualPct,
-        years: e.years,
-        margin_pct: e.marginPct,
-        scenarios: e.scenarios,
-        weighted_price_cents: e.weightedPriceCents,
-        price_at_study_cents: e.priceAtStudyCents,
-        upside_pct: e.upsidePct,
-        valued_at: e.valuedAt,
-        // Os rácios do dia, quando a busca de dados correu. Só se escrevem
-        // quando vêm: um estudo refeito à mão não apaga o que a fonte já tinha
-        // dado, porque `undefined` não chega ao update.
-        ...(e.sector !== undefined ? { sector: e.sector } : {}),
-        ...(e.rocePct !== undefined ? { roce_pct: e.rocePct } : {}),
-        ...(e.margemOperacionalPct !== undefined
-          ? { operating_margin_pct: e.margemOperacionalPct }
-          : {}),
-        ...(e.margemFcfPct !== undefined ? { fcf_margin_pct: e.margemFcfPct } : {}),
-        ...(e.crescimentoFcfPct !== undefined ? { fcf_growth_pct: e.crescimentoFcfPct } : {}),
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", id)
-      .eq("space_id", spaceId);
+    const linha = {
+      fcf_cents: e.fcfCents,
+      shares: e.shares,
+      net_debt_cents: e.netDebtCents,
+      discount_pct: e.discountPct,
+      perpetual_pct: e.perpetualPct,
+      years: e.years,
+      margin_pct: e.marginPct,
+      scenarios: e.scenarios,
+      weighted_price_cents: e.weightedPriceCents,
+      price_at_study_cents: e.priceAtStudyCents,
+      upside_pct: e.upsidePct,
+      valued_at: e.valuedAt,
+      // Os rácios do dia, quando a busca de dados correu. Só se escrevem
+      // quando vêm: um estudo refeito à mão não apaga o que a fonte já tinha
+      // dado, porque `undefined` não chega ao update.
+      ...(e.sector !== undefined ? { sector: e.sector } : {}),
+      ...(e.rocePct !== undefined ? { roce_pct: e.rocePct } : {}),
+      ...(e.margemOperacionalPct !== undefined
+        ? { operating_margin_pct: e.margemOperacionalPct }
+        : {}),
+      ...(e.margemFcfPct !== undefined ? { fcf_margin_pct: e.margemFcfPct } : {}),
+      ...(e.crescimentoFcfPct !== undefined ? { fcf_growth_pct: e.crescimentoFcfPct } : {}),
+      updated_at: new Date().toISOString(),
+    };
+    const gravar = (l: Record<string, unknown>) =>
+      db.from("valuations").update(l).eq("id", id).eq("space_id", spaceId);
+    let { error } = await gravar({ ...linha, currency: e.currency });
+    // Só enquanto a 0049 não correr. Ver `createValuation`.
+    if (error && colunaInexistente(error, "currency")) ({ error } = await gravar(linha));
     if (error) throw new Error(error.message);
   }
 
@@ -3106,6 +3112,7 @@ function rowToValuation(r: any): StoredValuation {
     weightedPriceCents: n(r.weighted_price_cents),
     priceAtStudyCents: n(r.price_at_study_cents),
     upsidePct: n(r.upside_pct),
+    currency: lerMoeda(r.currency),
     valuedAt: r.valued_at ? String(r.valued_at).slice(0, 10) : null,
     logoDomain: r.logo_domain ?? null,
     notes: r.notes ?? null,

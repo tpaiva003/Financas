@@ -20,9 +20,10 @@ import {
   CENARIOS_POR_OMISSAO,
   avaliarCenarios,
   cenariosDoHistorico,
-  formatCents,
-  moedasBatem,
+  contasNaMoedaDaCotacao,
+  formatNaMoeda,
   type AvaliacaoPonderada,
+  type CambioDasContas,
   type CenarioDcf,
   type CenarioId,
   type EtapaAvaliacao,
@@ -37,6 +38,7 @@ import { GuardarAvaliacao } from "./GuardarAvaliacao";
 import { BuscarFundamentais } from "./BuscarFundamentais";
 import { HistoricoGrafico } from "./HistoricoGrafico";
 import { SeriesFundamentais } from "./SeriesFundamentais";
+import { EscolherMoeda } from "./EscolherMoeda";
 import { CompararComSetor, type EstudoAnterior } from "./CompararComSetor";
 
 /** Em milhares de milhões, que é como estes números vêm num relatório. */
@@ -79,6 +81,8 @@ export interface VindoDoFunil {
     margemPct: number;
     precoUnidade: number | null;
     cenarios: CenarioDcf[] | null;
+    /** `null` num estudo antigo, que não a guardou. */
+    moeda: string | null;
   } | null;
   notas?: string;
 }
@@ -114,6 +118,8 @@ export function DcfCalculadora({
   const [divida, setDivida] = useState(txt(e?.dividaLiquidaBilioes));
   const [caixa, setCaixa] = useState(e ? "0" : "");
   const [preco, setPreco] = useState(txt(e?.precoUnidade));
+  /** A moeda de tudo o que está escrito. Vazia enquanto ninguém a disser. */
+  const [moeda, setMoeda] = useState(e?.moeda ?? "");
 
   // Parâmetros.
   const [margem, setMargem] = useState(e ? txt(e.margemPct) : "30");
@@ -126,6 +132,8 @@ export function DcfCalculadora({
 
   /** As contas que a fonte trouxe, para o historial e os avisos. */
   const [contas, setContas] = useState<Fundamentais | null>(null);
+  const [cambio, setCambio] = useState<CambioDasContas | null>(null);
+  const [semCambio, setSemCambio] = useState(false);
   const [cenariosDaFonte, setCenariosDaFonte] = useState(false);
 
   const mexer = (id: CenarioId, campo: keyof CenarioDcf, valor: number) =>
@@ -176,14 +184,27 @@ export function DcfCalculadora({
   ];
   const falta = `${emFalta.length === 1 && fcf.trim() === "" ? "falta" : "faltam"} ${emFalta.join(" e ")}.`;
 
-  function receber(d: Fundamentais) {
+  const dinheiro = (cents: number) => formatNaMoeda(cents, moeda || null);
+
+  function receber(d: Fundamentais, taxa: CambioDasContas | null) {
+    const c = contasNaMoedaDaCotacao(d, taxa);
+    // O que a fonte não trouxe fica como estava, menos quando a moeda é outra:
+    // uma dívida em euros ao lado de um fluxo em dólares dava uma conta errada.
+    const outraMoeda = (c.moeda ?? "") !== moeda || c.semCambio;
+    const por = (v: number | null, set: (t: string) => void) => {
+      if (v !== null) set(txt(v));
+      else if (outraMoeda) set("");
+    };
     setContas(d);
+    setMoeda(c.moeda ?? "");
+    setCambio(c.semCambio ? null : taxa);
+    setSemCambio(c.semCambio);
     if (d.nome) setNome(d.nome);
-    if (d.fcfBilioes !== null) setFcf(txt(d.fcfBilioes));
+    por(c.fcfBilioes, setFcf);
     if (d.acoesBilioes !== null) setAcoes(txt(d.acoesBilioes));
-    if (d.dividaBilioes !== null) setDivida(txt(d.dividaBilioes));
-    if (d.caixaBilioes !== null) setCaixa(txt(d.caixaBilioes));
-    if (d.precoUnidade !== null) setPreco(txt(d.precoUnidade));
+    por(c.dividaBilioes, setDivida);
+    por(c.caixaBilioes, setCaixa);
+    por(c.precoUnidade, setPreco);
 
     // Os cenários partem do que a empresa fez, e não de três números que a app
     // escolheu. Continuam todos editáveis e o ecrã diz de onde vieram — um
@@ -207,10 +228,32 @@ export function DcfCalculadora({
           <Grupo titulo="Empresa" pergunta="Que empresa é, quanto dinheiro gera e a quanto está?">
             <BuscarFundamentais simbolo={simbolo} aoMudar={setSimbolo} aoReceber={receber} />
             <div className="grid gap-4 sm:grid-cols-2">
-              <Campo id="dcf-nome" label="Nome" valor={nome} onChange={setNome} placeholder="Alphabet" texto />
+              <div className="min-w-0 sm:col-span-2">
+                <Campo id="dcf-nome" label="Nome" valor={nome} onChange={setNome} placeholder="Alphabet" texto />
+              </div>
+              <div className="min-w-0">
+                <label className="label" htmlFor="dcf-moeda">
+                  Moeda
+                </label>
+                <EscolherMoeda
+                  id="dcf-moeda"
+                  valor={moeda}
+                  aoMudar={setMoeda}
+                  fixa={Boolean(contas?.moedaCotacao)}
+                  ajudaId="dcf-moeda-ajuda"
+                />
+                <p id="dcf-moeda-ajuda" className="mt-1.5 text-xs leading-snug text-fg-faint">
+                  {contas?.moedaCotacao
+                    ? "É a moeda em que a ação cota. Tudo aqui fica nela."
+                    : e && !e.moeda && !moeda
+                      ? "Este estudo foi guardado sem moeda. Diz em qual estão os números."
+                      : "A da cotação, para todos os valores. Mudá-la não converte nada."}
+                </p>
+              </div>
               <Campo
                 id="dcf-preco"
                 label="Cotação"
+                unidade={moeda || undefined}
                 valor={preco}
                 onChange={setPreco}
                 placeholder="409,75"
@@ -220,6 +263,7 @@ export function DcfCalculadora({
                 id="dcf-fcf"
                 label="Fluxo de caixa livre"
                 unidade="mM"
+                moeda={moeda}
                 valor={fcf}
                 onChange={setFcf}
                 placeholder="5,564"
@@ -238,16 +282,24 @@ export function DcfCalculadora({
             <p className="text-xs text-fg-faint">
               mM são milhares de milhões: 283 milhões de ações escrevem-se 0,283.
             </p>
-            {contas && !moedasBatem(contas) ? (
+            {semCambio && contas ? (
               <p
                 role="alert"
                 className="rounded-inner border border-warn/40 bg-warn/10 px-4 py-3 text-[0.8125rem] leading-snug text-fg-muted"
               >
                 Esta empresa apresenta contas em{" "}
                 <strong className="font-medium text-fg">{contas.moedaRelato}</strong> e cota em{" "}
-                <strong className="font-medium text-fg">{contas.moedaCotacao}</strong>. O preço
-                justo sai numa moeda e a cotação está noutra, e a comparação fica errada pelo
-                câmbio. Converte um dos dois antes de decidir.
+                <strong className="font-medium text-fg">{contas.moedaCotacao}</strong>, e não
+                encontrei o câmbio. Escreve o fluxo, a dívida e a caixa já em {contas.moedaCotacao}.
+              </p>
+            ) : cambio ? (
+              <p className="text-[0.8125rem] leading-snug text-fg-muted">
+                A empresa apresenta contas em {cambio.de}. Passei-as para {cambio.para} ao câmbio do BCE
+                de {new Date(`${cambio.data}T00:00:00Z`).toLocaleDateString("pt-PT", { timeZone: "UTC" })}:{" "}
+                <span className="whitespace-nowrap font-mono tnum text-fg">
+                  1 {cambio.de} = {txt(Number(cambio.taxa.toPrecision(5)))} {cambio.para}
+                </span>
+                .
               </p>
             ) : null}
           </Grupo>
@@ -371,6 +423,7 @@ export function DcfCalculadora({
                 id="dcf-divida"
                 label="Dívida"
                 unidade="mM"
+                moeda={moeda}
                 valor={divida}
                 onChange={setDivida}
                 placeholder="9,987"
@@ -380,6 +433,7 @@ export function DcfCalculadora({
                 id="dcf-caixa"
                 label="Caixa e equivalentes"
                 unidade="mM"
+                moeda={moeda}
                 valor={caixa}
                 onChange={setCaixa}
                 placeholder="10,422"
@@ -392,6 +446,7 @@ export function DcfCalculadora({
                   Dívida líquida:{" "}
                   <span className="font-mono tnum text-fg">
                     {(dividaLiquidaCents / 100 / 1_000_000_000).toFixed(3).replace(".", ",").replace("-", "−")} mM
+                    {moeda ? ` ${moeda}` : ""}
                   </span>
                   , a dívida menos a caixa. É o que se tira ao valor da empresa.
                 </>
@@ -413,13 +468,13 @@ export function DcfCalculadora({
         >
           {resumo && ok ? (
             <>
-              <span className="min-w-0">
+              <span className="shrink-0 whitespace-nowrap">
                 <span className="block text-xs text-fg-muted">Preço justo</span>
                 <span className="block font-display text-lg font-semibold leading-tight tnum">
                   {resumo.veredicto === "sem-valor" ? (
                     "Nenhum"
                   ) : (
-                    <span className="dinheiro">{formatCents(resumo.justoCents)}</span>
+                    <span className="dinheiro">{dinheiro(resumo.justoCents)}</span>
                   )}
                 </span>
               </span>
@@ -449,7 +504,7 @@ export function DcfCalculadora({
         >
           {resumo && ok ? (
             <>
-              <Resultado resumo={resumo} ok={ok} precoCents={precoCents} moeda={moedaEstranha(contas)} />
+              <Resultado resumo={resumo} ok={ok} precoCents={precoCents} moeda={moeda || null} />
               <div className="mt-5 space-y-1 border-t border-hair2 pt-4">
                 <GuardarAvaliacao
                   nome={nome}
@@ -473,6 +528,7 @@ export function DcfCalculadora({
                   anos={num(anos)}
                   margemPct={num(margem)}
                   precoCents={precoCents}
+                  moeda={moeda || null}
                   cenarios={cenarios}
                   notas={notas}
                   aoMudarNotas={setNotas}
@@ -486,7 +542,7 @@ export function DcfCalculadora({
                     titulo="Criar no património"
                     classeDoBotao="btn-ghost w-full"
                   >
-                    <PreencherAtivoDoDcf nome={nome} simbolo={simbolo} precoCents={precoCents} />
+                    <PreencherAtivoDoDcf nome={nome} simbolo={simbolo} precoCents={precoCents} moeda={moeda || null} />
                   </Folha>
                 ) : null}
               </div>
@@ -517,7 +573,7 @@ export function DcfCalculadora({
 
       {ok || contas ? (
         <div className="min-w-0 space-y-5">
-          {ok ? <Detalhe ok={ok} /> : null}
+          {ok ? <Detalhe ok={ok} moeda={moeda || null} /> : null}
           {contas && contas.historico.length > 0 ? <Historial contas={contas} /> : null}
 
           {/* O historial responde a "o que é que esta empresa fez"; as séries
@@ -549,17 +605,6 @@ function primeiraFrase(t: string): string {
   return `${t.split(/[.:](?:\s|$)/)[0]}.`;
 }
 
-/**
- * A moeda da fonte, quando não é o euro.
- *
- * O estudo não guarda a moeda e a app escreve tudo com "€". Sem o dizer, um
- * preço em dólares lia-se como euros.
- */
-function moedaEstranha(contas: Fundamentais | null): string | null {
-  const m = contas ? (contas.moedaCotacao ?? contas.moedaRelato) : null;
-  return m && m !== "EUR" ? m : null;
-}
-
 function Diferenca({ pct }: { pct: number }) {
   if (pct === 0) return <>igual à cotação</>;
   return (
@@ -582,7 +627,7 @@ function Resultado({
   precoCents: number | null;
   moeda: string | null;
 }) {
-  const compra = <strong className="dinheiro font-medium text-fg">{formatCents(ok.precoPonderadoCents)}</strong>;
+  const compra = <strong className="dinheiro font-medium text-fg">{formatNaMoeda(ok.precoPonderadoCents, moeda)}</strong>;
   const margem = `margem de ${pctTxt(ok.margemPct)}`;
 
   return (
@@ -593,20 +638,20 @@ function Resultado({
       ) : (
         <>
           <p className="mt-1 font-display text-4xl font-semibold tracking-tight tnum">
-            <span className="dinheiro">{formatCents(r.justoCents)}</span>
+            <span className="dinheiro">{formatNaMoeda(r.justoCents, moeda)}</span>
           </p>
           <p className="mt-1 text-[0.8125rem] leading-snug text-fg-muted">
             {r.diferencaPct !== null ? (
               <>
                 <Diferenca pct={r.diferencaPct} />
                 {precoCents !== null ? (
-                  <> de <span className="dinheiro">{formatCents(precoCents)}</span></>
+                  <> de <span className="dinheiro">{formatNaMoeda(precoCents, moeda)}</span></>
                 ) : null}
                 .{" "}
               </>
             ) : null}
-            Entre <span className="dinheiro">{formatCents(r.menorCents)}</span> e{" "}
-            <span className="dinheiro">{formatCents(r.maiorCents)}</span>, conforme o cenário.
+            Entre <span className="dinheiro">{formatNaMoeda(r.menorCents, moeda)}</span> e{" "}
+            <span className="dinheiro">{formatNaMoeda(r.maiorCents, moeda)}</span>, conforme o cenário.
           </p>
         </>
       )}
@@ -642,12 +687,9 @@ function Resultado({
         </p>
       </div>
 
-      {moeda ? (
-        <p className="mt-3 text-xs leading-snug text-warn">
-          Estes valores vieram em {moeda} e não foram convertidos. O símbolo € é só o que a app
-          escreve.
-        </p>
-      ) : null}
+      {moeda ? null : (
+        <p className="mt-3 text-xs leading-snug text-warn">Falta dizer a moeda destes valores.</p>
+      )}
       <p className="mt-3 text-xs leading-snug text-fg-faint">
         Não é aconselhamento financeiro. Um ponto a mais na taxa de desconto muda este valor em
         dezenas de por cento.
@@ -657,7 +699,7 @@ function Resultado({
 }
 
 /** A conta por trás: cada cenário, e o central ano a ano para se conferir. */
-function Detalhe({ ok }: { ok: AvaliacaoPonderada }) {
+function Detalhe({ ok, moeda }: { ok: AvaliacaoPonderada; moeda: string | null }) {
   const central = ok.cenarios.find((c) => c.id === "medio");
   const mM = (cents: number) => (cents / 100 / 1_000_000_000).toFixed(3).replace(".", ",");
   return (
@@ -675,10 +717,10 @@ function Detalhe({ ok }: { ok: AvaliacaoPonderada }) {
             </span>
             <span className="shrink-0 text-right">
               <span className="block font-mono text-sm tnum text-fg">
-                <span className="dinheiro">{formatCents(c.valorPorAcaoCents)}</span>
+                <span className="dinheiro">{formatNaMoeda(c.valorPorAcaoCents, moeda)}</span>
               </span>
               <span className="block text-xs text-fg-muted">
-                com margem, <span className="dinheiro font-mono tnum">{formatCents(c.comMargemCents)}</span>
+                com margem, <span className="dinheiro font-mono tnum">{formatNaMoeda(c.comMargemCents, moeda)}</span>
               </span>
             </span>
           </li>
@@ -701,7 +743,7 @@ function Detalhe({ ok }: { ok: AvaliacaoPonderada }) {
           <ComoSeCalcula titulo="Ver o cenário central ano a ano" className="mt-1">
             <p>
               Cada fluxo vale menos hoje do que no ano em que chega, e é a taxa de desconto que diz
-              quanto. Valores em milhares de milhões.
+              quanto. Valores em milhares de milhões{moeda ? ` de ${moeda}` : ""}.
             </p>
             <div className="scroll-x">
               <table className="w-full text-[0.8125rem]">
@@ -800,6 +842,7 @@ function Historial({ contas }: { contas: Fundamentais }) {
       <h2 className="font-display text-lg font-semibold tracking-tight">O que a empresa fez até aqui</h2>
       <p className="mb-3 mt-1 text-[0.8125rem] leading-snug text-fg-muted">
         Serve para julgar o crescimento que assumiste. Olha para o caminho, não só para o último ano.
+        {contas.moedaRelato ? ` Os valores estão em ${contas.moedaRelato}, como a empresa os apresenta.` : ""}
       </p>
 
       <HistoricoGrafico historico={h} />
@@ -972,6 +1015,7 @@ function Campo({
   onChange,
   placeholder,
   unidade,
+  moeda,
   ajuda,
   texto,
 }: {
@@ -981,6 +1025,8 @@ function Campo({
   onChange: (v: string) => void;
   placeholder?: string;
   unidade?: string;
+  /** Junta-se à unidade, quando o valor é dinheiro. */
+  moeda?: string;
   /** O que o termo quer dizer, em linguagem comum. */
   ajuda?: string;
   /** É um nome e não um número. */
@@ -990,7 +1036,7 @@ function Campo({
     <div className="min-w-0">
       <label className="label" htmlFor={id}>
         {label}
-        {unidade ? <span className="sr-only"> ({unidade === "mM" ? "em milhares de milhões" : unidade})</span> : null}
+        {unidade ? <span className="sr-only"> ({unidade === "mM" ? "em milhares de milhões" : unidade}{moeda ? ` de ${moeda}` : ""})</span> : null}
       </label>
       <span className="relative block">
         <input
@@ -1000,11 +1046,12 @@ function Campo({
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           aria-describedby={ajuda ? `${id}-ajuda` : undefined}
-          className={`input ${unidade ? "pr-12" : ""}`}
+          className={`input ${moeda ? "pr-20" : unidade ? "pr-12" : ""}`}
         />
         {unidade ? (
           <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-fg-faint">
             {unidade}
+            {moeda ? ` ${moeda}` : ""}
           </span>
         ) : null}
       </span>
