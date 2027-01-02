@@ -69,6 +69,7 @@ export default async function Page({
                 ? null
                 : Math.round(guardada.priceAtStudyCents) / 100,
             cenarios: guardada.scenarios,
+            moeda: guardada.currency,
           }
         : null,
   };

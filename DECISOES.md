@@ -3734,3 +3734,10 @@ guardar uma avaliação, a fase sugerida passa a ser "À espera de preço" tamb�
 quando a ação custa mais do que vale: estar cara hoje não é razão para a
 descartar. Arquivar é sempre uma escolha de quem guarda. O que já está no funil
 não muda.
+
+**Cada avaliação tem uma moeda só, a da cotação** (decisão do Tiago, 2027-01-02).
+Uma ação americana estuda-se em dólares do princípio ao fim e nada passa a euros;
+entre empresas compara-se a percentagem. Quando as contas vêm noutra moeda,
+convertem-se à taxa do BCE, à vista. Sem taxa, os campos ficam por preencher. Os
+estudos antigos ficam "por confirmar": assumir euros era gravar o erro. Ao passar
+para o património, um preço que não esteja em euros não vai. Migração `0049`.

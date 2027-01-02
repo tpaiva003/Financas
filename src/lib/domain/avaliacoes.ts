@@ -94,6 +94,8 @@ export interface AvaliacaoResumo {
   precoPonderadoCents: number | null;
   /** O preço de mercado no dia do estudo. */
   precoNaAlturaCents: number | null;
+  /** A moeda dos dois preços. Sem ela, está por confirmar: não são euros. */
+  moeda?: string | null;
   upsidePct: number | null;
   notas: string | null;
   /** O domínio da marca, para o logo. */

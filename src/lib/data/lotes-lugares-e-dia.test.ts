@@ -1,6 +1,6 @@
 /**
  * O que sai para o Supabase: autoria de um lote, pessoais escondidas de um
- * participante, e uma recorrente antes de a 0048 correr.
+ * participante, e o que se grava antes de a 0048 e a 0049 correrem.
  *
  * Cliente verdadeiro, rede de mentira: confere-se o pedido.
  */
@@ -101,6 +101,46 @@ describe("uma recorrente antes da 0048", () => {
   it("outro erro não se repete nem se esconde", async () => {
     respostas = [json({ message: "permission denied" }, 403)];
     await expect(repo.createRecurring(nova)).rejects.toThrow("permission denied");
+    expect(pedidos).toHaveLength(1);
+  });
+});
+
+describe("a moeda de um estudo antes de a 0049 correr", () => {
+  const SEM_MOEDA = () =>
+    json({ code: "PGRST204", message: "Could not find the 'currency' column of 'valuations' in the schema cache" }, 400);
+  const estudo = {
+    fcfCents: 1,
+    shares: 1,
+    netDebtCents: 0,
+    discountPct: 8,
+    perpetualPct: 2,
+    years: 10,
+    marginPct: 30,
+    scenarios: [],
+    weightedPriceCents: 100,
+    priceAtStudyCents: 100,
+    upsidePct: 0,
+    valuedAt: "2027-01-02",
+    currency: "USD",
+  };
+  const nova = { spaceId: "amb-1", symbol: null, name: "Ensaio", stage: "estudo" as const, studyDate: "2027-01-02", notes: null };
+
+  it("grava o estudo na mesma, sem a moeda", async () => {
+    respostas = [SEM_MOEDA(), json(null, 201), SEM_MOEDA(), json(null)];
+    await repo.createValuation({ ...nova, estudo });
+    await repo.setValuationEstudo("val_1", "amb-1", estudo);
+    expect(pedidos.map((p) => p.corpo.includes('"currency":"USD"'))).toEqual([true, false, true, false]);
+    expect(pedidos[3]!.url).toContain("space_id=eq.amb-1");
+  });
+
+  it("confirmar só a moeda dá erro, em vez de fingir que gravou", async () => {
+    respostas = [SEM_MOEDA()];
+    await expect(repo.updateValuation("val_1", "amb-1", { currency: "USD" })).rejects.toThrow("currency");
+  });
+
+  it("outro erro não é engolido", async () => {
+    respostas = [json({ message: "sem ligação" }, 400)];
+    await expect(repo.createValuation({ ...nova, estudo })).rejects.toThrow("sem ligação");
     expect(pedidos).toHaveLength(1);
   });
 });

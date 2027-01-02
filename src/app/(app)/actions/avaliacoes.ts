@@ -8,6 +8,8 @@ import { ESCRITA_CONGELADA } from "@/lib/congelamento";
 import { getRepository } from "@/lib/data";
 import { buscarFundamentais } from "@/lib/services/fundamentais-service";
 import { descobrirMarcas } from "@/lib/services/marca-service";
+import { fetchReferenceRate } from "@/lib/services/fx-rate";
+import { colunaInexistente } from "@/lib/data/tabela-inexistente";
 import {
   hojeEmPortugal,
   avaliarCenarios,
@@ -15,8 +17,11 @@ import {
   etapaValida,
   etapaSugerida,
   ETAPA_LABEL,
+  lerMoeda,
+  moedasBatem,
+  taxaCruzada,
 } from "@/lib/domain";
-import type { CenarioDcf, Fundamentais } from "@/lib/domain";
+import type { CambioDasContas, CenarioDcf, Fundamentais } from "@/lib/domain";
 import { parseNumber } from "./_partilhado";
 import type { ActionState } from "./_tipos";
 
@@ -89,6 +94,25 @@ export async function descobrirMarcasFunilAction(
 export interface FundamentaisState extends ActionState {
   simbolo?: string | null;
   dados?: Fundamentais | null;
+  /** O câmbio das contas para a moeda da cotação, quando são diferentes. */
+  cambio?: CambioDasContas | null;
+}
+
+/**
+ * O câmbio para pôr as contas na moeda da cotação, ou `null`.
+ *
+ * As duas taxas são pedidas ao BCE por euro. Se faltar uma, não há câmbio: o
+ * formulário fica por preencher em vez de levar uma taxa inventada.
+ */
+async function cambioDasContas(d: Fundamentais): Promise<CambioDasContas | null> {
+  const { moedaRelato: de, moedaCotacao: para } = d;
+  if (!de || !para || moedasBatem(d)) return null;
+  const porEuro = (m: string) =>
+    m === "EUR" ? Promise.resolve({ rate: 1, date: null }) : fetchReferenceRate(m);
+  const [a, b] = await Promise.all([porEuro(de), porEuro(para)]);
+  const taxa = a && b ? taxaCruzada(a.rate, b.rate) : null;
+  const data = a?.date ?? b?.date;
+  return taxa !== null && data ? { de, para, taxa, data } : null;
 }
 
 /**
@@ -121,6 +145,7 @@ export async function buscarFundamentaisAction(
     ok: true,
     simbolo: r.simbolo,
     dados: r.dados,
+    cambio: await cambioDasContas(r.dados),
     message: r.dados.emFalta.length
       ? `Preenchi o que veio. Faltou ${r.dados.emFalta.join(", ")}: escreve à mão.`
       : "Preenchido com os dados do Yahoo Finance. Confere antes de decidir.",
@@ -191,6 +216,9 @@ export async function guardarAvaliacaoAction(
   if (!nome) return { error: "Escreve o nome da empresa antes de guardar." };
   const simboloBruto = String(formData.get("symbol") ?? "").trim();
 
+  const moeda = lerMoeda(formData.get("currency"));
+  if (!moeda) return { error: "Escolhe a moeda dos valores antes de guardar." };
+
   const n = (k: string) => parseNumber(formData.get(k));
   const fcfCents = n("fcfCents");
   const shares = n("shares");
@@ -255,6 +283,7 @@ export async function guardarAvaliacaoAction(
     priceAtStudyCents: priceCents === null ? null : Math.round(priceCents),
     upsidePct: avaliacao.ok.upsidePonderadoPct,
     valuedAt: hoje,
+    currency: moeda,
     /**
      * Os rácios que a busca de dados trouxe, congelados com o estudo.
      *
@@ -431,6 +460,44 @@ export async function editarAvaliacaoAction(
 
   revalidatePath("/patrimonio/avaliacoes");
   return { ok: true, message: "Guardado." };
+}
+
+/**
+ * Dizer em que moeda está um estudo antigo.
+ *
+ * **Só serve para o que está por confirmar.** Num estudo que já tem moeda, mudar
+ * a etiqueta sem mexer nos números transformava dólares em euros.
+ */
+export async function confirmarMoedaAvaliacaoAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const ctx = await getSpaceContext();
+  if (ctx.viewerRole === "submitter") return { error: "Sem permissão." };
+  if (ctx.congelado) return { error: ESCRITA_CONGELADA };
+
+  const id = String(formData.get("id") ?? "").trim();
+  const moeda = lerMoeda(formData.get("currency"));
+  if (!moeda) return { error: "Escolhe a moeda." };
+
+  const existente = (await getRepository().listValuations(ctx.space.id).catch(() => [])).find(
+    (v) => v.id === id,
+  );
+  if (!existente) return { error: "Essa avaliação já não existe." };
+  if (existente.currency) {
+    return { error: `Este estudo já está em ${existente.currency}. Para mudar, refaz o estudo.` };
+  }
+
+  try {
+    await getRepository().updateValuation(id, ctx.space.id, { currency: moeda });
+  } catch (e) {
+    if (e instanceof Error && colunaInexistente(e, "currency")) {
+      return { error: "Ainda não dá para guardar a moeda: falta correr a migração 0049 na base de dados." };
+    }
+    return { error: porqueNaoGravou(e, "a moeda") };
+  }
+  revalidatePath("/patrimonio/avaliacoes");
+  return { ok: true, message: `Valores em ${moeda}.` };
 }
 
 export async function mudarEtapaAvaliacaoAction(formData: FormData): Promise<void> {

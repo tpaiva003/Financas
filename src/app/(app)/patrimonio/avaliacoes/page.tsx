@@ -49,6 +49,7 @@ export default async function Page({
     dataDoEstudo: v.valuedAt,
     precoPonderadoCents: v.weightedPriceCents,
     precoNaAlturaCents: v.priceAtStudyCents,
+    moeda: v.currency,
     upsidePct: v.upsidePct,
     notas: v.notes,
     logoDomain: v.logoDomain,

@@ -16,7 +16,7 @@
  * dele fechava-se, e a confirmação ia com ela.
  */
 
-import { startTransition, useState, useTransition } from "react";
+import { startTransition, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormState, useFormStatus } from "react-dom";
@@ -24,7 +24,7 @@ import {
   ETAPAS,
   ETAPA_EXPLICACAO,
   ETAPA_LABEL,
-  formatCents,
+  formatNaMoeda,
   monogramFor,
   quantoFaltaDescer,
   type AvaliacaoNoFunil,
@@ -34,11 +34,13 @@ import { porFase, type FaseEscolhida } from "@/lib/funil-ecra";
 import { pctTxt } from "@/lib/avaliacao-ecra";
 import {
   apagarAvaliacaoAction,
+  confirmarMoedaAvaliacaoAction,
   editarAvaliacaoAction,
   mudarEtapaAvaliacaoAction,
 } from "@/app/(app)/actions/avaliacoes";
 import type { ActionState } from "@/app/(app)/actions/_tipos";
 import { AvaliacaoAnexos, type AnexoAvaliacaoView } from "./AvaliacaoAnexos";
+import { EscolherMoeda } from "./EscolherMoeda";
 import { Modal } from "./Modal";
 import { Icone } from "./ui/Icones";
 import { MenuDeLinha } from "./ui/MenuDeLinha";
@@ -46,7 +48,7 @@ import { Segmentos } from "./ui/Segmentos";
 
 const vazio: ActionState = {};
 
-type Janela = { tipo: "fase" | "notas" | "remover"; id: string };
+type Janela = { tipo: "fase" | "notas" | "moeda" | "remover"; id: string };
 
 export function FunilAvaliacoes({
   funil,
@@ -144,6 +146,8 @@ export function FunilAvaliacoes({
       {janela && aberta ? (
         janela.tipo === "fase" ? (
           <MudarDeFase a={aberta} aoFechar={fechar} aoMudar={(para) => setMudou({ id: aberta.id, para })} />
+        ) : janela.tipo === "moeda" ? (
+          <ConfirmarMoeda a={aberta} aoFechar={fechar} />
         ) : janela.tipo === "remover" ? (
           <Remover a={aberta} anexos={(anexosPorAvaliacao[aberta.id] ?? []).length} aoFechar={fechar} />
         ) : (
@@ -249,12 +253,12 @@ function Cartao({
         <div className="mt-3">
           <p className="text-xs text-fg-muted">Compras até</p>
           <p className="font-display text-xl font-semibold tracking-tight tnum">
-            <span className="dinheiro">{formatCents(a.precoPonderadoCents)}</span>
+            <span className="dinheiro">{formatNaMoeda(a.precoPonderadoCents, a.moeda)}</span>
           </p>
           <p className="mt-0.5 text-xs leading-snug text-fg-muted">
             {a.precoNaAlturaCents !== null ? (
               <>
-                Estava a <span className="dinheiro">{formatCents(a.precoNaAlturaCents)}</span>
+                Estava a <span className="dinheiro">{formatNaMoeda(a.precoNaAlturaCents, a.moeda)}</span>
                 {a.dataDoEstudo ? <> a {dia(a.dataDoEstudo)}</> : null}.{" "}
                 {falta !== null ? (
                   <>
@@ -270,6 +274,15 @@ function Cartao({
               </>
             )}
           </p>
+          {a.moeda ? null : (
+            <button
+              type="button"
+              className="mt-1 inline-flex min-h-10 items-center text-xs text-warn underline underline-offset-2"
+              onClick={() => abrir("moeda")}
+            >
+              Moeda por confirmar
+            </button>
+          )}
         </div>
       ) : (
         <p className="mt-3 text-xs leading-snug text-fg-muted">Apontada a {dia(a.data)}, por estudar.</p>
@@ -387,6 +400,54 @@ function MudarDeFase({
         </button>
       </div>
     </Modal>
+  );
+}
+
+/** Os estudos antigos não guardaram a moeda. Só quem os fez sabe qual era. */
+function ConfirmarMoeda({ a, aoFechar }: { a: AvaliacaoNoFunil; aoFechar: () => void }) {
+  const [state, confirmar] = useFormState(confirmarMoedaAvaliacaoAction, vazio);
+  const [moeda, setMoeda] = useState("");
+  const fechar = useRef(aoFechar);
+  fechar.current = aoFechar;
+  useEffect(() => {
+    if (state.ok) fechar.current();
+  }, [state]);
+
+  return (
+    <Modal titulo={`Em que moeda está ${a.nome}?`} aoFechar={aoFechar}>
+      <form action={confirmar} className="mt-2 space-y-4">
+        <input type="hidden" name="id" value={a.id} />
+        <p className="text-sm leading-relaxed text-fg-muted">
+          Este estudo foi guardado sem moeda. Escolhe a da cotação: os números ficam como estão.
+        </p>
+        <div>
+          <label className="label" htmlFor="moeda-do-estudo">
+            Moeda
+          </label>
+          <EscolherMoeda id="moeda-do-estudo" nome="currency" valor={moeda} aoMudar={setMoeda} />
+        </div>
+        {state.error ? (
+          <p role="alert" className="text-sm leading-snug text-debt">
+            {state.error}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className="btn-ghost" onClick={aoFechar}>
+            Cancelar
+          </button>
+          <BotaoConfirmarMoeda desativado={!moeda} />
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function BotaoConfirmarMoeda({ desativado }: { desativado: boolean }) {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" className="btn-primary" disabled={pending || desativado}>
+      {pending ? "A guardar…" : "Guardar"}
+    </button>
   );
 }
 

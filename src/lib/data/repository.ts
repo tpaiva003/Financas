@@ -475,6 +475,8 @@ export interface StoredValuation {
   weightedPriceCents: number | null;
   priceAtStudyCents: number | null;
   upsidePct: number | null;
+  /** A moeda de todos os valores do estudo. `null` num estudo antigo: por confirmar. */
+  currency: string | null;
 
   /**
    * Os rácios da empresa **no dia do estudo**, quando a busca de dados correu.
@@ -510,6 +512,8 @@ export interface ValuationEstudo {
   priceAtStudyCents: number | null;
   upsidePct: number | null;
   valuedAt: string;
+  /** A moeda de todos os valores acima. Um estudo novo tem-na sempre. */
+  currency: string;
   /** Os rácios que a fonte deu, quando deu. Ver `StoredValuation`. */
   sector?: string | null;
   rocePct?: number | null;
@@ -539,6 +543,8 @@ export interface UpdateValuationInput {
   notes?: string | null;
   logoDomain?: string | null;
   aiSummary?: string | null;
+  /** Só para dizer a moeda de um estudo que a não tinha. */
+  currency?: string;
 }
 
 /**

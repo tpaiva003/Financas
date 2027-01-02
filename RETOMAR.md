@@ -5,11 +5,10 @@
 >
 > Última atualização: 2027-01-02. **Começa pela secção 0-agora.**
 >
-> A base em produção é o `main`. O trabalho desde 26/12 entrou pelo **PR #60**,
-> fundido a 2027-01-02 a pedido do Tiago, que testa em produção. Há **duas
-> migrações por aplicar, `0047` e `0048`**:
-> a app funciona sem elas. Sem a primeira, a fusão de comerciantes avisa ao
-> gravar; sem a segunda, uma recorrente de dia 31 continua a ficar no 28.
+> A base em produção é o `main`, com o **PR #60** fundido a 2027-01-02. O Tiago
+> disse que as migrações `0047` e `0048` já correram (não confirmado daqui).
+> **Por aplicar: a `0049`** (moeda das avaliações). Sem ela a app funciona, e os
+> estudos novos ficam com a moeda por confirmar.
 
 ---
 
@@ -33,7 +32,7 @@ Também no PR #60. O porquê está na última secção do `DECISOES.md`.
 - **Depois do deploy:** abrir um recibo e enviar um documento. A política de
   conteúdo nova só deixa ligar à própria app e ao Supabase; se algo for
   recusado, a consola diz qual foi a origem e acerta-se em `lib/cabecalhos.mjs`.
-- **Por decidir pelo Tiago:** moeda nos estudos, que muda o modelo de dados.
+- **Moeda nas avaliações:** feita, à espera da migração `0049`. Uma por estudo, a da cotação.
 - **Textos legais** revistos a 2027-01-02 contra o código. Mudar o que se guarda ou a
   quem se envia obriga a mudar `/privacidade` (há teste em `textos-legais.test.ts`).
 - **Pequeno, por fazer:** `SplitManual.tsx` ainda tem o aspeto antigo.
