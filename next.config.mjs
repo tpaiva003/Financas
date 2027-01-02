@@ -1,3 +1,7 @@
+import { ACTIONS_BODY_LIMIT } from "./src/lib/limites-envio.mjs";
+import { cabecalhosDeSeguranca } from "./src/lib/cabecalhos.mjs";
+import { SOURCE_NOINDEX } from "./src/lib/paginas-indexaveis.mjs";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -5,20 +9,19 @@ const nextConfig = {
   // usam APIs de Node e não devem ser processadas pelo bundler.
   experimental: {
     serverComponentsExternalPackages: ["pdf-parse", "xlsx"],
+    serverActions: { bodySizeLimit: ACTIONS_BODY_LIMIT },
   },
-  // Cabeçalhos de segurança base. A app é privada (atrás de auth); nada deve ser
-  // indexado nem embebido. A landing pública (futura) é a única exceção e mesmo
-  // essa não expõe dados.
+  // Cabeçalhos de segurança base, em tudo. O `noindex` vai em tudo menos nas
+  // páginas que o sitemap anuncia: a lista é uma só, em `paginas-indexaveis`.
   async headers() {
     return [
       {
         source: "/:path*",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "X-Robots-Tag", value: "noindex, nofollow" },
-        ],
+        headers: cabecalhosDeSeguranca({ dev: process.env.NODE_ENV === "development" }),
+      },
+      {
+        source: SOURCE_NOINDEX,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
     ];
   },

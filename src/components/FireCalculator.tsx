@@ -1,7 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { buildFire, formatCents, toCents } from "@/lib/domain";
+import { DEFAULT_COAST_YEARS, buildFire, formatCents, toCents } from "@/lib/domain";
+import { anosPorExtenso, pct } from "./patrimonio/formato";
+import { Cabecalho } from "./ui/Cabecalho";
+import { ComoSeCalcula } from "./ui/ComoSeCalcula";
 
 /** Euros para o campo de texto, em formato europeu. */
 function euros(cents: number): string {
@@ -14,12 +17,16 @@ function parse(v: string): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+/** A poupança com que a conta arranca. É um exemplo, e o ecrã di-lo. */
+const POUPANCA_DE_EXEMPLO = "500";
+
 /**
  * Calculadora FIRE.
  *
  * Arranca com números reais: o património vem do que está registado e o gasto
  * anual vem da média mensal das despesas do ambiente. Tudo é editável, porque
- * o valor de um exercício destes está em mexer nos pressupostos.
+ * o valor de um exercício destes está em mexer nos pressupostos. Por isso o
+ * resultado vem primeiro e nunca sai do ecrã enquanto se mexe.
  */
 export function FireCalculator({
   netWorthCents,
@@ -29,150 +36,230 @@ export function FireCalculator({
   suggestedAnnualExpensesCents: number;
 }) {
   const [annual, setAnnual] = useState(euros(suggestedAnnualExpensesCents));
-  const [savings, setSavings] = useState("500");
+  const [savings, setSavings] = useState(POUPANCA_DE_EXEMPLO);
   const [swr, setSwr] = useState(4);
   const [ret, setRet] = useState(5);
 
+  const annualCents = toCents(parse(annual));
   const result = buildFire({
     netWorthCents,
-    annualExpensesCents: toCents(parse(annual)),
+    annualExpensesCents: annualCents,
     monthlySavingsCents: toCents(parse(savings)),
     withdrawalRatePct: swr,
     realReturnPct: ret,
   });
 
-  return (
-    <div className="card space-y-5 p-6">
-      <div>
-        <h2 className="label">Independência financeira</h2>
-        <p className="text-sm text-fg-muted">
-          Quando o património rende o suficiente para pagar o ano todo, trabalhar
-          passa a ser escolha. Os valores começam nos teus números reais e podes
-          mexer em tudo.
-        </p>
-      </div>
+  // Sem gasto não há alvo, e a conta respondia "já lá chegaste" a quem ainda
+  // não escreveu nada.
+  const semGasto = annualCents <= 0;
+  const chegou = !semGasto && result.yearsToFire === 0;
+  const nunca = result.yearsToFire === null;
+  const quando = semGasto
+    ? "Falta o gasto por ano"
+    : chegou
+      ? "Já lá chegaste"
+      : nunca
+        ? "Assim, nunca"
+        : `Daqui a ${anosPorExtenso(result.yearsToFire!)}`;
+  const progresso = Math.max(0, Math.min(100, Math.round(result.progressPct)));
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className="label" htmlFor="fire-annual">Gasto por ano</label>
-          <div className="relative">
-            <input
-              id="fire-annual"
-              inputMode="decimal"
-              value={annual}
-              onChange={(e) => setAnnual(e.target.value)}
-              className="input pr-8"
-            />
-            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-fg-faint">
-              €
-            </span>
-          </div>
-          {suggestedAnnualExpensesCents > 0 ? (
-            <p className="mt-1 text-xs text-fg-faint">
-              Sugerido a partir das tuas despesas:{" "}
-              <button
-                type="button"
-                onClick={() => setAnnual(euros(suggestedAnnualExpensesCents))}
-                className="underline underline-offset-2 hover:text-fg-muted"
-              >
-                {formatCents(suggestedAnnualExpensesCents)}
-              </button>
+  return (
+    <>
+      <Cabecalho
+        titulo="FIRE"
+        frase="Independência financeira: quando o que tens rende o suficiente para pagar o ano, trabalhar passa a ser escolha."
+      />
+
+      <div className="duas-colunas">
+        <section className="card p-5 sm:p-6" aria-label="Resultado">
+          <p className="eyebrow">Quando lá chegas</p>
+          <p className="mt-1 font-display text-4xl font-semibold tracking-tight">{quando}</p>
+          {!semGasto && nunca ? (
+            <p className="mt-1 text-sm text-fg-muted">
+              Com esta poupança e este retorno, o dinheiro não chega ao que precisas.
             </p>
           ) : null}
-        </div>
+          {!semGasto && !nunca && !chegou && result.targetYear ? (
+            <p className="mt-1 text-sm text-fg-muted">Por volta de {result.targetYear}.</p>
+          ) : null}
 
-        <div>
-          <label className="label" htmlFor="fire-savings">Poupança por mês</label>
-          <div className="relative">
-            <input
-              id="fire-savings"
-              inputMode="decimal"
-              value={savings}
-              onChange={(e) => setSavings(e.target.value)}
-              className="input pr-8"
+          {semGasto ? (
+            <p className="mt-3 text-sm text-fg-muted">
+              Escreve quanto gastas por ano: é isso que diz quanto é suficiente.
+            </p>
+          ) : (
+            <>
+              <div className="mt-6 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <p className="eyebrow">Precisas de</p>
+                <p className="font-display text-2xl font-semibold tracking-tight tnum">
+                  <span className="dinheiro">{formatCents(result.fireNumberCents)}</span>
+                </p>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Parte do caminho já feita"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={progresso}
+                className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-panel2"
+              >
+                <div className="h-full rounded-full bg-marca" style={{ width: `${progresso}%` }} />
+              </div>
+              <p className="mt-2 text-sm text-fg-muted">
+                Tens <span className="dinheiro text-fg">{formatCents(netWorthCents)}</span>, {progresso}% do
+                caminho.
+                {result.remainingCents > 0 ? (
+                  <>
+                    {" "}
+                    Faltam <span className="dinheiro text-fg">{formatCents(result.remainingCents)}</span>.
+                  </>
+                ) : null}
+              </p>
+
+              <dl className="mt-6 grid gap-x-8 gap-y-4 border-t border-hair pt-5 sm:grid-cols-2">
+                <div>
+                  <dt className="eyebrow">O que já rende</dt>
+                  <dd className="mt-0.5 font-display text-xl font-semibold tracking-tight tnum">
+                    <span className="dinheiro">{formatCents(result.currentMonthlyIncomeCents)}</span> por mês
+                  </dd>
+                  <dd className="text-[0.8125rem] text-fg-muted">
+                    Paga {Math.round(result.expensesCoveredPct)}% do que gastas.
+                  </dd>
+                </div>
+                <div>
+                  <dt className="eyebrow">Para poder parar de poupar</dt>
+                  <dd className="mt-0.5 font-display text-xl font-semibold tracking-tight tnum">
+                    <span className="dinheiro">{formatCents(result.coastNumberCents)}</span>
+                  </dd>
+                  <dd className="text-[0.8125rem] text-fg-muted">
+                    {result.coastReached
+                      ? `Já tens: a render sozinho, chega lá em ${DEFAULT_COAST_YEARS} anos.`
+                      : `Com isto hoje, chegavas lá em ${DEFAULT_COAST_YEARS} anos sem poupar mais.`}
+                  </dd>
+                </div>
+              </dl>
+            </>
+          )}
+
+          <ComoSeCalcula className="mt-4">
+            <p>
+              O que precisas é o gasto de um ano a dividir pela taxa de levantamento: a 4%, são 25 anos
+              de despesas. O tempo conta com o que já tens, a poupança de cada mês e o retorno.
+            </p>
+            <p>
+              O retorno já vem sem a inflação, por isso os valores estão em dinheiro de hoje. Parar de
+              poupar e deixar render é o que se chama &ldquo;coast FIRE&rdquo;.
+            </p>
+          </ComoSeCalcula>
+        </section>
+
+        <section aria-label="Os teus números">
+          <div className="card space-y-5 p-5 sm:p-6">
+            <h2 className="font-display text-lg font-semibold tracking-tight">Mexe nos números</h2>
+            <Euros
+              id="fire-annual"
+              label="Gasto por ano"
+              value={annual}
+              onChange={setAnnual}
+              nota={
+                suggestedAnnualExpensesCents <= 0 ? null : annual === euros(suggestedAnnualExpensesCents) ? (
+                  "É a média das tuas despesas."
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setAnnual(euros(suggestedAnnualExpensesCents))}
+                    className="min-h-[2rem] text-left underline underline-offset-4 hover:text-fg"
+                  >
+                    Voltar à média das despesas,{" "}
+                    <span className="dinheiro">{formatCents(suggestedAnnualExpensesCents)}</span>
+                  </button>
+                )
+              }
             />
-            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-fg-faint">
-              €
-            </span>
+            <Euros
+              id="fire-savings"
+              label="Poupança por mês"
+              value={savings}
+              onChange={setSavings}
+              nota={savings === POUPANCA_DE_EXEMPLO ? "É um exemplo. Escreve quanto poupas tu." : null}
+            />
+            <Slider
+              id="fire-ret"
+              label="Retorno por ano"
+              value={ret}
+              min={0}
+              max={10}
+              step={0.5}
+              onChange={setRet}
+              hint="Já sem a inflação."
+            />
+            <Slider
+              id="fire-swr"
+              label="Quanto levantas por ano"
+              value={swr}
+              min={2}
+              max={6}
+              step={0.5}
+              onChange={setSwr}
+              hint="4% do que tens é o ponto de partida habitual."
+            />
           </div>
-        </div>
-      </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Slider
-          id="fire-swr"
-          label="Taxa de levantamento"
-          value={swr}
-          min={2}
-          max={6}
-          step={0.5}
-          onChange={setSwr}
-          hint="A regra dos 4% é o ponto de partida habitual, não é lei da física."
-        />
-        <Slider
-          id="fire-ret"
-          label="Retorno real por ano"
-          value={ret}
-          min={0}
-          max={10}
-          step={0.5}
-          onChange={setRet}
-          hint="Já descontada a inflação, por isso os valores mantêm o poder de compra de hoje."
-        />
-      </div>
-
-      <div className="rounded-xl border border-hair bg-panel2/40 p-5">
-        <p className="eyebrow">Precisas de</p>
-        <p className="mt-1 font-display text-4xl font-semibold tracking-tight tnum">
-          {formatCents(result.fireNumberCents)}
-        </p>
-        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-panel2">
+          {/*
+            Numa coluna só, quem mexe nos números já não vê o resultado. Esta
+            faixa cola-se por cima da barra de baixo, que existe até ao `lg`.
+          */}
           <div
-            className="h-full rounded-full bg-credit"
-            style={{ width: `${Math.max(0, Math.min(100, result.progressPct))}%` }}
-          />
-        </div>
-        <p className="mt-2 text-sm text-fg-muted">
-          Tens {formatCents(netWorthCents)},{" "}
-          <span className="text-fg">{Math.max(0, Math.round(result.progressPct))}%</span> do
-          caminho.
-          {result.remainingCents > 0 ? ` Faltam ${formatCents(result.remainingCents)}.` : " Chegaste lá."}
-        </p>
+            aria-hidden
+            className="card sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 mt-3 flex flex-wrap items-baseline justify-between gap-x-4 !bg-panel px-5 py-3 text-sm lg:bottom-4 xl:hidden"
+          >
+            <span className="font-medium text-fg">{quando}</span>
+            {semGasto ? null : (
+              <span className="text-fg-muted">
+                precisas de <span className="dinheiro tnum text-fg">{formatCents(result.fireNumberCents)}</span>
+              </span>
+            )}
+          </div>
+          <p className="sr-only" role="status">
+            {quando}
+          </p>
+        </section>
       </div>
+    </>
+  );
+}
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Box
-          label="Quando"
-          value={
-            result.yearsToFire === null
-              ? "Nunca, assim"
-              : result.yearsToFire === 0
-                ? "Agora"
-                : `${result.yearsToFire.toFixed(1)} anos`
-          }
-          hint={
-            result.targetYear && result.yearsToFire
-              ? `Por volta de ${result.targetYear}`
-              : result.yearsToFire === null
-                ? "Sem poupança e sem retorno não há caminho"
-                : undefined
-          }
+function Euros({
+  id,
+  label,
+  value,
+  onChange,
+  nota,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  nota: React.ReactNode;
+}) {
+  return (
+    <div>
+      <label className="label" htmlFor={id}>
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          inputMode="decimal"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="input pr-8"
         />
-        <Box
-          label="Rendimento hoje"
-          value={`${formatCents(result.currentMonthlyIncomeCents)}/mês`}
-          hint={`Cobre ${Math.round(result.expensesCoveredPct)}% do que gastas`}
-        />
-        <Box
-          label="Coast FIRE"
-          value={formatCents(result.coastNumberCents)}
-          hint={
-            result.coastReached
-              ? "Já podes parar de poupar e deixar render"
-              : "Ter isto hoje bastaria, sem poupar mais, para lá chegar em 20 anos"
-          }
-        />
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-fg-muted">
+          €
+        </span>
       </div>
+      {nota ? <div className="mt-1 text-[0.8125rem] text-fg-muted">{nota}</div> : null}
     </div>
   );
 }
@@ -198,8 +285,9 @@ function Slider({
 }) {
   return (
     <div>
-      <label className="label" htmlFor={id}>
-        {label}: <span className="text-fg">{value}%</span>
+      <label className="label mb-0 flex justify-between gap-3" htmlFor={id}>
+        {label}
+        <span className="font-mono tnum text-fg">{pct(value)}</span>
       </label>
       <input
         id={id}
@@ -208,20 +296,14 @@ function Slider({
         max={max}
         step={step}
         value={value}
+        aria-valuetext={pct(value)}
+        aria-describedby={`${id}-nota`}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full accent-fg"
+        className="h-10 w-full accent-marca-tinta"
       />
-      <p className="mt-1 text-xs text-fg-faint">{hint}</p>
-    </div>
-  );
-}
-
-function Box({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="rounded-xl border border-hair p-4">
-      <p className="eyebrow">{label}</p>
-      <p className="mt-1 font-display text-xl font-semibold tracking-tight tnum">{value}</p>
-      {hint ? <p className="mt-1 text-xs text-fg-faint">{hint}</p> : null}
+      <p id={`${id}-nota`} className="text-[0.8125rem] text-fg-muted">
+        {hint}
+      </p>
     </div>
   );
 }

@@ -1,72 +1,71 @@
 import Link from "next/link";
 import { LoginForm } from "@/components/LoginForm";
+import { FilaDeEspera } from "@/components/FilaDeEspera";
+import { PaginaSimples, Recado } from "@/components/PaginaSimples";
 
 export const metadata = { title: "Entrar · Rachar" };
+
+const LIGACAO = "text-marca-tinta underline-offset-4 hover:underline";
 
 export default function LoginPage({
   searchParams,
 }: {
-  searchParams: { callbackUrl?: string; error?: string };
+  searchParams: {
+    callbackUrl?: string;
+    error?: string;
+    cheio?: string;
+    convite?: string;
+    recuperada?: string;
+  };
 }) {
+  // A porta fechada do registo: houve vaga a menos, não erro a mais. Quem cai
+  // aqui vinha registar-se e encontrou o tecto do dia — a resposta útil não é
+  // "tenta amanhã", é guardar o email e avisar quando for a vez.
+  if (searchParams.cheio === "1") {
+    return (
+      <PaginaSimples
+        titulo="Por hoje não há mais vagas"
+        frase="Abrimos poucas contas por dia. Deixa o teu email e avisamos-te quando for a tua vez."
+      >
+        <FilaDeEspera source="registo-cheio" />
+        <p className="mt-6 text-sm text-fg-muted">
+          Já tens conta? <Link href="/login" className={LIGACAO}>Entra por aqui</Link>
+        </p>
+      </PaginaSimples>
+    );
+  }
+
   return (
-    <main className="relative flex min-h-[100dvh] flex-col">
-      {/* topo */}
-      <header className="flex items-center justify-between px-6 py-6 sm:px-10">
-        <Link href="/" className="flex items-baseline gap-2">
-          <span className="font-display text-sm font-semibold tracking-tight">Rachar</span>
-          <span className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-fg-faint sm:inline">
-            Contas à moda do Porto
-          </span>
-        </Link>
-        <span className="eyebrow hidden sm:block">Acesso privado</span>
-      </header>
-
-      {/* hero */}
-      <div className="flex flex-1 items-center justify-center px-6 pb-16">
-        <div className="w-full max-w-md">
-          <p className="eyebrow animate-fade-in">Área privada</p>
-          <h1 className="mt-4 animate-fade-up font-display text-5xl font-semibold leading-[0.95] tracking-tightest text-balance sm:text-6xl">
-            Bem-vindo
-            <br />
-            <span className="text-fg-muted">de volta.</span>
-          </h1>
-          <p
-            className="mt-5 max-w-sm animate-fade-up text-[15px] leading-relaxed text-fg-muted"
-            style={{ animationDelay: "60ms" }}
-          >
-            Entra para ver o saldo e registar despesas. O acesso é restrito.
-          </p>
-
-          <div className="mt-10 animate-fade-up" style={{ animationDelay: "120ms" }}>
-            {searchParams.error ? (
-              <p
-                role="alert"
-                className="mb-4 rounded-xl border border-debt/30 bg-debt/10 px-4 py-3 text-sm text-debt"
-              >
-                Não foi possível entrar. Confirma o email e a palavra-chave, ou
-                se o teu email tem acesso.
-              </p>
-            ) : null}
-
-            <LoginForm callbackUrl={searchParams.callbackUrl ?? "/dashboard"} />
-          </div>
+    <PaginaSimples titulo="Entrar">
+      {searchParams.convite === "aceite" ? (
+        <div className="mb-4">
+          <Recado>
+            Conta criada. Entra com o email do convite e a palavra-chave que escolheste.
+          </Recado>
         </div>
+      ) : null}
+      {searchParams.recuperada === "1" ? (
+        <div className="mb-4">
+          <Recado>Palavra-chave nova guardada. Já podes entrar com ela.</Recado>
+        </div>
+      ) : null}
+
+      <LoginForm
+        callbackUrl={searchParams.callbackUrl ?? "/dashboard"}
+        erroInicial={searchParams.error}
+      />
+
+      <div className="mt-6 border-t border-hair2 pt-5 text-sm leading-relaxed text-fg-muted">
+        <h2 className="font-medium text-fg">É a primeira vez?</h2>
+        <p className="mt-1">
+          Abre o email de convite e carrega no botão que lá vem: é aí que escolhes
+          a palavra-chave. Se já não tens o email,{" "}
+          <Link href="/recuperar" className={LIGACAO}>pede uma ligação nova</Link>.
+        </p>
+        <p className="mt-2">
+          Não tens convite? <Link href="/#acesso" className={LIGACAO}>Pede acesso</Link>
+        </p>
       </div>
-
-      {/* rodapé */}
-      <footer className="px-6 pb-8 sm:px-10">
-        <div className="flex items-center gap-2 border-t border-hair2 pt-6">
-          <span className="h-1.5 w-1.5 rounded-full bg-credit" />
-          {/* Já não são "2 emails": a app tem contas próprias e ambientes
-              isolados desde que passou a multi-inquilino. */}
-          <p className="eyebrow">
-            Encriptado ·{" "}
-            <Link href="/recuperar" className="hover:text-fg-muted">Esqueci-me</Link> ·{" "}
-            <Link href="/privacidade" className="hover:text-fg-muted">Privacidade</Link> ·{" "}
-            <Link href="/termos" className="hover:text-fg-muted">Termos</Link>
-          </p>
-        </div>
-      </footer>
-    </main>
+    </PaginaSimples>
   );
 }

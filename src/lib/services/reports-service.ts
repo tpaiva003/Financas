@@ -8,13 +8,21 @@ import type { Member, Category } from "@/lib/data";
 import {
   buildAverages,
   buildMonthComparison,
-  computeShares,
+  hojeEmPortugal,
+  quotasDaDespesa,
+  SEM_CATEGORIA,
   type AveragesResult,
   type BaselineMode,
   type MonthComparison,
   type MonthlyAmount,
 } from "@/lib/domain";
-import { identifyMerchant } from "@/lib/domain";
+import { quemDivide } from "./balance-service";
+import {
+  agruparComerciantes,
+  identifyMerchant,
+  resolverAlcunhas,
+  type GrupoComerciante,
+} from "@/lib/domain";
 
 export interface Slice {
   key: string;
@@ -35,6 +43,11 @@ export interface SpaceReport {
   byPayer: Slice[];
   /** Onde se gasta mais, agrupado por comerciante. */
   byMerchant: Slice[];
+  /**
+   * Todos os comerciantes do histórico que quem vê pode ver, já com as junções
+   * do ambiente aplicadas. É daqui que saem as propostas e o "desfazer".
+   */
+  merchantGroups: GrupoComerciante[];
   count: number;
   comparison: MonthComparison;
   periodLabel: string;
@@ -62,9 +75,11 @@ export type ReportPeriodId = (typeof REPORT_PERIODS)[number]["id"];
 /** Primeira data incluída no período (ISO), ou null se for "tudo". */
 function periodStart(months: number): string | null {
   if (months <= 0) return null;
-  const d = new Date();
-  d.setUTCMonth(d.getUTCMonth() - (months - 1));
+  const d = new Date(`${hojeEmPortugal()}T00:00:00Z`);
+  // O dia 1 primeiro: a 31 de agosto, recuar dois meses dava "31 de junho", que
+  // o JavaScript lê como 1 de julho, e o relatório perdia um mês inteiro.
   d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() - (months - 1));
   return d.toISOString().slice(0, 10);
 }
 
@@ -87,7 +102,13 @@ export async function getSpaceReport(
   const period = REPORT_PERIODS.find((p) => p.id === periodId) ?? REPORT_PERIODS[2];
   const from = periodStart(period.months);
 
-  const allExpenses = (await repo.listExpenses({ spaceId, viewerId: viewerMemberId })).filter(
+  const [lidas, alcunhas] = await Promise.all([
+    repo.listExpenses({ spaceId, viewerId: viewerMemberId }),
+    repo.listMerchantAliases(spaceId),
+  ]);
+  const aliases = resolverAlcunhas(alcunhas);
+
+  const allExpenses = lidas.filter(
     (e) =>
       e.status === "confirmed" &&
       e.approvalStatus !== "pending" &&
@@ -99,7 +120,7 @@ export async function getSpaceReport(
   );
 
   // A "minha parte": quota nas partilhadas mais as pessoais do próprio.
-  const participantIds = members.map((m) => m.id);
+  const { users, participatesFrom } = quemDivide(members);
   let sharedCents = 0;
   let personalCents = 0;
   let myShareCents = 0;
@@ -119,7 +140,7 @@ export async function getSpaceReport(
     if (e.kind === "shared") {
       sharedCents += e.amountCents;
       try {
-        myShareCents += computeShares(e.amountCents, e.split, participantIds)[viewerMemberId] ?? 0;
+        myShareCents += quotasDaDespesa(e, users, participatesFrom)[viewerMemberId] ?? 0;
       } catch {
         // Divisão inconsistente com os participantes atuais: não conta.
       }
@@ -128,14 +149,15 @@ export async function getSpaceReport(
       myShareCents += e.amountCents;
     }
 
-    // Agrupa por comerciante: marcas conhecidas primeiro, depois palavras.
+    // Agrupa por comerciante: o que o ambiente juntou à mão, depois as marcas
+    // conhecidas, depois palavras.
     // É isto que faz "Continente Modelo" e "Cont Bom Dia" contarem juntos.
-    const merchant = identifyMerchant(e.description);
+    const merchant = identifyMerchant(e.description, aliases);
     const mKey = merchant.key || e.description.toLowerCase();
     const cur = merchantTotals.get(mKey);
     if (cur) cur.cents += e.amountCents;
     else merchantTotals.set(mKey, { label: merchant.label, cents: e.amountCents });
-    const cat = e.categoryId ?? "outros";
+    const cat = e.categoryId ?? SEM_CATEGORIA;
     catTotals.set(cat, (catTotals.get(cat) ?? 0) + e.amountCents);
     const ym = e.transactionDate.slice(0, 7); // YYYY-MM
     monthTotals.set(ym, (monthTotals.get(ym) ?? 0) + e.amountCents);
@@ -173,6 +195,21 @@ export async function getSpaceReport(
     }))
     .sort((a, b) => b.amountCents - a.amountCents);
 
+  /**
+   * Se o mês em análise é o mês corrente, ainda vai a meio: corta-se no dia de
+   * hoje para a referência comparar os mesmos dias. Meses passados contam
+   * inteiros — um mês onde se deixou de gastar ao dia 20 está completo, e
+   * cortá-lo encolhia a referência sem razão nenhuma.
+   *
+   * Vale para as médias **e** para a comparação mês-a-mês. Ia só às médias, e
+   * por isso o ecrã do "este mês vs o anterior" anunciava quedas de 75% que
+   * eram só calendário.
+   */
+  const hoje = hojeEmPortugal();
+  const analysedMonth =
+    [...new Set(allExpenses.map((e) => e.transactionDate.slice(0, 7)))].sort().at(-1) ?? null;
+  const throughDay = analysedMonth === hoje.slice(0, 7) ? Number(hoje.slice(8)) : null;
+
   // A comparação usa TODO o histórico (o homólogo precisa do ano anterior),
   // mesmo quando os totais mostrados são só do período escolhido.
   const comparison = buildMonthComparison(
@@ -184,6 +221,7 @@ export async function getSpaceReport(
     categories.map((c) => ({ id: c.id, name: c.name, color: c.color })),
     3,
     baseline,
+    throughDay,
   );
 
   const byMerchant: Slice[] = [...merchantTotals.entries()]
@@ -200,7 +238,7 @@ export async function getSpaceReport(
   }
 
   const monthlyByCategory: MonthlyAmount[] = allExpenses.map((e) => {
-    const key = e.categoryId ?? "outros";
+    const key = e.categoryId ?? SEM_CATEGORIA;
     return {
       key,
       label: catMap.get(key)?.name ?? "Sem categoria",
@@ -211,7 +249,7 @@ export async function getSpaceReport(
   });
 
   const monthlyByMerchant: MonthlyAmount[] = allExpenses.map((e) => {
-    const m = identifyMerchant(e.description);
+    const m = identifyMerchant(e.description, aliases);
     return {
     key: m.key || e.description.toLowerCase(),
     label: m.label,
@@ -220,15 +258,6 @@ export async function getSpaceReport(
     amountCents: e.amountCents,
     };
   });
-
-  // Se o mês em análise é o mês corrente, ainda vai a meio: corta-se no dia de
-  // hoje para o homólogo comparar os mesmos dias. Meses passados contam
-  // inteiros.
-  const today = new Date();
-  const todayYm = today.toISOString().slice(0, 7);
-  const analysedMonth =
-    [...new Set(allExpenses.map((e) => e.transactionDate.slice(0, 7)))].sort().at(-1) ?? null;
-  const throughDay = analysedMonth === todayYm ? today.getUTCDate() : null;
 
   const categoryAverages = buildAverages(monthlyByCategory, {
     windowMonths: averageWindow,
@@ -252,6 +281,10 @@ export async function getSpaceReport(
     byMonth,
     byPayer,
     byMerchant,
+    merchantGroups: agruparComerciantes(
+      allExpenses.map((e) => e.description),
+      alcunhas,
+    ),
     count: expenses.length,
     comparison,
     periodLabel: period.label,

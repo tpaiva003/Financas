@@ -18,6 +18,14 @@ describe("nextOccurrence", () => {
     expect(nextOccurrence("2026-03-31", "monthly")).toBe("2026-04-30");
   });
 
+  it("com o dia pedido, volta a ele depois de um mês curto", () => {
+    expect(nextOccurrence("2026-02-28", "monthly", 31)).toBe("2026-03-31");
+    expect(nextOccurrence("2026-04-30", "monthly", 31)).toBe("2026-05-31");
+    expect(nextOccurrence("2027-02-28", "yearly", 29)).toBe("2028-02-29");
+    // Nas semanais o dia do mês não quer dizer nada.
+    expect(nextOccurrence("2026-02-28", "weekly", 31)).toBe("2026-03-07");
+  });
+
   it("avança um ano (com clamp em 29 fev)", () => {
     expect(nextOccurrence("2026-05-10", "yearly")).toBe("2027-05-10");
     expect(nextOccurrence("2028-02-29", "yearly")).toBe("2029-02-28");
@@ -36,6 +44,12 @@ describe("enumerateDue", () => {
     const r = enumerateDue({ nextDate: "2026-01-10", frequency: "monthly", asOf: "2026-03-15" });
     expect(r.occurrences).toEqual(["2026-01-10", "2026-02-10", "2026-03-10"]);
     expect(r.nextDate).toBe("2026-04-10");
+  });
+
+  it("uma renda de dia 31 encurta em fevereiro e volta a 31", () => {
+    const r = enumerateDue({ nextDate: "2026-01-31", frequency: "monthly", asOf: "2026-04-30" });
+    expect(r.occurrences).toEqual(["2026-01-31", "2026-02-28", "2026-03-31", "2026-04-30"]);
+    expect(r.nextDate).toBe("2026-05-31");
   });
 
   it("respeita a data de fim", () => {

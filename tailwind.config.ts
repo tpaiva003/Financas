@@ -1,4 +1,17 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
+
+/**
+ * Um tamanho em `rem` com um tecto em `vw`.
+ *
+ * Com a letra do sistema a 200%, tudo o que se mede em `rem` dobra, e o que
+ * dobra pior é o ar: 20 px de margem da página mais 24 de cartão, de cada lado,
+ * passavam a 176 dos 390 px de um telemóvel, e era o texto que ficava sem
+ * sítio. O tecto é a fatia que a medida já ocupava num ecrã de `largura` px com
+ * a letra normal, por isso **a 16 px não muda nada** dessa largura para cima.
+ */
+const comTecto = (px: number, largura = 320) =>
+  `min(${px / 16}rem, ${+((px / largura) * 100).toFixed(4)}vw)`;
 
 const config: Config = {
   content: ["./src/**/*.{ts,tsx,mdx}"],
@@ -19,6 +32,12 @@ const config: Config = {
         "fg-faint": "rgb(var(--c-fg-faint) / <alpha-value>)",
         credit: "rgb(var(--c-credit) / <alpha-value>)",
         debt: "rgb(var(--c-debt) / <alpha-value>)",
+        // Azul dos azulejos do Porto, a cor da marca. `marca` é o azul de
+        // fundo (botões); `marca-tinta` é o tom que se lê como texto, e muda
+        // conforme o tema. Ver o comentário no globals.css.
+        marca: "rgb(var(--c-marca) / <alpha-value>)",
+        "marca-tinta": "rgb(var(--c-marca-tinta) / <alpha-value>)",
+        warn: "rgb(var(--c-warn) / <alpha-value>)",
         accent: "rgb(var(--c-fg) / <alpha-value>)",
       },
       fontFamily: {
@@ -30,6 +49,40 @@ const config: Config = {
         xl: "0.875rem",
         "2xl": "1.25rem",
         "3xl": "1.75rem",
+        /**
+         * O raio de uma coisa que vive DENTRO de um cartão: 10 px.
+         *
+         * Dois cantos arredondados, um dentro do outro, só assentam se
+         * partilharem o centro — `raio de dentro = raio de fora − folga`. Com
+         * folga a mais, a regra trava em metade do raio de fora, que é o que
+         * este valor é: metade dos 20 px do `.card`.
+         *
+         * A app tinha só 8, 14 e 20, e usava o 14 para tudo o que fosse por
+         * dentro: com 16 a 24 px de respiro, o que estava dentro ficava
+         * SEMPRE mais redondo do que o que o continha. Vê-se como uma
+         * distância que aperta e alarga ao longo da curva, e lê-se como
+         * desalinhado sem se saber porquê.
+         *
+         * A escada é esta, cada degrau a meio do anterior:
+         *   .card      20   uma superfície sobre o fundo da página
+         *   inner      10   o que vive dentro de um cartão (campos, mosaicos)
+         *   rounded-md  6   o que vive dentro de um painel que já está dentro
+         */
+        inner: "0.625rem",
+      },
+      /** O respiro cresce com a letra até onde o ecrã deixa. Ver `comTecto`. */
+      padding: Object.fromEntries([3, 3.5, 4, 5, 6, 7, 8, 9, 10].map((n) => [n, comTecto(n * 4)])),
+      /**
+       * Os títulos e os números grandes também têm tecto: "Independência" ou
+       * "53 922,76 €" não se podem partir ao meio, e a 200% não cabiam numa
+       * linha. Continuam a crescer, só que menos do que o texto corrido, que é
+       * o que precisa. O 5xl e o 6xl são só números (e o título da landing).
+       */
+      fontSize: {
+        "3xl": [comTecto(30), { lineHeight: "1.2" }],
+        "4xl": [comTecto(36), { lineHeight: "1.1111" }],
+        "5xl": [comTecto(48, 360), { lineHeight: "1" }],
+        "6xl": [comTecto(60, 360), { lineHeight: "1" }],
       },
       letterSpacing: {
         tightest: "-0.04em",
@@ -54,7 +107,21 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    /**
+     * `apertado:` — quando cabe pouco texto por linha, seja pelo ecrã estreito
+     * seja pela letra aumentada.
+     *
+     * Os pontos de corte do Tailwind medem píxeis, e um telemóvel com a letra a
+     * 200% continua a ter 390. Aqui mede-se a largura **em letras**: o `rem` de
+     * uma container query é o da raiz já aumentada. A 16 px são 278 px de
+     * conteúdo, menos do que o telemóvel mais estreito que se usa, e por isso
+     * nada disto se vê com a letra normal.
+     */
+    plugin(({ addVariant }) => {
+      addVariant("apertado", "@container pagina (max-width: 17.4rem)");
+    }),
+  ],
 };
 
 export default config;

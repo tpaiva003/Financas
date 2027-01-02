@@ -1,3 +1,4 @@
+import { hojeEmPortugal } from "@/lib/domain";
 import { getSpaceContext } from "@/lib/space";
 import { getRepository } from "@/lib/data";
 
@@ -7,6 +8,17 @@ function cell(value: string): string {
   const v = value ?? "";
   if (/[",\r\n]/.test(v)) return `"${v.replace(/"/g, '""')}"`;
   return v;
+}
+
+/**
+ * Texto escrito por pessoas, que uma folha de cálculo não pode ler como conta.
+ *
+ * O Excel executa uma célula que comece por um destes sinais. O apóstrofo à
+ * frente é a forma dele de dizer "isto é texto". Só nas colunas de texto: num
+ * valor, o menos à frente é um valor negativo e fica como está.
+ */
+function texto(value: string): string {
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
 }
 
 export async function GET() {
@@ -33,9 +45,9 @@ export async function GET() {
     lines.push(
       [
         e.transactionDate,
-        e.description,
-        catName(e.categoryId),
-        memberName(e.payerId),
+        texto(e.description),
+        texto(catName(e.categoryId)),
+        texto(memberName(e.payerId)),
         e.kind === "shared" ? "Partilhada" : "Pessoal",
         e.kind === "shared" ? split : "",
         (e.amountCents / 100).toFixed(2).replace(".", ","),
@@ -47,7 +59,7 @@ export async function GET() {
 
   // BOM para o Excel reconhecer UTF-8.
   const csv = "﻿" + lines.join("\r\n");
-  const date = new Date().toISOString().slice(0, 10);
+  const date = hojeEmPortugal();
 
   return new Response(csv, {
     headers: {

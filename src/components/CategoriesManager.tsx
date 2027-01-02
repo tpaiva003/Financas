@@ -1,13 +1,16 @@
 "use client";
 
-import { useFormState, useFormStatus } from "react-dom";
+import { useEffect, useRef, useState } from "react";
+import { useFormState } from "react-dom";
 import {
   createCategoryAction,
   updateCategoryAction,
   deleteCategoryAction,
-  type ActionState,
-} from "@/app/(app)/actions";
+} from "@/app/(app)/actions/categorias";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import type { Category } from "@/lib/data";
+import { BotaoDeEnvio } from "./BotaoDeEnvio";
+import { Modal } from "./Modal";
 
 const empty: ActionState = {};
 
@@ -19,138 +22,169 @@ export function CategoriesManager({
   defaults: Category[];
 }) {
   const [state, formAction] = useFormState(createCategoryAction, empty);
+  const nova = useRef<HTMLFormElement>(null);
+
+  // Criada a categoria, os campos ficam vazios para a seguinte. A ação devolve
+  // um estado novo sem `ok`, e por isso compara-se com o de partida.
+  useEffect(() => {
+    if (state !== empty && !state.error) nova.current?.reset();
+  }, [state]);
 
   return (
-    <div className="space-y-5">
-      {/* Categorias do ambiente (editáveis) */}
-      {custom.length > 0 ? (
-        <ul className="space-y-2">
-          {custom.map((c) => (
-            <CategoryRow key={c.id} category={c} />
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-fg-muted">
-          Ainda não há categorias próprias deste ambiente. Cria abaixo (ex.: Casamento, Férias).
-        </p>
-      )}
-
-      {/* Nova categoria */}
-      <form action={formAction} className="card space-y-3 p-4">
-        <p className="label">Nova categoria</p>
-        {state.error ? (
-          <p role="alert" className="rounded-lg border border-debt/30 bg-debt/10 px-3 py-2 text-xs text-debt">
-            {state.error}
+    <div className="space-y-7">
+      <section>
+        <h3 className="label">Deste ambiente</h3>
+        {custom.length > 0 ? (
+          <ul className="divide-y divide-hair2">
+            {custom.map((c) => (
+              <CategoryRow key={c.id} category={c} />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-fg-muted">
+            Ainda não há nenhuma. Serve para o que só existe aqui, como Casamento ou Férias.
           </p>
-        ) : null}
-        <div className="flex items-end gap-2">
-          <label className="w-12 shrink-0">
-            <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.06em] text-fg-faint">Ícone</span>
-            <input name="icon" maxLength={4} placeholder="🎉" className="input px-2 text-center" />
-          </label>
-          <label className="min-w-0 flex-1">
-            <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.06em] text-fg-faint">Nome</span>
-            <input name="name" required maxLength={40} placeholder="Casamento" className="input" />
-          </label>
-          <label className="shrink-0">
-            <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.06em] text-fg-faint">Cor</span>
-            <input name="color" type="color" defaultValue="#7c3aed" className="h-10 w-12 cursor-pointer rounded-lg border border-hair bg-panel2 p-1" />
-          </label>
-        </div>
-        <AddButton />
+        )}
+      </section>
+
+      <form ref={nova} action={formAction} className="space-y-3">
+        <h3 className="text-sm font-medium text-fg">Nova categoria</h3>
+        <Campos id="nova" />
+        {state.error ? <p role="alert" className="text-sm text-debt">{state.error}</p> : null}
+        <BotaoDeEnvio aEnviar="A criar…" className="btn-secondary">Criar categoria</BotaoDeEnvio>
       </form>
 
-      {/* Categorias padrão (não editáveis) */}
-      <div>
-        <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.06em] text-fg-faint">
-          Padrão (em todos os ambientes)
-        </p>
+      <section>
+        <h3 className="label">Em todos os ambientes</h3>
         <div className="flex flex-wrap gap-1.5">
           {defaults.map((c) => (
-            <span
-              key={c.id}
-              className="inline-flex items-center gap-1.5 rounded-full border border-hair px-2.5 py-1 text-xs text-fg-muted"
-            >
-              <span className="h-2 w-2 rounded-full" style={{ background: c.color }} />
-              {c.icon ? `${c.icon} ` : ""}{c.name}
+            <span key={c.id} className="chip gap-1.5">
+              <Cor cor={c.color} />
+              {c.icon ? `${c.icon} ` : ""}
+              {c.name}
             </span>
           ))}
         </div>
+      </section>
+    </div>
+  );
+}
+
+function Cor({ cor }: { cor: string }) {
+  return <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: cor }} />;
+}
+
+function Campos({ id, category }: { id: string; category?: Category }) {
+  return (
+    <div className="flex items-end gap-2">
+      <div className="min-w-0 flex-1">
+        <label className="label" htmlFor={`cat-nome-${id}`}>Nome</label>
+        <input
+          id={`cat-nome-${id}`}
+          name="name"
+          required
+          maxLength={40}
+          defaultValue={category?.name}
+          placeholder={category ? undefined : "Casamento"}
+          className="input"
+        />
+      </div>
+      <div className="w-14 shrink-0">
+        <label className="label" htmlFor={`cat-icone-${id}`}>Ícone</label>
+        <input
+          id={`cat-icone-${id}`}
+          name="icon"
+          maxLength={4}
+          defaultValue={category?.icon ?? undefined}
+          placeholder="🎉"
+          className="input px-2 text-center"
+        />
+      </div>
+      <div className="w-14 shrink-0">
+        <label className="label" htmlFor={`cat-cor-${id}`}>Cor</label>
+        <input
+          id={`cat-cor-${id}`}
+          name="color"
+          type="color"
+          defaultValue={category?.color ?? "#7c3aed"}
+          className="h-[2.625rem] w-full cursor-pointer rounded-inner border border-hair bg-panel2 p-1"
+        />
       </div>
     </div>
   );
 }
 
 function CategoryRow({ category }: { category: Category }) {
+  const [aEditar, setAEditar] = useState(false);
+  const [aEliminar, setAEliminar] = useState(false);
+
+  if (aEditar) {
+    return (
+      <li className="py-3">
+        <form
+          action={async (dados) => {
+            await updateCategoryAction(dados);
+            setAEditar(false);
+          }}
+          className="space-y-3"
+        >
+          <input type="hidden" hidden name="id" value={category.id} />
+          <Campos id={category.id} category={category} />
+          <div className="flex flex-wrap gap-2">
+            <BotaoDeEnvio aEnviar="A guardar…" className="btn-secondary">Guardar</BotaoDeEnvio>
+            <button type="button" onClick={() => setAEditar(false)} className="btn-ghost">Cancelar</button>
+          </div>
+        </form>
+      </li>
+    );
+  }
+
   return (
-    <li className="card flex items-end gap-2 p-3">
-      <form action={updateCategoryAction} className="flex flex-1 items-end gap-2">
-        <input type="hidden" name="id" value={category.id} />
-        <input
-          name="icon"
-          maxLength={4}
-          key={`icon:${category.id}:${category.icon ?? ""}`}
-          defaultValue={category.icon ?? ""}
-          placeholder="—"
-          className="input w-12 shrink-0 px-2 text-center"
-          aria-label="Ícone"
-        />
-        <input
-          name="name"
-          required
-          maxLength={40}
-          key={`name:${category.id}:${category.name}`}
-          defaultValue={category.name}
-          className="input min-w-0 flex-1"
-          aria-label="Nome"
-        />
-        <input
-          name="color"
-          type="color"
-          key={`color:${category.id}:${category.color}`}
-          defaultValue={category.color}
-          className="h-10 w-11 shrink-0 cursor-pointer rounded-lg border border-hair bg-panel2 p-1"
-          aria-label="Cor"
-        />
-        <SaveButton />
-      </form>
-      <form action={deleteCategoryAction}>
-        <input type="hidden" name="id" value={category.id} />
-        <DeleteButton />
-      </form>
+    <li className="flex flex-wrap items-center justify-between gap-x-3 py-1.5">
+      <span className="flex min-w-0 items-center gap-2 text-sm text-fg">
+        <Cor cor={category.color} />
+        <span className="min-w-0 break-words">
+          {category.icon ? `${category.icon} ` : ""}
+          {category.name}
+        </span>
+      </span>
+      <span className="flex items-center">
+        <button
+          type="button"
+          onClick={() => setAEditar(true)}
+          className="btn-ghost px-3"
+          aria-label={`Editar ${category.name}`}
+        >
+          Editar
+        </button>
+        <button
+          type="button"
+          onClick={() => setAEliminar(true)}
+          className="btn-ghost px-3 text-debt hover:text-debt"
+          aria-label={`Eliminar ${category.name}`}
+        >
+          Eliminar
+        </button>
+      </span>
+      {aEliminar ? (
+        <Modal titulo={`Eliminar ${category.name}?`} aoFechar={() => setAEliminar(false)}>
+          <p className="mt-2 text-sm text-fg-muted">
+            As despesas desta categoria ficam, mas sem categoria. Se tiver uma meta, a meta
+            desaparece. Não dá para desfazer.
+          </p>
+          <form
+            action={async (dados) => {
+              await deleteCategoryAction(dados);
+              setAEliminar(false);
+            }}
+            className="mt-5 flex flex-wrap justify-end gap-2"
+          >
+            <input type="hidden" hidden name="id" value={category.id} />
+            <button type="button" onClick={() => setAEliminar(false)} className="btn-ghost">Cancelar</button>
+            <BotaoDeEnvio aEnviar="A eliminar…" className="btn-secondary text-debt">Eliminar</BotaoDeEnvio>
+          </form>
+        </Modal>
+      ) : null}
     </li>
-  );
-}
-
-function AddButton() {
-  const { pending } = useFormStatus();
-  return (
-    <button type="submit" disabled={pending} className="btn-secondary w-full text-sm">
-      {pending ? "A criar…" : "+ Criar categoria"}
-    </button>
-  );
-}
-
-function SaveButton() {
-  const { pending } = useFormStatus();
-  return (
-    <button type="submit" disabled={pending} className="btn-ghost shrink-0 px-3 text-xs">
-      {pending ? "…" : "Guardar"}
-    </button>
-  );
-}
-
-function DeleteButton() {
-  const { pending } = useFormStatus();
-  return (
-    <button
-      type="submit"
-      disabled={pending}
-      className="btn-ghost shrink-0 px-3 text-xs text-debt hover:text-debt"
-      aria-label="Eliminar categoria"
-      title="Eliminar"
-    >
-      ✕
-    </button>
   );
 }

@@ -1,152 +1,169 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { isAdmin } from "@/lib/users";
 import { getRepository } from "@/lib/data";
 import type { ContactMessage } from "@/lib/data";
+import type { TicketStatus } from "@/lib/domain";
+import { nomesDasContas } from "@/lib/nome-das-contas";
+import { quantos } from "@/lib/texto";
+import { ESTADO_PARA_A_EQUIPA, separarPedidos } from "@/lib/pedidos-por-responder";
+import { AtualizaSozinho } from "@/components/AtualizaSozinho";
+import { CartaoDeMensagem } from "@/components/CartaoDeMensagem";
 import { InviteUserForm } from "@/components/InviteUserForm";
-import {
-  markMessageReadAction,
-  archiveMessageAction,
-  setMessageNotesAction,
-} from "@/app/(app)/actions";
+import { ListaDePedidos } from "@/components/ListaDePedidos";
+import { Cabecalho } from "@/components/ui/Cabecalho";
+import { Folha } from "@/components/ui/Folha";
+import { Segmentos } from "@/components/ui/Segmentos";
+import { Vazio } from "@/components/ui/Vazio";
 
 export const metadata = { title: "Mensagens · Rachar" };
 export const dynamic = "force-dynamic";
 
+type Vista = "responder" | "pedidos" | "lidas" | "arquivadas";
+
+/**
+ * Quem escreveu: os pedidos de ajuda de quem usa a app e os recados deixados na
+ * página pública.
+ *
+ * Ficam no mesmo sítio porque são a mesma coisa do ponto de vista de quem
+ * atende: alguém escreveu e está à espera. A página abre no que falta
+ * responder; o resto são listas para consultar.
+ */
 export default async function MensagensPage({
   searchParams,
 }: {
-  searchParams: { arquivadas?: string };
+  searchParams: { arquivadas?: string; pedidos?: string; lidas?: string };
 }) {
   const user = await requireUser();
   if (!isAdmin(user.id)) redirect("/dashboard");
 
-  const showArchived = searchParams.arquivadas === "1";
-  const all = await getRepository().listContactMessages();
-  const active = all.filter((m) => !m.archivedAt);
-  const archived = all.filter((m) => m.archivedAt);
-  const unread = active.filter((m) => !m.readAt).length;
-  const list = showArchived ? archived : active;
+  const vista: Vista =
+    searchParams.arquivadas === "1"
+      ? "arquivadas"
+      : searchParams.pedidos === "1"
+        ? "pedidos"
+        : searchParams.lidas === "1"
+          ? "lidas"
+          : "responder";
+
+  // Juntas: nenhuma depende das outras.
+  const [todas, pedidos, nomes] = await Promise.all([
+    getRepository().listContactMessages(),
+    // Uma leitura falhada vira `null` e nunca lista vazia: "não há pedidos"
+    // seria mentira.
+    getRepository().listTicketsTodos().catch(() => null),
+    nomesDasContas(),
+  ]);
+  const arquivadas = todas.filter((m) => m.archivedAt);
+  const porLer = todas.filter((m) => !m.archivedAt && !m.readAt);
+  const lidas = todas.filter((m) => !m.archivedAt && m.readAt);
+  const { porResponder, aEspera, terminados } = separarPedidos(
+    (pedidos ?? []).map((p) => ({ ...p, quem: nomes.get(p.createdBy) ?? p.createdBy })),
+    "equipa",
+  );
+  const faltam = porLer.length + porResponder.length;
+
+  const partes = [
+    porResponder.length > 0 ? quantos(porResponder.length, "pedido de ajuda", "pedidos de ajuda") : null,
+    porLer.length > 0 ? quantos(porLer.length, "mensagem", "mensagens") : null,
+  ].filter(Boolean);
+
+  const grupo = (titulo: string, lista: typeof porResponder) => (
+    <ListaDePedidos titulo={titulo} base="/mensagens/pedidos" pedidos={lista} estado={chip} />
+  );
 
   return (
-    <div className="space-y-7">
-      <div>
-        <p className="eyebrow">Da landing pública</p>
-        <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">
-          Mensagens {unread > 0 ? <span className="text-fg-muted">· {unread} por ler</span> : null}
-        </h1>
-      </div>
+    <div className="max-w-4xl space-y-6">
+      {/* Chegam de outro lado enquanto esta página está aberta. */}
+      <AtualizaSozinho segundos={45} />
 
-      <section className="card p-6">
-        <h2 className="label">Convidar para experimentar</h2>
-        <p className="mb-3 text-sm text-fg-muted">
-          Cria uma conta independente. A pessoa entra com o email indicado, define
-          a palavra-chave na primeira entrada e recebe um ambiente só dela.
+      <Cabecalho
+        titulo="Mensagens"
+        frase={faltam > 0 ? `Por responder: ${partes.join(" e ")}.` : "Nada por responder."}
+        acoes={
+          <Folha botao="Convidar alguém" titulo="Convidar para a app">
+            <InviteUserForm />
+          </Folha>
+        }
+      />
+
+      {pedidos === null ? (
+        <p role="alert" className="card p-5 text-sm text-fg-muted">
+          Não consegui ler os pedidos de ajuda. Pode faltar correr a migração 0032. Não quer dizer
+          que não haja nenhum.
         </p>
-        <InviteUserForm />
-      </section>
+      ) : null}
 
-      <div className="flex items-center gap-1 rounded-full border border-hair p-1 text-sm">
-        <Tab href="/mensagens" active={!showArchived} label={`Ativas (${active.length})`} />
-        <Tab href="/mensagens?arquivadas=1" active={showArchived} label={`Arquivadas (${archived.length})`} />
-      </div>
+      <Segmentos
+        rotulo="Que mensagens ver"
+        atual={vista}
+        opcoes={[
+          { id: "responder", label: `Por responder (${faltam})`, href: "/mensagens" },
+          {
+            id: "pedidos",
+            label: `Pedidos (${pedidos === null ? "?" : pedidos.length})`,
+            href: "/mensagens?pedidos=1",
+          },
+          { id: "lidas", label: `Lidas (${lidas.length})`, href: "/mensagens?lidas=1" },
+          { id: "arquivadas", label: `Arquivadas (${arquivadas.length})`, href: "/mensagens?arquivadas=1" },
+        ]}
+      />
 
-      {list.length === 0 ? (
-        <p className="card p-10 text-center text-sm text-fg-muted">
-          {showArchived ? "Não há mensagens arquivadas." : "Ainda não há mensagens de contacto."}
-        </p>
+      {vista === "responder" ? (
+        faltam === 0 ? (
+          pedidos === null ? null : (
+            <Vazio icone="certo" titulo="Está tudo respondido">
+              <p>Os pedidos de ajuda e as mensagens da página pública aparecem aqui quando chegarem.</p>
+            </Vazio>
+          )
+        ) : (
+          <>
+            {grupo("Pedidos de ajuda", porResponder)}
+            {porLer.length > 0 ? <Mensagens titulo="Mensagens da página pública" lista={porLer} /> : null}
+          </>
+        )
+      ) : vista === "pedidos" ? (
+        pedidos === null ? null : pedidos.length === 0 ? (
+          <Vazio icone="ajuda" titulo="Ainda ninguém pediu ajuda" />
+        ) : (
+          <>
+            {grupo("Por responder", porResponder)}
+            {grupo("À espera da pessoa", aEspera)}
+            {grupo("Terminados", terminados)}
+          </>
+        )
+      ) : vista === "lidas" ? (
+        lidas.length === 0 ? (
+          <Vazio icone="mensagens" titulo="Nenhuma mensagem lida" />
+        ) : (
+          <Mensagens titulo="Mensagens lidas" lista={lidas} />
+        )
+      ) : arquivadas.length === 0 ? (
+        <Vazio icone="mensagens" titulo="Nada no arquivo" />
       ) : (
-        <ul className="space-y-3">
-          {list.map((m) => (
-            <MessageCard key={m.id} m={m} archivedView={showArchived} />
-          ))}
-        </ul>
+        <Mensagens titulo="Arquivo" lista={arquivadas} />
       )}
     </div>
   );
 }
 
-function Tab({ href, active, label }: { href: string; active: boolean; label: string }) {
+function chip(s: TicketStatus) {
   return (
-    <Link
-      href={href}
-      className={`rounded-full px-3.5 py-1.5 transition-colors ${
-        active ? "bg-panel2 text-fg" : "text-fg-muted hover:text-fg"
-      }`}
-    >
-      {label}
-    </Link>
+    <span className={`chip shrink-0 ${s === "novo" ? "border-warn/50 text-warn" : ""}`}>
+      {ESTADO_PARA_A_EQUIPA[s]}
+    </span>
   );
 }
 
-function MessageCard({ m, archivedView }: { m: ContactMessage; archivedView: boolean }) {
+function Mensagens({ titulo, lista }: { titulo: string; lista: ContactMessage[] }) {
   return (
-    <li className={`card p-5 ${archivedView ? "opacity-80" : m.readAt ? "opacity-90" : ""}`}>
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-[15px] font-medium text-fg">
-            {m.name || "Sem nome"}
-            {!m.readAt && !m.archivedAt ? (
-              <span className="ml-2 chip border-credit/30 text-credit">Nova</span>
-            ) : null}
-          </p>
-          <a
-            href={`mailto:${m.email}`}
-            className="font-mono text-[12px] text-fg-muted underline-offset-4 hover:underline"
-          >
-            {m.email}
-          </a>
-        </div>
-        <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.06em] text-fg-faint">
-          {new Date(m.createdAt).toLocaleDateString("pt-PT")}
-        </span>
-      </div>
-
-      <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-fg-muted">
-        {m.message}
-      </p>
-
-      {/* Notas internas, o que foi feito sobre esta mensagem. */}
-      <form action={setMessageNotesAction} className="mt-4 border-t border-hair pt-4">
-        <input type="hidden" name="id" value={m.id} />
-        <label htmlFor={`notes-${m.id}`} className="label">Nota interna</label>
-        {/*
-          A `key` inclui a nota gravada de propósito. Este campo não é
-          controlado, por isso o `defaultValue` só vale quando ele nasce: sem
-          isto, ao recarregar a lista (arquivar, marcar como lida) o React
-          reutilizava a caixa e o texto de uma mensagem aparecia noutra.
-        */}
-        <textarea
-          key={`${m.id}:${m.notes ?? ""}`}
-          id={`notes-${m.id}`}
-          name="notes"
-          rows={2}
-          defaultValue={m.notes ?? ""}
-          placeholder="O que foi feito / a fazer…"
-          className="input min-h-[60px] resize-y"
-        />
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button type="submit" className="btn-secondary text-xs">Guardar nota</button>
-        </div>
-      </form>
-
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {!m.readAt && !m.archivedAt ? (
-          <form action={markMessageReadAction}>
-            <input type="hidden" name="id" value={m.id} />
-            <button type="submit" className="btn-ghost text-xs">Marcar como lida</button>
-          </form>
-        ) : null}
-        <form action={archiveMessageAction}>
-          <input type="hidden" name="id" value={m.id} />
-          <input type="hidden" name="archived" value={m.archivedAt ? "false" : "true"} />
-          <button type="submit" className="btn-ghost text-xs">
-            {m.archivedAt ? "Repor (desarquivar)" : "Arquivar"}
-          </button>
-        </form>
-        <InviteUserForm compact defaultName={m.name ?? ""} defaultEmail={m.email ?? ""} />
-      </div>
-    </li>
+    <section>
+      <h2 className="label">{titulo}</h2>
+      <ul className="card divide-y divide-hair2">
+        {lista.map((m) => (
+          <CartaoDeMensagem key={m.id} m={m} />
+        ))}
+      </ul>
+    </section>
   );
 }

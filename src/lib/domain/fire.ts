@@ -72,7 +72,11 @@ export function buildFire(input: FireInput, today = new Date()): FireResult {
 
   const yearsToFire = yearsUntil(net, fireNumberCents, yearlySavings, rate);
   const targetYear =
-    yearsToFire === null ? null : today.getUTCFullYear() + Math.ceil(yearsToFire);
+    yearsToFire === null
+      ? null
+      : // A contar de hoje, e não do ano inteiro: 5,4 anos a partir de janeiro
+        // ainda é o quinto ano, e arredondar para cima dizia o sexto.
+        new Date(today.getTime() + yearsToFire * 365.25 * 86_400_000).getUTCFullYear();
 
   // Coast FIRE: valor presente do número FIRE, descontado à taxa de retorno.
   const coastNumberCents =

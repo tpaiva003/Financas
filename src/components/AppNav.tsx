@@ -1,17 +1,21 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { SECTIONS, isSectionActive, moreLinks } from "@/lib/nav";
+import { moreLinks } from "@/lib/nav";
+import { quantos } from "@/lib/texto";
+import { usePainelSuspenso } from "./usePainelSuspenso";
+import { abrirProcura } from "./Procura";
+import { ThemeToggle } from "./ThemeToggle";
+import { Icone } from "./ui/Icones";
 
 /**
- * Topo da app: quatro secções fixas e um menu "Mais" para o resto.
+ * O que não é secção nenhuma, no cabeçalho do telemóvel e do tablet.
  *
- * A regra é o topo não crescer com as funcionalidades. Tudo o que é ocasional
- * (acertos, ambiente) ou administrativo (mensagens, consola) fica no menu, e as
- * páginas de cada secção aparecem por dentro dela, não aqui.
+ * As quatro secções estavam aqui também, entre o telemóvel e o computador, e a
+ * 640 px ficavam por cima do nome da app. Até haver largura para a barra
+ * lateral, quem navega é a barra de baixo; aqui fica só o "Mais", com o que é
+ * ocasional (ambiente, ajuda) ou administrativo.
  */
 export function AppNav({
   userName,
@@ -26,8 +30,7 @@ export function AppNav({
   unreadMessages?: number;
   pendingApprovals?: number;
 }) {
-  const pathname = usePathname();
-  const [open, setOpen] = useState(false);
+  const { aberto: open, setAberto: setOpen, caixa, botao, aoPerderFoco } = usePainelSuspenso();
 
   // Submitters só submetem despesas: não têm secções nem menu.
   if (isSubmitter) {
@@ -53,76 +56,69 @@ export function AppNav({
       {pendingApprovals > 0 ? (
         <Link
           href="/aprovacoes"
-          className="flex items-center gap-1.5 rounded-full border border-debt/30 bg-debt/10 px-2.5 py-1 text-xs font-medium text-debt transition hover:bg-debt/20"
-          aria-label={`${pendingApprovals} despesas por aprovar`}
+          className="flex items-center gap-1.5 rounded-full border border-marca-tinta/40 bg-marca/15 px-2.5 py-1 text-xs font-medium text-marca-tinta transition hover:bg-marca/25"
+          aria-label={`${quantos(pendingApprovals, "despesa")} por aprovar`}
         >
           ✓ {pendingApprovals}
         </Link>
       ) : null}
 
-      <nav className="mr-1 hidden items-center gap-1 sm:flex">
-        {SECTIONS.map((s) => (
-          <Link
-            key={s.href}
-            href={s.href}
-            className={`rounded-full px-3.5 py-1.5 text-sm transition-colors ${
-              isSectionActive(s, pathname) ? "bg-panel2 text-fg" : "text-fg-muted hover:text-fg"
-            }`}
-          >
-            {s.label}
-          </Link>
-        ))}
-      </nav>
-
       {/* Mais: o que não merece um lugar fixo no topo. */}
-      <div className="relative">
+      <div ref={caixa} className="relative" onBlur={aoPerderFoco}>
         <button
+          ref={botao}
           type="button"
           onClick={() => setOpen((v) => !v)}
-          onBlur={() => setTimeout(() => setOpen(false), 150)}
           aria-expanded={open}
-          aria-haspopup="menu"
+          aria-controls="menu-mais"
           className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-fg-muted transition-colors hover:text-fg"
         >
           Mais
           {moreBadge > 0 ? (
-            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-credit px-1 text-[11px] font-semibold leading-none text-bg">
+            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-marca px-1 text-xs font-semibold leading-none text-white">
               {moreBadge}
             </span>
           ) : null}
         </button>
 
         {open ? (
-          <div
-            role="menu"
-            className="absolute right-0 top-full z-30 mt-1 w-52 overflow-hidden rounded-xl border border-hair bg-panel shadow-glow"
-          >
-            <p className="flex items-center gap-2 border-b border-hair2 px-4 py-3 text-sm text-fg-muted">
-              <span className="grid h-7 w-7 place-items-center rounded-full border border-hair font-mono text-[11px] text-fg">
+          <div id="menu-mais" className="menu absolute right-0 top-full z-30 mt-1.5 w-52">
+            <p className="menu-head">
+              <span className="grid h-7 w-7 place-items-center rounded-full bg-panel2 font-mono text-[0.6875rem] text-fg">
                 {userName.charAt(0)}
               </span>
               {userName}
             </p>
+            <button
+              type="button"
+              className="menu-item"
+              onClick={() => {
+                setOpen(false);
+                abrirProcura();
+              }}
+            >
+              Procurar
+              <Icone nome="procurar" tamanho={16} />
+            </button>
             {extra.map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                role="menuitem"
-                className="flex items-center justify-between px-4 py-2.5 text-sm text-fg-muted transition-colors hover:bg-panel2 hover:text-fg"
-              >
+              <Link key={l.href} href={l.href} className="menu-item" onClick={() => setOpen(false)}>
                 {l.label}
                 {l.href === "/mensagens" && unreadMessages > 0 ? (
-                  <span className="grid h-5 min-w-5 place-items-center rounded-full bg-credit px-1 text-[11px] font-semibold leading-none text-bg">
+                  <span className="grid h-5 min-w-5 place-items-center rounded-full bg-marca px-1 text-xs font-semibold leading-none text-white">
                     {unreadMessages}
                   </span>
                 ) : null}
               </Link>
             ))}
+            <div className="flex items-center justify-between gap-2 px-3 py-1 text-sm text-fg-muted">
+              Tema
+              <ThemeToggle />
+            </div>
+            {/* "Sair" separa-se por um espaço, não por um fio. */}
             <button
               type="button"
               onClick={() => signOut({ callbackUrl: "/login" })}
-              role="menuitem"
-              className="w-full border-t border-hair2 px-4 py-2.5 text-left text-sm text-fg-muted transition-colors hover:bg-panel2 hover:text-fg"
+              className="menu-item mt-1"
             >
               Sair
             </button>

@@ -169,3 +169,22 @@ describe("computeBalance", () => {
     expect(netByUser[B]).toBe(-3000);
   });
 });
+
+/**
+ * Um participante que passou a só submeter (ou que foi eliminado) deixa de vir
+ * na lista de membros, mas as despesas antigas continuam a dizer que parte é
+ * dele. A divisão deixava de somar 100, a conta lançava, e a página do saldo
+ * não abria.
+ */
+describe("alguém com percentagem escrita que já não está entre os membros", () => {
+  it("continua a dever a sua parte e o saldo soma zero", () => {
+    const r = computeBalance({
+      users: [A, B],
+      expenses: [
+        expense({ amountCents: 9_000, payerId: A, split: percentSplit({ [A]: 0, [B]: 0, saiu: 100 }) }),
+      ],
+      settlements: [],
+    });
+    expect(r.netByUser).toEqual({ [A]: 9_000, [B]: 0, saiu: -9_000 });
+  });
+});

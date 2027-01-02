@@ -1,10 +1,13 @@
 /**
- * Importação de movimentos de corretora.
+ * Gravar os movimentos de corretora que a pré-visualização aprovou.
  *
- * A mesma máquina dos extratos bancários e das posições: ficheiro para grelha,
- * deteção do cabeçalho, mapeamento de colunas, biblioteca de formatos
- * aprendidos. O que muda é o que se procura e o que se cria: aqui cada linha é
- * uma operação com data, e o resultado são movimentos, não posições.
+ * A leitura do ficheiro, a deteção das colunas e o agrupamento vivem no
+ * `broker-import.ts`, que é o caminho por onde a app passa. Este ficheiro tinha
+ * uma segunda cópia de tudo isso — um `buildTradesPreview` que já ninguém
+ * chamava desde que os dois separadores ("Movimentos" e "Posições") deram lugar
+ * a um só. Ficaram ~250 linhas de lógica de dedup e de templates paralela à que
+ * está em produção, prontas a divergir dela e a atrair correções que nunca
+ * chegariam a correr. Foi removida, e com ela o `holdings-import.ts` inteiro.
  *
  * Os ativos nascem dos movimentos: um produto que ainda não existe no património
  * é criado, um que já existe recebe os movimentos novos. Assim importar duas
@@ -12,237 +15,243 @@
  */
 
 import { getRepository } from "@/lib/data";
-import { readUploadToGrid, MAX_IMPORT_BYTES } from "@/lib/import/read-file";
-import {
-  describeTradeMapping,
-  detectTradeMapping,
-  groupTradesByName,
-  newTradesOnly,
-  rowsToTrades,
-  type TradeMapping,
-  type TradeRow,
-} from "@/lib/import/trades";
-import { headerColumns, headerFingerprint } from "@/lib/import/columns";
-import { isForeign, toEurCents } from "@/lib/domain";
-
-export class TradesImportError extends Error {
-  sample?: { fileName: string; rows: string[][] } | null;
-  constructor(message: string, sample?: { fileName: string; rows: string[][] } | null) {
-    super(message);
-    this.sample = sample ?? null;
-  }
-}
-
-export interface TradeGroupPreview {
-  name: string;
-  trades: TradeRow[];
-  /** Já existe um ativo com este nome no ambiente. */
-  existingAssetId: string | null;
-  /** Quantos destes movimentos já lá estão. */
-  duplicates: number;
-}
-
-export interface TradesPreview {
-  fileName: string;
-  groups: TradeGroupPreview[];
-  totalRows: number;
-  totalNew: number;
-  totalDuplicates: number;
-  mappingLabel: string;
-  knownTemplate: string | null;
-  fingerprint: string | null;
-  header: string[];
-  mapping: Record<string, number> | null;
-  manualMapping: boolean;
-  sample: string[][];
-  /** Movimentos em moeda estrangeira sem câmbio no ficheiro. */
-  missingFx: number;
-}
-
-export async function buildTradesPreview(params: {
-  spaceId: string;
-  file: File;
-  manualMapping?: TradeMapping | null;
-}): Promise<TradesPreview> {
-  const { file, manualMapping } = params;
-  if (!file || file.size === 0) throw new TradesImportError("Escolhe um ficheiro.");
-  if (file.size > MAX_IMPORT_BYTES) {
-    throw new TradesImportError("Ficheiro demasiado grande (máximo 8 MB).");
-  }
-
-  let grid;
-  try {
-    grid = await readUploadToGrid(file);
-  } catch {
-    throw new TradesImportError("Não consegui ler o ficheiro.");
-  }
-
-  const sample = {
-    fileName: file.name,
-    rows: grid.slice(0, 12).map((r) => r.map((c) => (c ?? "").toString())),
-  };
-
-  let mapping: TradeMapping | null = manualMapping ? { ...manualMapping } : null;
-  let knownTemplate: string | null = null;
-
-  if (!mapping) {
-    for (let r = 0; r < Math.min(grid.length, 25); r++) {
-      const fp = headerFingerprint(grid, r);
-      if (!fp) continue;
-      const tpl = await getRepository().findImportTemplate(fp).catch(() => null);
-      if (tpl && typeof tpl.mapping.dateCol === "number" && typeof tpl.mapping.nameCol === "number") {
-        mapping = tpl.mapping as unknown as TradeMapping;
-        knownTemplate = tpl.label;
-        break;
-      }
-    }
-    mapping = mapping ?? detectTradeMapping(grid);
-  }
-
-  if (!mapping) {
-    throw new TradesImportError(
-      "Não reconheci as colunas. Indica onde estão a data, o ativo e a quantidade.",
-      sample,
-    );
-  }
-
-  const rows = rowsToTrades(grid, mapping);
-  if (rows.length === 0) {
-    throw new TradesImportError(
-      "Com essas colunas não li nenhum movimento. Confere a linha do cabeçalho.",
-      sample,
-    );
-  }
-
-  // Contra o que já existe: o mesmo ficheiro importado outra vez não repete.
-  const repo = getRepository();
-  const [assets, existingTrades] = await Promise.all([
-    repo.listAssets(params.spaceId).catch(() => []),
-    repo.listAssetTrades(params.spaceId).catch(() => []),
-  ]);
-  const assetByName = new Map(assets.map((a) => [a.name.trim().toLowerCase(), a]));
-
-  const groups: TradeGroupPreview[] = groupTradesByName(rows).map((g) => {
-    const existing = assetByName.get(g.name.trim().toLowerCase()) ?? null;
-    const mine = existing
-      ? existingTrades
-          .filter((t) => t.assetId === existing.id)
-          .map((t) => ({
-            date: t.date,
-            kind: t.kind as string,
-            quantity: t.quantity ?? 0,
-            // Compara-se pelo valor COMO VEIO NO FICHEIRO, não pelo convertido.
-            // O que está gravado está em euros; o que vem a ler está em dólares
-            // se a compra foi em dólares. Comparar os dois números diretamente
-            // dava sempre diferente, e reimportar o mesmo ficheiro duplicava
-            // todas as compras em moeda estrangeira.
-            amountCents: t.originalAmountCents ?? t.amountCents,
-          }))
-      : [];
-    const { fresh, duplicates } = newTradesOnly(g.trades, mine);
-    return {
-      name: g.name,
-      trades: fresh,
-      existingAssetId: existing?.id ?? null,
-      duplicates,
-    };
-  });
-
-  return {
-    fileName: file.name,
-    groups: groups.filter((g) => g.trades.length > 0 || g.duplicates > 0),
-    totalRows: rows.length,
-    totalNew: groups.reduce((s, g) => s + g.trades.length, 0),
-    totalDuplicates: groups.reduce((s, g) => s + g.duplicates, 0),
-    mappingLabel: describeTradeMapping(grid, mapping),
-    knownTemplate,
-    fingerprint: headerFingerprint(grid, mapping.headerRow),
-    header: headerColumns(grid, mapping.headerRow),
-    mapping: { ...mapping } as unknown as Record<string, number>,
-    manualMapping: Boolean(manualMapping) && !knownTemplate,
-    sample: sample.rows,
-    missingFx: rows.filter((t) => isForeign(t.currency) && !t.fxRate).length,
-  };
-}
+import { EscritaIncertaError } from "@/lib/data/repository";
+import { emBlocos, LINHAS_POR_BLOCO } from "@/lib/import/blocos";
+import type { TradeRow } from "@/lib/import/trades";
+import { assinatura, isForeign, movimentosNovos, toEurCents } from "@/lib/domain";
+import type { MovimentoComparavel } from "@/lib/domain";
 
 export interface CommitTradesInput {
   spaceId: string;
   userId: string;
-  groups: { name: string; existingAssetId: string | null; trades: TradeRow[] }[];
+  groups: {
+    name: string;
+    existingAssetId: string | null;
+    trades: TradeRow[];
+    /** Ver `TradeGroup.jaDescontados`: já contaram, não contam outra vez. */
+    jaDescontados?: string[];
+  }[];
 }
 
-export async function commitTradesImport(input: CommitTradesInput): Promise<{
+export interface CommitTradesResult {
   assetsCreated: number;
   tradesImported: number;
   skippedNoFx: number;
-}> {
+  /** Linhas do ficheiro que já estavam registadas e não voltaram a entrar. */
+  jaRegistados: number;
+  /** Movimentos novos que não entraram porque a importação parou. */
+  faltam: number;
+  /** Do bloco em que a ligação caiu sem se conseguir saber se entrou. */
+  porConfirmar: number;
+  falhou: boolean;
+}
+
+type Convertido = MovimentoComparavel & { t: TradeRow; raw: number };
+/** Um movimento que já lá está, ou que um grupo anterior vai gravar (sem id). */
+type Existente = MovimentoComparavel & { id?: string };
+
+/** O nome com que o ativo fica gravado, que é por onde se volta a encontrar. */
+const nomeDoAtivo = (nome: string) => nome.slice(0, 120);
+const chaveDoNome = (nome: string) => nomeDoAtivo(nome).trim().toLowerCase();
+
+/**
+ * Quantos ativos é que esta importação vai criar.
+ *
+ * Tem de dizer o mesmo que a gravação faz: um produto sem ativo cria um, uma vez
+ * por nome; uma posição cria um por linha se o nome não existir.
+ */
+export function ativosPorCriar(
+  existentes: readonly { name: string }[],
+  groups: CommitTradesInput["groups"],
+  holdings: readonly { name: string; quantity: number }[],
+): number {
+  const nomes = new Set(existentes.map((a) => chaveDoNome(a.name)));
+  let novos = 0;
+  for (const g of groups) {
+    const nome = chaveDoNome(g.name);
+    if (g.trades.length === 0 || g.existingAssetId || nomes.has(nome)) continue;
+    nomes.add(nome);
+    novos += 1;
+  }
+  return novos + holdings.filter((h) => h.quantity && !nomes.has(chaveDoNome(h.name))).length;
+}
+
+export async function commitTradesImport(input: CommitTradesInput): Promise<CommitTradesResult> {
   const repo = getRepository();
-  let assetsCreated = 0;
-  let tradesImported = 0;
-  let skippedNoFx = 0;
+  const r: CommitTradesResult = {
+    assetsCreated: 0,
+    tradesImported: 0,
+    skippedNoFx: 0,
+    jaRegistados: 0,
+    faltam: 0,
+    porConfirmar: 0,
+    falhou: false,
+  };
 
-  for (const g of input.groups) {
-    if (g.trades.length === 0) continue;
+  const grupos = input.groups
+    .filter((g) => g.trades.length > 0)
+    .map((g) => ({ ...g, convertidos: converter(g.trades, r) }));
+  r.faltam = grupos.reduce((n, g) => n + g.convertidos.length, 0);
 
-    let assetId = g.existingAssetId;
-    if (!assetId) {
-      const created = await repo.createAsset({
-        spaceId: input.spaceId,
-        name: g.name.slice(0, 120),
-        kind: "investimento",
-        // A posição sai dos movimentos, não é escrita aqui.
-        quantity: null,
-        unitCostCents: null,
-        unitPriceCents: null,
-        valueCents: null,
-        purchasedAt: null,
-        notes: null,
-        createdBy: input.userId,
-      });
-      assetId = created.id;
-      assetsCreated += 1;
+  /**
+   * O que já lá está, lido antes de gravar seja o que for.
+   *
+   * **Um ativo sem id procura-se pelo nome**, porque pode ter nascido depois da
+   * pré-visualização: é o que acontece ao repetir uma importação que parou a
+   * meio, e sem isto a repetição criava o mesmo ativo outra vez, com os mesmos
+   * movimentos lá dentro.
+   *
+   * Uma leitura falhada conta como "não sei o que lá está", e nesse caso não se
+   * importa nada: duplicar a carteira de alguém é muito pior do que pedir para
+   * tentar outra vez.
+   */
+  const idPorNome = new Map<string, string>();
+  const existentes = new Map<string, Existente[]>();
+  try {
+    if (grupos.some((g) => !g.existingAssetId)) {
+      for (const a of await repo.listAssets(input.spaceId)) idPorNome.set(chaveDoNome(a.name), a.id);
     }
+    if (grupos.some((g) => g.existingAssetId || idPorNome.has(chaveDoNome(g.name)))) {
+      for (const x of await repo.listAssetTrades(input.spaceId)) {
+        const lista = existentes.get(x.assetId) ?? [];
+        lista.push({
+          id: x.id,
+          date: x.date,
+          kind: x.kind,
+          quantity: x.quantity ?? null,
+          amountCents: x.amountCents,
+        });
+        existentes.set(x.assetId, lista);
+      }
+    }
+  } catch {
+    return { ...r, falhou: true };
+  }
 
-    for (const t of g.trades) {
-      const raw = t.amountCents ?? Math.round(t.quantity * (t.unitPriceCents ?? 0));
-      if (raw <= 0) continue;
+  /**
+   * O que deste ficheiro ainda não está registado, decidido para todos os
+   * grupos antes da primeira escrita: é o que permite dizer quantos faltam sem
+   * contar os que nunca iam entrar.
+   *
+   * Dois grupos podem ir para o mesmo ativo (dois ficheiros com o mesmo
+   * produto), e o segundo tem de ver o que o primeiro vai gravar.
+   */
+  const planos = grupos.map((g) => {
+    const destino =
+      g.existingAssetId ?? idPorNome.get(chaveDoNome(g.name)) ?? `novo:${chaveDoNome(g.name)}`;
+    const jaLa = existentes.get(destino) ?? [];
+    const descontados = new Set(g.jaDescontados ?? []);
+    const { novos, repetidos } = movimentosNovos(
+      jaLa.filter((e) => !e.id || !descontados.has(e.id)),
+      g.convertidos,
+    );
+    existentes.set(destino, [...jaLa, ...novos]);
+    r.jaRegistados += repetidos;
+    r.faltam -= repetidos;
+    return { g, destino, novos };
+  });
 
-      let amountCents = raw;
-      if (isForeign(t.currency)) {
-        // Sem câmbio não se converte: gravar dólares como se fossem euros
-        // estragava a posição e o valor toda a gente acreditava neles.
-        if (!t.fxRate) {
-          skippedNoFx += 1;
-          continue;
-        }
-        const eur = toEurCents(raw, t.fxRate);
-        if (eur === null || eur <= 0) {
-          skippedNoFx += 1;
-          continue;
-        }
-        amountCents = eur;
+  const criados = new Map<string, string>();
+  for (const { g, destino, novos } of planos) {
+    // As parcelas iguais ficam juntas e vão no mesmo bloco: se a importação
+    // parar, uma ordem executada em várias entrou toda ou não entrou.
+    const porAssinatura = [...novos].sort((a, b) => {
+      const [x, y] = [assinatura(a), assinatura(b)];
+      return x < y ? -1 : x > y ? 1 : 0;
+    });
+    let emCurso = 0;
+    try {
+      let assetId = destino.startsWith("novo:") ? criados.get(destino) : destino;
+      if (!assetId) {
+        const created = await repo.createAsset({
+          spaceId: input.spaceId,
+          name: nomeDoAtivo(g.name),
+          kind: "investimento",
+          // A posição sai dos movimentos, não é escrita aqui.
+          quantity: null,
+          unitCostCents: null,
+          unitPriceCents: null,
+          valueCents: null,
+          purchasedAt: null,
+          notes: null,
+          // A praça vem do ficheiro. É o que evita adivinhá-la pelo nome do
+          // produto depois — e adivinhar mal é acertar no ticker de outra
+          // empresa, que devolve um preço plausível todos os dias.
+          exchange: g.trades.find((t) => t.exchange)?.exchange ?? null,
+          createdBy: input.userId,
+        });
+        assetId = created.id;
+        criados.set(destino, assetId);
+        r.assetsCreated += 1;
       }
 
-      await repo.createAssetTrade({
-        spaceId: input.spaceId,
-        assetId,
-        date: t.date,
-        kind: t.kind,
-        quantity: t.kind === "compra" || t.kind === "venda" ? t.quantity : null,
-        unitPriceCents:
-          t.quantity > 0 && (t.kind === "compra" || t.kind === "venda")
-            ? Math.round(amountCents / t.quantity)
-            : null,
-        amountCents,
-        currency: isForeign(t.currency) ? t.currency : null,
-        originalAmountCents: isForeign(t.currency) ? raw : null,
-        fxRate: isForeign(t.currency) ? t.fxRate : null,
-        notes: null,
-        createdBy: input.userId,
-      });
-      tradesImported += 1;
+      for (const bloco of emBlocos(porAssinatura, LINHAS_POR_BLOCO, assinatura)) {
+        emCurso = bloco.length;
+        await repo.createAssetTrades(
+          input.spaceId,
+          bloco.map(({ t, amountCents, raw }) => ({
+            assetId: assetId!,
+            date: t.date,
+            kind: t.kind,
+            quantity: t.kind === "compra" || t.kind === "venda" ? t.quantity : null,
+            unitPriceCents:
+              t.quantity > 0 && (t.kind === "compra" || t.kind === "venda")
+                ? Math.round(amountCents / t.quantity)
+                : null,
+            amountCents,
+            currency: isForeign(t.currency) ? t.currency : null,
+            originalAmountCents: isForeign(t.currency) ? raw : null,
+            fxRate: isForeign(t.currency) ? t.fxRate : null,
+            notes: null,
+            createdBy: input.userId,
+          })),
+        );
+        r.tradesImported += bloco.length;
+        r.faltam -= bloco.length;
+      }
+    } catch (e) {
+      r.falhou = true;
+      if (e instanceof EscritaIncertaError) {
+        r.porConfirmar = emCurso;
+        r.faltam -= emCurso;
+      }
+      break;
     }
   }
 
-  return { assetsCreated, tradesImported, skippedNoFx };
+  return r;
+}
+
+/**
+ * Os movimentos em euros, prontos a comparar com o que está gravado.
+ *
+ * **A comparação é feita depois da conversão**, e tem de ser: o que está
+ * gravado está em euros, e comparar dólares com euros não reconhecia nada —
+ * reimportar duplicava tudo na mesma, que é o problema que o dedup existe para
+ * resolver.
+ */
+function converter(trades: TradeRow[], r: CommitTradesResult): Convertido[] {
+  const convertidos: Convertido[] = [];
+  for (const t of trades) {
+    const raw = t.amountCents ?? Math.round(t.quantity * (t.unitPriceCents ?? 0));
+    if (raw <= 0) continue;
+    let amountCents = raw;
+    if (isForeign(t.currency)) {
+      const eur = t.fxRate ? toEurCents(raw, t.fxRate) : null;
+      if (eur === null || eur <= 0) {
+        r.skippedNoFx += 1;
+        continue;
+      }
+      amountCents = eur;
+    }
+    convertidos.push({
+      t,
+      raw,
+      date: t.date,
+      kind: t.kind,
+      quantity: t.kind === "compra" || t.kind === "venda" ? t.quantity : null,
+      amountCents,
+    });
+  }
+  return convertidos;
 }

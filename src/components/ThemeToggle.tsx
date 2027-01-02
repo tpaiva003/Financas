@@ -52,7 +52,7 @@ export function ThemeToggle() {
         apply(next);
         setTheme(next);
       }}
-      className="grid h-9 w-9 place-items-center rounded-full border border-hair text-fg-muted transition-colors hover:border-fg/30 hover:text-fg"
+      className="grid h-[min(2.25rem,44px)] w-[min(2.25rem,44px)] shrink-0 place-items-center rounded-full border border-hair text-fg-muted transition-colors hover:border-fg/30 hover:text-fg"
       aria-label={next === "light" ? "Mudar para tema de dia" : "Mudar para tema de noite"}
       title={next === "light" ? "Tema de dia" : "Tema de noite"}
     >

@@ -1,24 +1,29 @@
-"use client";
-
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { showsQuickAdd } from "./quick-add-rules";
+import { Icone } from "./ui/Icones";
 
-/** Botão flutuante de adicionar. A regra de onde aparece vive em `quick-add-rules`. */
+/**
+ * Adicionar uma despesa, no meio da barra de baixo.
+ *
+ * Era um botão redondo a flutuar por cima do conteúdo, e tapava valores na
+ * Análise e campos nos Acertos. Havia uma lista de páginas onde se escondia,
+ * que crescia cada vez que alguém dava por mais uma. Dentro da barra não há o
+ * que tapar, está sempre no mesmo sítio, e a lista deixou de existir.
+ *
+ * O nome está escrito por baixo porque o sinal sozinho, no Património, lia-se
+ * como "acrescentar um bem".
+ */
 export function QuickAdd() {
-  const pathname = usePathname();
-  if (!showsQuickAdd(pathname)) return null;
-
   return (
     <Link
       href="/despesas/nova"
-      className="group fixed bottom-24 right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-fg text-bg shadow-glow transition hover:scale-105 active:scale-95 sm:bottom-10"
-      aria-label="Adicionar despesa"
-      title="Adicionar despesa"
+      prefetch={false}
+      className="flex min-w-0 flex-1 flex-col items-center gap-0.5 pb-1.5 pt-1.5 text-fg"
+      aria-label="Nova despesa"
     >
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-        <path d="M12 5v14M5 12h14" />
-      </svg>
+      <span className="grid h-[min(2rem,32px)] w-[min(3rem,13vw)] place-items-center rounded-full bg-marca text-white transition-transform active:scale-95">
+        <Icone nome="mais" tamanho={22} />
+      </span>
+      <span aria-hidden className="text-[min(0.6875rem,3.1vw)]">Despesa</span>
     </Link>
   );
 }

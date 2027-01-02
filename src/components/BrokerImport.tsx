@@ -1,14 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useFormState, useFormStatus } from "react-dom";
 import {
   previewBrokerAction,
   commitBrokerAction,
   type BrokerState,
 } from "@/app/(app)/patrimonio/importar/actions";
-import type { BrokerFilePreview } from "@/lib/services/broker-import";
-import { formatCents, toEurCents } from "@/lib/domain";
+import type { BrokerFilePreview, BrokerPreview } from "@/lib/services/broker-import";
+import { formatCents } from "@/lib/domain";
+import { quantos } from "@/lib/texto";
+import { ComoSeCalcula } from "./ui/ComoSeCalcula";
+import { AmostraDoFicheiro, ColunasLidas, opcoesDeColuna } from "./importar/Amostra";
+import { BarraDeGuardar, semEnter } from "./importar/BarraDeGuardar";
+import { LerComEstas } from "./importar/ColunasDoExtrato";
+import { Passos, useInicioDoPasso, type Passo } from "./importar/Passos";
+import { colunasDaCorretora, resumoDaCorretora } from "./importar/revisao";
+import { ZonaDeFicheiro } from "./importar/ZonaDeFicheiro";
 
 const empty: BrokerState = {};
 
@@ -25,71 +34,197 @@ const empty: BrokerState = {};
  * um que falhe não estraga os outros.
  */
 export function BrokerImport() {
-  const [previewState, previewAction] = useFormState(previewBrokerAction, empty);
-  const [commitState, commitAction] = useFormState(commitBrokerAction, empty);
-  const preview = previewState.preview;
+  // Recomeçar é montar de novo: não sobra nada do ficheiro anterior.
+  const [vez, setVez] = useState(0);
+  return <Assistente key={vez} recomecar={() => setVez((v) => v + 1)} />;
+}
 
-  if (commitState.ok) {
+function Assistente({ recomecar }: { recomecar: () => void }) {
+  const [leitura, lerFicheiros] = useFormState(previewBrokerAction, empty);
+  const [passo, setPasso] = useState<Passo>(1);
+  // Mudou-se o ficheiro depois de ler: o que se leu já não serve.
+  const [mudou, setMudou] = useState(false);
+  const [guardado, setGuardado] = useState<string | null>(null);
+
+  const preview = leitura.preview;
+  const haQueGuardar = preview?.files.some((f) => f.kind) ?? false;
+
+  const [vista, setVista] = useState(leitura);
+  const [vez, setVez] = useState(0);
+  if (leitura !== vista) {
+    setVista(leitura);
+    setVez(vez + 1);
+    setMudou(false);
+    // Lido a partir do segundo passo, as colunas foram apontadas à mão.
+    if (preview) setPasso(passo === 2 && haQueGuardar ? 3 : 2);
+  }
+
+  const topo = useInicioDoPasso(guardado ? "guardado" : passo);
+  const ate: Passo = mudou || !preview ? 1 : haQueGuardar ? 3 : 2;
+
+  if (guardado) {
     return (
-      <div className="card p-8 text-center">
-        <p className="text-[15px] font-medium text-credit">{commitState.message}</p>
-        <p className="mt-1 text-sm text-fg-muted">
-          Onde há movimentos, a posição passa a sair deles.
-        </p>
+      <div ref={topo} tabIndex={-1} className="scroll-mt-24 space-y-6 outline-none">
+        <Passos atual={3} feito aoIr={setPasso} />
+        <section className="card flex flex-col items-center px-6 py-9 text-center">
+          <h2 className="font-display text-xl font-semibold tracking-tight text-fg">Está guardado</h2>
+          <p role="status" className="mt-1.5 text-sm text-fg">{guardado}</p>
+          <p className="mt-1 text-sm text-fg-muted">Onde há movimentos, a posição passa a sair deles.</p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <Link href="/patrimonio/ativos" className="btn-primary">Ver os ativos</Link>
+            <button type="button" onClick={recomecar} className="btn-secondary">Importar outro</button>
+          </div>
+        </section>
       </div>
     );
   }
 
-  // O painel de colunas só faz sentido com um ficheiro: é para ensinar um
-  // formato, e ensinar dois ao mesmo tempo não se percebe.
-  const porReconhecer = preview?.files.filter((f) => !f.kind) ?? [];
-  const podeCorrigir = preview?.files.length === 1;
+  const erro = leitura.error && !mudou ? (
+    <p role="alert" className="rounded-inner border border-debt/30 bg-debt/10 px-4 py-3 text-sm text-debt">
+      {leitura.error}
+    </p>
+  ) : null;
 
   return (
-    <div className="space-y-6">
-      <form action={previewAction} className="card space-y-4 p-6">
-        <div>
-          <h2 className="label">1. Ficheiros da corretora</h2>
-          <p className="mt-1 text-sm text-fg-muted">
-            Extratos de transações ou listas de posições, em Excel ou CSV. Podes
-            escolher vários de uma vez, e percebemos o que cada um é. Nada é
-            gravado antes de confirmares.
-          </p>
+    <div ref={topo} tabIndex={-1} className="scroll-mt-24 space-y-6 outline-none">
+      <Passos atual={passo} ate={ate} aoIr={setPasso} />
+
+      <form action={lerFicheiros}>
+        <div hidden={passo !== 1} onChange={() => setMudou(true)}>
+          <div className="card space-y-5 p-4 sm:p-6">
+            <ZonaDeFicheiro
+              id="broker-files"
+              name="files"
+              rotulo="Escolhe os ficheiros da corretora"
+              accept=".xlsx,.xls,.csv,.txt,.tsv"
+              formatos="Excel ou CSV, até dez de uma vez."
+              seNaoCouber="Exporta da corretora um período mais curto, ou em CSV."
+            />
+            {passo === 1 ? erro : null}
+            <Ler />
+          </div>
+          <ComoSeCalcula titulo="Que ficheiro devo tirar da corretora?" className="mt-3">
+            <p>
+              O extrato de transações é o melhor: traz as datas, e com elas a
+              rentabilidade. Se só tiveres a lista de posições, também serve. A app
+              percebe qual deles é.
+            </p>
+            <p>Importar o mesmo ficheiro outra vez não duplica nada.</p>
+          </ComoSeCalcula>
         </div>
 
-        <div>
-          <label className="label" htmlFor="broker-files">Ficheiros</label>
-          <input
-            id="broker-files"
-            name="files"
-            type="file"
-            multiple
-            required
-            accept=".xlsx,.xls,.csv,.txt,.tsv"
-            className="block w-full text-sm text-fg-muted file:mr-3 file:rounded-lg file:border-0 file:bg-panel2 file:px-3 file:py-2 file:text-sm file:text-fg hover:file:bg-panel2/70"
+        {passo === 2 && preview ? (
+          <Colunas
+            preview={preview}
+            erro={erro}
+            aoContinuar={haQueGuardar ? () => setPasso(3) : null}
+            aoVoltar={() => setPasso(1)}
           />
-        </div>
-
-        {previewState.error ? (
-          <p role="alert" className="rounded-xl border border-debt/30 bg-debt/10 px-4 py-3 text-sm text-debt">
-            {previewState.error}
-          </p>
         ) : null}
-
-        {podeCorrigir && preview ? (
-          <ColumnPanel file={preview.files[0]!} />
-        ) : porReconhecer.length > 0 ? (
-          <p className="rounded-xl border border-hair bg-panel2/40 p-4 text-sm text-fg-muted">
-            {porReconhecer.length} ficheiro(s) por reconhecer. Carrega só esse
-            ficheiro para poderes apontar as colunas à mão.
-          </p>
-        ) : null}
-
-        <PreviewButton hasPreview={Boolean(preview)} />
       </form>
 
-      {preview ? <Confirm preview={preview} action={commitAction} state={commitState} /> : null}
+      {/* Escondida e não desmontada: voltar atrás não perde o que se escolheu. */}
+      {preview && haQueGuardar ? (
+        <div hidden={passo !== 3}>
+          <Confirmar key={vez} preview={preview} aoGuardar={setGuardado} />
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+const TIPO = { movimentos: "Extrato de movimentos", posicoes: "Lista de posições" } as const;
+
+/** O que se percebeu de cada ficheiro, antes de ver o que vai entrar. */
+function Colunas({
+  preview,
+  erro,
+  aoContinuar,
+  aoVoltar,
+}: {
+  preview: BrokerPreview;
+  erro: React.ReactNode;
+  aoContinuar: (() => void) | null;
+  aoVoltar: () => void;
+}) {
+  // O painel de colunas só faz sentido com um ficheiro: é para ensinar um
+  // formato, e ensinar dois ao mesmo tempo não se percebe.
+  const unico = preview.files.length === 1 ? preview.files[0]! : null;
+  const podeApontar = unico !== null && unico.sample.length > 0;
+  const [aCorrigir, setACorrigir] = useState(podeApontar && !unico.kind);
+  const inicio = useInicioDoPasso<HTMLElement>(aCorrigir);
+  const porReconhecer = preview.files.filter((f) => !f.kind).length;
+
+  return (
+    <section ref={inicio} tabIndex={-1} className="scroll-mt-24 outline-none card space-y-5 p-4 sm:p-6">
+      <h2 className="font-display text-xl font-semibold tracking-tight text-fg">
+        {unico
+          ? unico.kind
+            ? `${TIPO[unico.kind]}, ${quantos(unico.totalRows, "linha")}`
+            : podeApontar
+              ? "Que colunas são estas?"
+              : "Não deu para ler o ficheiro"
+          : `${preview.files.length - porReconhecer} de ${preview.files.length} ficheiros lidos`}
+      </h2>
+
+      {erro}
+
+      <ul className="space-y-5">
+        {preview.files.map((f, i) => (
+          <li key={f.fileName + i}>
+            <p className="break-words text-sm font-medium text-fg">{f.fileName}</p>
+            {!unico && f.kind ? (
+              <p className="text-[0.8125rem] text-fg-muted">
+                {TIPO[f.kind]}, {quantos(f.totalRows, "linha")}
+              </p>
+            ) : null}
+            {f.problem && !(aCorrigir && podeApontar) ? (
+              <p role="alert" className="mt-1 text-sm text-debt">{f.problem}</p>
+            ) : null}
+            {/* Um mapeamento que ninguém confirmou tem de se identificar como
+                tal, e dizer o que percebeu, para se poder conferir antes de gravar. */}
+            {f.readByAi ? (
+              <p className="mt-2 rounded-inner border border-warn/40 bg-warn/10 px-3 py-2 text-[0.8125rem] text-fg">
+                Colunas apontadas por IA. {f.aiNote ? `${f.aiNote} ` : ""}Confere-as antes de continuar.
+              </p>
+            ) : null}
+            {f.kind && !aCorrigir ? (
+              <div className="mt-2">
+                <ColunasLidas colunas={colunasDaCorretora(f.mapping, f.header)} />
+              </div>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+
+      {aCorrigir && unico ? (
+        <PainelDeColunas file={unico} />
+      ) : (
+        <>
+          {!unico && porReconhecer > 0 ? (
+            <p className="text-sm text-fg-muted">
+              Para apontares as colunas de um ficheiro por reconhecer, importa-o sozinho.
+            </p>
+          ) : null}
+          <div className="flex flex-col gap-2 sm:flex-row">
+            {aoContinuar ? (
+              <button type="button" onClick={aoContinuar} className="btn-primary min-h-[2.75rem]">
+                Está certo, continuar
+              </button>
+            ) : (
+              <button type="button" onClick={aoVoltar} className="btn-primary min-h-[2.75rem]">
+                Escolher outro ficheiro
+              </button>
+            )}
+            {podeApontar ? (
+              <button type="button" onClick={() => setACorrigir(true)} className="btn-secondary min-h-[2.75rem]">
+                Corrigir as colunas
+              </button>
+            ) : null}
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -104,33 +239,29 @@ export function BrokerImport() {
  * movimentos, sem data é uma lista de posições. É a mesma regra da deteção
  * automática, e não fazia sentido serem duas.
  */
-function ColumnPanel({ file }: { file: BrokerFilePreview }) {
+function PainelDeColunas({ file }: { file: BrokerFilePreview }) {
   const width = file.sample.reduce((m, r) => Math.max(m, r.length), 0);
   const [headerRow, setHeaderRow] = useState(file.mapping?.headerRow ?? 0);
 
-  const pick = (k: string) => {
-    const v = file.mapping?.[k];
-    return v === undefined || v === null || v < 0 ? "" : String(v);
+  // Numa lista de posições, o preço e o valor têm outro nome no mapeamento.
+  const pick = (...chaves: string[]) => {
+    const v = chaves.map((k) => file.mapping?.[k]).find((n) => n !== undefined && n !== null && n >= 0);
+    return v === undefined ? "" : String(v);
   };
 
-  const options = Array.from({ length: width }, (_, i) => {
-    const label = (file.sample[headerRow]?.[i] ?? "").trim();
-    return (
-      <option key={i} value={i}>
-        {label ? `${i + 1}. ${label}` : `Coluna ${i + 1}`}
-      </option>
-    );
-  });
+  const options = opcoesDeColuna(
+    Array.from({ length: width }, (_, i) => file.sample[headerRow]?.[i] ?? ""),
+  );
 
-  const field = (id: string, name: string, label: string, optional = false) => (
+  const field = (id: string, name: string, label: string, optional = false, outroNome = name) => (
     <div>
       <label className="label" htmlFor={id}>{label}</label>
       <select
         id={id}
         name={name}
-        className="select"
-        key={`${name}:${pick(name)}`}
-        defaultValue={pick(name)}
+        required={!optional}
+        className="select min-h-[2.75rem]"
+        defaultValue={pick(name, outroNome)}
       >
         <option value="">{optional ? "Não vem no ficheiro" : "Escolher…"}</option>
         {options}
@@ -139,87 +270,50 @@ function ColumnPanel({ file }: { file: BrokerFilePreview }) {
   );
 
   return (
-    <div className="space-y-4 rounded-xl border border-hair bg-panel2/40 p-4">
+    <div className="space-y-5">
       <input type="hidden" name="manual" value="1" />
-      <div>
-        <h3 className="label">{file.kind ? "Corrigir as colunas" : "Ensinar este formato"}</h3>
+      {file.kind ? null : (
         <p className="text-sm text-fg-muted">
-          {file.kind ? (
-            <>
-              Se alguma coluna saiu trocada, aponta-a aqui e carrega outra vez em
-              ler. O ficheiro <span className="text-fg">{file.fileName}</span> continua escolhido.
-            </>
-          ) : (
-            <>
-              Não conheço o formato de <span className="text-fg">{file.fileName}</span>. Diz-me
-              onde estão o ativo e a quantidade. Depois de confirmares, fica
-              aprendido para quem vier a seguir.
-            </>
-          )}
+          Ainda não conhecemos este formato. Aponta pelo menos o ativo e a quantidade,
+          e fica aprendido para quem vier a seguir.
         </p>
-      </div>
+      )}
 
-      <div className="-mx-1 overflow-x-auto px-1">
-        <table className="w-full min-w-[32rem] border-collapse text-left text-xs">
-          <tbody>
-            {file.sample.map((row, r) => (
-              <tr
-                key={r}
-                className={`border-t border-hair2 ${r === headerRow ? "bg-panel2 text-fg" : "text-fg-muted"}`}
-              >
-                <td className="py-1">
-                  <label className="flex cursor-pointer items-center gap-1 font-mono text-[10px]">
-                    <input
-                      type="radio"
-                      name="headerRow"
-                      value={r}
-                      checked={headerRow === r}
-                      onChange={() => setHeaderRow(r)}
-                      className="h-3 w-3 accent-fg"
-                      aria-label={`Linha ${r + 1} é o cabeçalho`}
-                    />
-                    {r + 1}
-                  </label>
-                </td>
-                {Array.from({ length: width }, (_, c) => (
-                  <td key={c} className="max-w-[9rem] truncate px-2 py-1">{row[c] ?? ""}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <AmostraDoFicheiro linhas={file.sample} cabecalho={headerRow} aoEscolher={setHeaderRow} />
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        {field("t-name", "nameCol", "Coluna do ativo")}
-        {field("t-qty", "quantityCol", "Coluna da quantidade")}
-        {field("t-date", "dateCol", "Coluna da data", true)}
-        {field("t-price", "priceCol", "Preço por unidade", true)}
-        {field("t-amount", "amountCol", "Valor da operação", true)}
+      <div className="grid gap-4 sm:grid-cols-2">
+        {field("t-name", "nameCol", "Ativo")}
+        {field("t-qty", "quantityCol", "Quantidade")}
+        {field("t-date", "dateCol", "Data", true)}
+        {field("t-price", "priceCol", "Preço por unidade", true, "unitPriceCol")}
+        {field("t-amount", "amountCol", "Valor da operação", true, "marketValueCol")}
         {field("t-cost", "unitCostCol", "Preço de compra", true)}
         {field("t-currency", "currencyCol", "Moeda", true)}
         {field("t-fx", "fxRateCol", "Taxa de câmbio", true)}
         {field("t-kind", "kindCol", "Compra ou venda", true)}
       </div>
-      <p className="text-xs text-fg-faint">
-        A <span className="text-fg-muted">data</span> é o que distingue os dois
-        tipos de ficheiro: com ela é um extrato de movimentos, sem ela é uma
-        lista de posições. Sem coluna de compra ou venda, o sinal da quantidade
-        decide: negativo é venda.
+      <p className="text-[0.8125rem] text-fg-muted">
+        Com data é um extrato de movimentos, sem data é uma lista de posições. Sem a
+        coluna de compra ou venda, uma quantidade negativa é uma venda.
       </p>
+
+      <LerComEstas />
     </div>
   );
 }
 
-function Confirm({
+function Confirmar({
   preview,
-  action,
-  state,
+  aoGuardar,
 }: {
-  preview: NonNullable<BrokerState["preview"]>;
-  action: (fd: FormData) => void;
-  state: BrokerState;
+  preview: BrokerPreview;
+  aoGuardar: (mensagem: string) => void;
 }) {
+  const [state, action] = useFormState(commitBrokerAction, empty);
+  useEffect(() => {
+    if (state.ok) aoGuardar(state.message ?? "Importado.");
+  }, [state, aoGuardar]);
+
   // Uma escolha por ficheiro: com dez ficheiros e centenas de linhas, escolher
   // linha a linha era pedir para ninguém escolher nada.
   const [chosen, setChosen] = useState(
@@ -245,30 +339,84 @@ function Confirm({
         : null,
   };
 
-  const totalMovimentos = payload.groups.reduce((s, g) => s + g.trades.length, 0);
-  const totalPosicoes = payload.holdings.length;
+  const r = resumoDaCorretora(escolhidos);
+  const entra = [
+    r.movimentos > 0 ? quantos(r.movimentos, "movimento") : null,
+    r.posicoes > 0 ? quantos(r.posicoes, "posição", "posições") : null,
+  ]
+    .filter(Boolean)
+    .join(" e ");
 
   return (
-    <form action={action} className="card space-y-5 p-6">
+    <form action={action} onKeyDown={semEnter} className="space-y-5">
       <input type="hidden" name="payload" value={JSON.stringify(payload)} />
 
-      <div>
-        <h2 className="label">2. Rever e confirmar</h2>
-        <p className="mt-1 text-sm text-fg-muted">
-          {preview.files.length} ficheiro(s): {preview.totalNewTrades} movimento(s) novo(s)
-          {preview.totalHoldings > 0 ? `, ${preview.totalHoldings} posição(ões)` : ""}.
-        </p>
-        {preview.totalDuplicates > 0 ? (
-          <p className="mt-1 text-xs text-fg-muted">
-            {preview.totalDuplicates} já estavam registados e ficam de fora. O
-            mesmo ficheiro importado outra vez não duplica nada.
+      <section className="card p-4 sm:p-6">
+        <h2 className="font-display text-xl font-semibold tracking-tight text-fg">
+          {entra ? `${r.movimentos + r.posicoes === 1 ? "Vai entrar" : "Vão entrar"} ${entra}` : "Nada de novo para entrar"}
+        </h2>
+        {r.movimentos > 0 ? (
+          <p className="mt-1 text-sm text-fg-muted">
+            Em {quantos(r.investimentos, "investimento")}
+            {r.novos === 0
+              ? ", que já tens na carteira"
+              : r.novos === r.investimentos
+                ? `, ${r.novos === 1 ? "que é novo" : "todos novos"}`
+                : `, ${r.novos === 1 ? "1 deles novo" : `${r.novos} deles novos`}`}.
           </p>
         ) : null}
-      </div>
+        {r.compradoCents > 0 || r.vendidoCents > 0 ? (
+          <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-3">
+            {[
+              ["Compras", r.compradoCents] as const,
+              ["Vendas", r.vendidoCents] as const,
+            ]
+              .filter(([, v]) => v > 0)
+              .map(([nome, v]) => (
+                <div key={nome}>
+                  <dt className="eyebrow">{nome}</dt>
+                  <dd className="font-mono text-lg text-fg tnum">
+                    <span className="dinheiro">{formatCents(v)}</span>
+                  </dd>
+                </div>
+              ))}
+          </dl>
+        ) : null}
+        {r.repetidos > 0 ? (
+          <p className="mt-3 text-sm text-fg-muted">
+            {r.repetidos === 1 ? "1 já estava registado e fica" : `${r.repetidos} já estavam registados e ficam`} de fora.
+          </p>
+        ) : null}
+        {r.semCambio > 0 ? (
+          <p className="mt-3 rounded-inner border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-fg">
+            {r.semCambio === 1
+              ? "1 movimento em moeda estrangeira não traz taxa de câmbio e fica"
+              : `${r.semCambio} movimentos em moeda estrangeira não trazem taxa de câmbio e ficam`}{" "}
+            de fora. Guardar em euros, sem ela, dava um valor errado.
+          </p>
+        ) : null}
+        {r.semValor > 0 ? (
+          <p className="mt-3 rounded-inner border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-fg">
+            {r.semValor === 1 ? "1 movimento não traz valor e fica" : `${r.semValor} movimentos não trazem valor e ficam`} de fora.
+          </p>
+        ) : null}
+      </section>
+
+      <ul className="space-y-4">
+        {preview.files.map((f, i) => (
+          <FileCard
+            key={f.fileName + i}
+            file={f}
+            sozinho={preview.files.length === 1}
+            chosen={chosen[i]!}
+            onToggle={(v) => setChosen((prev) => prev.map((x, idx) => (idx === i ? v : x)))}
+          />
+        ))}
+      </ul>
 
       {ensinavel ? (
-        <div className="rounded-xl border border-hair bg-panel2/40 p-4">
-          <label className="label" htmlFor="tpl-broker">Guardar este formato (opcional)</label>
+        <section className="card p-4 sm:p-5">
+          <label className="label" htmlFor="tpl-broker">Nome deste formato, para o guardar (opcional)</label>
           <input
             id="tpl-broker"
             value={label}
@@ -277,174 +425,139 @@ function Confirm({
             className="input max-w-sm"
             maxLength={60}
           />
-          <p className="mt-1 text-xs text-fg-faint">
-            Guardamos só os nomes das colunas, nunca os teus valores.
+          <p className="mt-1.5 text-[0.8125rem] text-fg-muted">
+            Ficam só os nomes das colunas, nunca os teus valores. Serve a quem importar da mesma corretora.
           </p>
-        </div>
+        </section>
       ) : null}
 
-      <ul className="space-y-3">
-        {preview.files.map((f, i) => (
-          <FileCard
-            key={f.fileName + i}
-            file={f}
-            chosen={chosen[i]!}
-            onToggle={(v) => setChosen((prev) => prev.map((x, idx) => (idx === i ? v : x)))}
-          />
-        ))}
-      </ul>
-
-      {state.error ? (
-        <p role="alert" className="rounded-xl border border-debt/30 bg-debt/10 px-4 py-3 text-sm text-debt">
-          {state.error}
-        </p>
-      ) : null}
-
-      <CommitButton movimentos={totalMovimentos} posicoes={totalPosicoes} />
+      <BarraDeGuardar
+        desligado={!entra}
+        erro={state.error}
+        texto={entra ? `Guardar ${entra}` : "Nada a guardar"}
+      >
+        {r.compradoCents > 0 ? (
+          // Com os dois tipos, o botão precisa da linha toda no telemóvel.
+          <span className={r.posicoes > 0 && r.movimentos > 0 ? "hidden sm:inline" : undefined}>
+            Compras{" "}
+            <span className="block font-mono text-[0.9375rem] text-fg tnum sm:inline"><span className="dinheiro">{formatCents(r.compradoCents)}</span></span>
+          </span>
+        ) : null}
+      </BarraDeGuardar>
     </form>
   );
 }
 
+/** Quantas posições se veem sem pedir mais. */
+const A_VISTA = 12;
+
 function FileCard({
   file,
+  sozinho,
   chosen,
   onToggle,
 }: {
   file: BrokerFilePreview;
+  /** Com um ficheiro só, não há o que escolher. */
+  sozinho: boolean;
   chosen: boolean;
   onToggle: (v: boolean) => void;
 }) {
   const nada = file.groups.length === 0 && file.holdings.length === 0;
+  const resto = file.holdings.slice(A_VISTA);
 
   return (
-    <li className={`rounded-xl border border-hair p-4 ${chosen ? "" : "opacity-60"}`}>
-      <div className="flex items-start gap-3">
-        <input
-          type="checkbox"
-          checked={chosen}
-          disabled={nada}
-          onChange={(e) => onToggle(e.target.checked)}
-          className="mt-1 h-4 w-4 shrink-0 rounded border-hair bg-panel2 accent-fg"
-          aria-label={`Importar ${file.fileName}`}
-        />
-        <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">
-            {file.fileName}
-            {file.kind ? (
-              <span className="chip border-hair text-fg-faint">
-                {file.kind === "movimentos" ? "movimentos" : "posições"}
-              </span>
-            ) : null}
-            {file.readByAi ? (
-              <span className="chip border-hair text-fg-faint">lido com IA</span>
-            ) : null}
-          </p>
+    <li className="card p-4 sm:p-5">
+      {sozinho ? (
+        <p className="break-words text-sm font-medium text-fg">{file.fileName}</p>
+      ) : (
+        <label className="flex min-h-[2.5rem] cursor-pointer items-center gap-3 text-sm font-medium text-fg">
+          <input
+            type="checkbox"
+            checked={chosen}
+            disabled={nada}
+            onChange={(e) => onToggle(e.target.checked)}
+            className="h-5 w-5 shrink-0 accent-marca"
+          />
+          <span className="min-w-0 break-words">{file.fileName}</span>
+        </label>
+      )}
+      {file.problem ? <p className="mt-1 text-sm text-debt">{file.problem}</p> : null}
+      {nada && !file.problem ? (
+        <p className="mt-1 text-sm text-fg-muted">Já está tudo registado.</p>
+      ) : null}
 
-          {file.problem ? (
-            <p className="mt-1 text-xs text-debt">{file.problem}</p>
-          ) : (
-            <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.04em] text-fg-faint">
-              {file.mappingLabel}
-            </p>
-          )}
+      {chosen && file.groups.length > 0 ? (
+        <ul className="mt-1 divide-y divide-hair2">
+          {file.groups.map((g) => {
+            const compras = g.trades.filter((t) => t.kind === "compra").length;
+            const vendas = g.trades.filter((t) => t.kind === "venda").length;
+            const { compradoCents, semCambio } = resumoDaCorretora([{ groups: [g], holdings: [], duplicates: 0 }]);
+            return (
+              <li key={g.name} className="flex items-start justify-between gap-4 py-2.5">
+                <div className="min-w-0">
+                  <p className="break-words text-sm text-fg">{g.name}</p>
+                  <p className="text-[0.8125rem] text-fg-muted">
+                    {[
+                      compras > 0 ? quantos(compras, "compra") : null,
+                      vendas > 0 ? quantos(vendas, "venda") : null,
+                      g.duplicates > 0 ? quantos(g.duplicates, "repetido") : null,
+                      semCambio > 0 ? `${semCambio} sem câmbio, de fora` : null,
+                      g.existingAssetId ? "junta-se ao que já tens" : "investimento novo",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+                {compradoCents > 0 ? (
+                  <p className="shrink-0 font-mono text-sm text-fg tnum">
+                    <span className="sr-only">Comprado: </span>
+                    <span className="dinheiro">{formatCents(compradoCents)}</span>
+                  </p>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
 
-          {/* Um mapeamento que ninguém confirmou tem de se identificar como
-              tal, e dizer o que percebeu, para se poder conferir antes de gravar. */}
-          {file.aiNote ? (
-            <p className="mt-1 text-xs text-fg-muted">
-              {file.aiNote} Confere as colunas antes de importar.
-            </p>
+      {chosen && file.holdings.length > 0 ? (
+        <>
+          <Posicoes holdings={file.holdings.slice(0, A_VISTA)} />
+          {resto.length > 0 ? (
+            <ComoSeCalcula titulo={`Ver mais ${resto.length}`} className="[&>div]:max-w-none">
+              <Posicoes holdings={resto} />
+            </ComoSeCalcula>
           ) : null}
-
-          {file.missingFx > 0 ? (
-            <p className="mt-1 text-xs text-debt">
-              {file.missingFx} movimento(s) em moeda estrangeira sem taxa de
-              câmbio. Ficam de fora: gravá-los como euros dava um valor errado.
-            </p>
-          ) : null}
-
-          {file.groups.length > 0 ? (
-            <ul className="mt-2 space-y-1">
-              {file.groups.map((g) => {
-                const compras = g.trades.filter((t) => t.kind === "compra").length;
-                const vendas = g.trades.filter((t) => t.kind === "venda").length;
-                const investido = g.trades
-                  .filter((t) => t.kind === "compra")
-                  .reduce((s, t) => {
-                    const raw = t.amountCents ?? 0;
-                    if (!t.currency) return s + raw;
-                    return s + (t.fxRate ? (toEurCents(raw, t.fxRate) ?? 0) : 0);
-                  }, 0);
-                return (
-                  <li key={g.name} className="text-xs text-fg-muted">
-                    <span className="text-fg">{g.name}</span>
-                    <span className="font-mono text-fg-faint">
-                      {" · "}
-                      {compras > 0 ? `${compras} compra(s)` : ""}
-                      {vendas > 0 ? `${compras > 0 ? ", " : ""}${vendas} venda(s)` : ""}
-                      {investido > 0 ? ` · ${formatCents(investido)}` : ""}
-                      {g.duplicates > 0 ? ` · ${g.duplicates} repetido(s)` : ""}
-                    </span>
-                    <span className="text-fg-faint">
-                      {g.existingAssetId ? " · junta-se ao que já tens" : " · investimento novo"}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : null}
-
-          {file.holdings.length > 0 ? (
-            <ul className="mt-2 space-y-1">
-              {file.holdings.slice(0, 12).map((h, i) => (
-                <li key={`${h.name}-${i}`} className="text-xs text-fg-muted">
-                  <span className="text-fg">{h.name}</span>
-                  <span className="font-mono text-fg-faint">
-                    {" · "}
-                    {h.quantity} un.
-                    {h.unitPriceCents !== null ? `, hoje a ${formatCents(h.unitPriceCents)}` : ""}
-                  </span>
-                </li>
-              ))}
-              {file.holdings.length > 12 ? (
-                <li className="text-xs text-fg-faint">
-                  e mais {file.holdings.length - 12}.
-                </li>
-              ) : null}
-            </ul>
-          ) : null}
-
-          {nada && !file.problem ? (
-            <p className="mt-1 text-xs text-fg-faint">Já está tudo registado.</p>
-          ) : null}
-        </div>
-      </div>
+        </>
+      ) : null}
     </li>
   );
 }
 
-function PreviewButton({ hasPreview }: { hasPreview: boolean }) {
-  const { pending } = useFormStatus();
+function Posicoes({ holdings }: { holdings: BrokerFilePreview["holdings"] }) {
   return (
-    <button type="submit" disabled={pending} className="btn-primary w-full sm:w-auto">
-      {pending ? "A ler…" : hasPreview ? "Ler outra vez" : "Pré-visualizar"}
-    </button>
+    <ul className="mt-1 divide-y divide-hair2">
+      {holdings.map((h, i) => (
+        <li key={`${h.name}-${i}`} className="flex items-start justify-between gap-4 py-2.5">
+          <p className="min-w-0 break-words text-sm text-fg">{h.name}</p>
+          <p className="shrink-0 text-right text-[0.8125rem] text-fg-muted">
+            <span className="so-aberto block font-mono text-sm text-fg">{h.quantity} un.</span>
+            {h.unitPriceCents !== null ? (
+              <>hoje a <span className="preco-un font-mono">{formatCents(h.unitPriceCents)}</span></>
+            ) : null}
+          </p>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-function CommitButton({ movimentos, posicoes }: { movimentos: number; posicoes: number }) {
+function Ler() {
   const { pending } = useFormStatus();
-  const total = movimentos + posicoes;
-  const texto = [
-    movimentos > 0 ? `${movimentos} movimento(s)` : null,
-    posicoes > 0 ? `${posicoes} posição(ões)` : null,
-  ]
-    .filter(Boolean)
-    .join(" e ");
-
   return (
-    <button type="submit" disabled={pending || total === 0} className="btn-primary">
-      {pending ? "A importar…" : total === 0 ? "Nada para importar" : `Importar ${texto}`}
+    <button type="submit" disabled={pending} className="btn-primary min-h-[2.75rem] w-full shrink-0 sm:w-auto sm:px-8">
+      {pending ? "A ler…" : "Ler os ficheiros"}
     </button>
   );
 }

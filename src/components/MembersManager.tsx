@@ -1,15 +1,29 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useFormState } from "react-dom";
 import {
   updateMemberAction,
   deleteMemberAction,
   grantSubmitterAction,
   revokeSubmitterAction,
+  cancelMemberInviteAction,
+  leaveSpaceAction,
   linkMemberAccountAction,
-  type ActionState,
-} from "@/app/(app)/actions";
+  removeMemberAccessAction,
+} from "@/app/(app)/actions/participantes";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
+import {
+  acoesDaPessoa,
+  situacaoDaPessoa,
+  PAPEL_EM_PALAVRAS,
+  type AcaoDaPessoa,
+} from "@/lib/pessoas-do-ambiente";
+import { BotaoDeEnvio } from "./BotaoDeEnvio";
+import { Modal } from "./Modal";
+import { OpcaoDoMenu } from "./OpcaoDoMenu";
+import { Avatar } from "./ui/Avatar";
+import { MenuDeLinha } from "./ui/MenuDeLinha";
 
 interface MemberOpt {
   id: string;
@@ -25,195 +39,370 @@ export interface AccountOpt {
   email: string;
 }
 
+const empty: ActionState = {};
+
+const NOME_DA_ACAO: Record<AcaoDaPessoa, string> = {
+  editar: "Editar nome e email",
+  "dar-acesso": "Dar acesso",
+  associar: "Associar a uma conta",
+  "cancelar-convite": "Cancelar convite",
+  revogar: "Retirar acesso",
+  "retirar-acesso": "Retirar acesso",
+  sair: "Sair do ambiente",
+  eliminar: "Eliminar",
+};
+
+const PERIGO: readonly AcaoDaPessoa[] = ["revogar", "retirar-acesso", "sair", "eliminar"];
+
 export function MembersManager({
   members,
   accounts = [],
+  pendingInvites = {},
+  currentUserId,
 }: {
   members: MemberOpt[];
   accounts?: AccountOpt[];
+  /** Participante → email do convite pendente (ainda por aceitar). */
+  pendingInvites?: Record<string, string>;
+  /** Quem está a ver: só a própria pessoa desliga a sua conta. */
+  currentUserId: string;
 }) {
   return (
-    <ul className="card divide-y divide-hair2 p-2">
+    // O cartão sobe enquanto um menu está aberto, senão o da última pessoa
+    // abria por baixo do cartão seguinte.
+    <ul className="card relative divide-y divide-hair2 px-4 py-1 has-[[aria-expanded=true]]:z-20 sm:px-5">
       {members.map((m) => (
-        <MemberRow
+        <Pessoa
           key={m.id}
           member={m}
           accounts={accounts}
-          canDelete={members.length > 1}
+          quantasPessoas={members.length}
+          emailDoConvite={m.linkedUserId ? null : (pendingInvites[m.id] ?? null)}
+          souEu={m.linkedUserId === currentUserId}
         />
       ))}
     </ul>
   );
 }
 
-const empty: ActionState = {};
-
-function MemberRow({
+function Pessoa({
   member,
   accounts,
-  canDelete,
+  quantasPessoas,
+  emailDoConvite,
+  souEu,
 }: {
   member: MemberOpt;
   accounts: AccountOpt[];
-  canDelete: boolean;
+  quantasPessoas: number;
+  emailDoConvite: string | null;
+  souEu: boolean;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [granting, setGranting] = useState(false);
-  const [editState, editAction] = useFormState(updateMemberAction, empty);
-  const [delState, delAction] = useFormState(deleteMemberAction, empty);
-  const [grantState, grantAction] = useFormState(grantSubmitterAction, empty);
-  const [linkState, linkAction] = useFormState(linkMemberAccountAction, empty);
+  // Os diálogos vivem aqui e não no menu, que se desmonta ao escolher.
+  const [aberta, setAberta] = useState<AcaoDaPessoa | null>(null);
+  const fechar = () => setAberta(null);
 
-  useEffect(() => {
-    if (editState.ok) setEditing(false);
-  }, [editState.ok]);
-  useEffect(() => {
-    if (grantState.ok) setGranting(false);
-  }, [grantState.ok]);
-
-  const isSubmitter = member.role === "submitter";
-
-  if (editing) {
-    return (
-      <li className="px-3 py-3">
-        <form action={editAction} className="space-y-2">
-          <input type="hidden" name="id" value={member.id} />
-          <div className="grid gap-2 sm:grid-cols-2">
-            <input key={`name:${member.id}:${member.name}`} name="name" required maxLength={80} defaultValue={member.name} className="input" aria-label="Nome" />
-            <input key={`email:${member.id}:${member.email ?? ""}`} name="email" type="email" defaultValue={member.email ?? ""} placeholder="email (opcional)" className="input" aria-label="Email" />
-          </div>
-          {editState.error ? <p role="alert" className="text-xs text-debt">{editState.error}</p> : null}
-          <div className="flex items-center gap-2">
-            <SaveButton />
-            <button type="button" onClick={() => setEditing(false)} className="btn-ghost text-xs">Cancelar</button>
-          </div>
-        </form>
-      </li>
-    );
-  }
+  const situacao = situacaoDaPessoa(member, emailDoConvite);
+  const acoes = acoesDaPessoa(member, {
+    emailDoConvite,
+    souEu,
+    quantasPessoas,
+    haContasParaAssociar: accounts.length > 0,
+  });
 
   return (
-    <li className="px-4 py-3">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-hair font-mono text-[11px] text-fg">
-            {member.name.charAt(0)}
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-[15px] text-fg">{member.name}</p>
-            {member.email ? <p className="truncate font-mono text-[11px] text-fg-faint">{member.email}</p> : null}
-            {delState.error ? <p role="alert" className="mt-0.5 text-[11px] text-debt">{delState.error}</p> : null}
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {isSubmitter ? (
-            <span className="chip border-hair text-fg-muted">submete</span>
-          ) : member.linkedUserId ? (
-            <span className="chip border-credit/30 text-credit">tem acesso</span>
+    <li className="flex items-center gap-3 py-3">
+      <Avatar id={member.id} nome={member.name} className="h-10 w-10 text-[0.9375rem]" />
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.9375rem] font-medium text-fg">
+          <span className="min-w-0 break-words">{member.name}</span>
+          {souEu ? <span className="text-[0.8125rem] font-normal text-fg-muted">tu</span> : null}
+          {situacao === "convidada" ? (
+            <span className="chip border-warn/50 font-normal text-warn">Convite por aceitar</span>
           ) : null}
-          <button type="button" onClick={() => setEditing(true)} className="btn-ghost px-2.5 text-xs">Editar</button>
-          {/* Dar acesso de submissão a um participante sem conta. */}
-          {!member.linkedUserId ? (
-            <button type="button" onClick={() => setGranting((v) => !v)} className="btn-ghost px-2.5 text-xs">
-              Dar acesso
-            </button>
-          ) : null}
-          {isSubmitter ? (
-            <form action={revokeSubmitterAction}>
-              <input type="hidden" name="memberId" value={member.id} />
-              <RevokeButton />
-            </form>
-          ) : null}
-          {canDelete && !member.linkedUserId ? (
-            <form action={delAction}>
-              <input type="hidden" name="id" value={member.id} />
-              <DeleteButton />
-            </form>
-          ) : null}
-        </div>
+        </p>
+        <p className="text-[0.8125rem] text-fg-muted">{PAPEL_EM_PALAVRAS[situacao]}</p>
+        {emailDoConvite || member.email ? (
+          <p className="break-words text-[0.8125rem] text-fg-faint">{emailDoConvite ?? member.email}</p>
+        ) : null}
       </div>
 
-      {/*
-        Conta associada: é o que identifica a MESMA pessoa em vários ambientes.
-        Sem isto não é possível transferir saldos entre ambientes.
-      */}
-      {accounts.length > 0 && member.role !== "submitter" ? (
-        <form action={linkAction} className="mt-2 flex flex-wrap items-center gap-2">
-          <input type="hidden" name="memberId" value={member.id} />
-          <label className="font-mono text-[10px] uppercase tracking-[0.1em] text-fg-faint" htmlFor={`acc-${member.id}`}>
-            Conta
-          </label>
-          <select
-            id={`acc-${member.id}`}
-            name="userId"
-            key={`acc:${member.id}:${member.linkedUserId ?? ""}`}
-            defaultValue={member.linkedUserId ?? ""}
-            className="select h-9 w-auto py-1 text-xs"
-          >
-            <option value="">Sem conta associada</option>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>{a.name} ({a.email})</option>
-            ))}
-          </select>
-          <LinkButton />
-          {linkState.error ? (
-            <span role="alert" className="text-[11px] text-debt">{linkState.error}</span>
-          ) : null}
-          {linkState.ok ? <span className="text-[11px] text-credit">Associada.</span> : null}
-        </form>
-      ) : null}
+      <MenuDeLinha rotulo={`Ações de ${member.name}`}>
+        {acoes.map((a) => (
+          <OpcaoDoMenu key={a} perigo={PERIGO.includes(a)} aoEscolher={() => setAberta(a)}>
+            {a === "dar-acesso" && emailDoConvite ? "Repetir convite" : NOME_DA_ACAO[a]}
+          </OpcaoDoMenu>
+        ))}
+      </MenuDeLinha>
 
-      {granting && !member.linkedUserId ? (
-        <form action={grantAction} className="mt-3 rounded-xl border border-hair bg-panel2/40 p-3">
-          <input type="hidden" name="memberId" value={member.id} />
-          <p className="mb-2 text-xs text-fg-muted">
-            Dá acesso de <span className="text-fg">submissão</span> a {member.name}: indica o email com que vai entrar.
-            Só pode submeter despesas (que ficam pendentes de aprovação).
+      {aberta === "editar" ? <Editar member={member} fechar={fechar} /> : null}
+      {aberta === "dar-acesso" ? (
+        <DarAcesso member={member} emailDoConvite={emailDoConvite} fechar={fechar} />
+      ) : null}
+      {aberta === "associar" ? <Associar member={member} accounts={accounts} fechar={fechar} /> : null}
+      {aberta === "cancelar-convite" ? (
+        <Confirmar
+          titulo={`Cancelar o convite de ${member.name}?`}
+          campo="memberId"
+          id={member.id}
+          acao={cancelarConvite}
+          confirmar="Cancelar convite"
+          recuar="Manter"
+          fechar={fechar}
+        >
+          <p>
+            A ligação enviada para {emailDoConvite} deixa de servir. {member.name} continua nas
+            contas, e podes convidar outra vez quando quiseres.
           </p>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <input name="email" type="email" required placeholder="email@exemplo.pt" className="input sm:flex-1" />
-            <GrantButton />
-          </div>
-          {grantState.error ? <p role="alert" className="mt-1 text-xs text-debt">{grantState.error}</p> : null}
-        </form>
+        </Confirmar>
+      ) : null}
+      {aberta === "revogar" ? (
+        <Confirmar
+          titulo={`Retirar o acesso a ${member.name}?`}
+          campo="memberId"
+          id={member.id}
+          acao={revogarAcesso}
+          confirmar="Retirar acesso"
+          fechar={fechar}
+        >
+          <p>{member.name} deixa de poder entrar neste ambiente e de enviar despesas.</p>
+          <p>As despesas que já enviou ficam. Se só usava a app aqui, a conta é apagada.</p>
+        </Confirmar>
+      ) : null}
+      {/* Sair, ou tirar o acesso a outra pessoa. São duas ações diferentes, e
+          ambas dizem o que acontece às despesas antes de se confirmar. */}
+      {aberta === "sair" ? (
+        <Confirmar
+          titulo="Sair deste ambiente?"
+          campo="memberId"
+          id={member.id}
+          acao={leaveSpaceAction}
+          confirmar="Sair"
+          fechar={fechar}
+        >
+          <p>As despesas partilhadas e os acertos ficam como estão, para o saldo não mudar.</p>
+          <p>
+            As tuas despesas pessoais continuam escondidas dos outros. Só dá para voltar se
+            partilhares outro ambiente com alguém daqui, que associa outra vez a tua conta.
+          </p>
+        </Confirmar>
+      ) : null}
+      {aberta === "retirar-acesso" ? (
+        <Confirmar
+          titulo={`Retirar o acesso a ${member.name}?`}
+          campo="memberId"
+          id={member.id}
+          acao={removeMemberAccessAction}
+          confirmar="Retirar acesso"
+          fechar={fechar}
+        >
+          <p>As despesas partilhadas e os acertos ficam como estão, para o saldo não mudar.</p>
+          <p>
+            As despesas pessoais de {member.name} continuam escondidas. Se as houver, só essa conta
+            pode voltar a este lugar, e apenas enquanto partilharem outro ambiente.
+          </p>
+        </Confirmar>
+      ) : null}
+      {aberta === "eliminar" ? (
+        <Confirmar
+          titulo={`Eliminar ${member.name}?`}
+          campo="id"
+          id={member.id}
+          acao={deleteMemberAction}
+          confirmar="Eliminar"
+          fechar={fechar}
+        >
+          <p>
+            Só dá para eliminar quem não tem despesas nem acertos. Se os houver, nada é apagado e
+            dizemos-te aqui.
+          </p>
+        </Confirmar>
       ) : null}
     </li>
   );
 }
 
-function SaveButton() {
-  const { pending } = useFormStatus();
-  return <button type="submit" disabled={pending} className="btn-secondary text-xs">{pending ? "A guardar…" : "Guardar"}</button>;
+type AcaoComEstado = (estado: ActionState, dados: FormData) => Promise<ActionState>;
+
+/** As ações que não respondem nada contam como feitas quando acabam. */
+function semResposta(acao: (dados: FormData) => Promise<void>): AcaoComEstado {
+  return async (_estado, dados) => {
+    await acao(dados);
+    return { ok: true };
+  };
 }
 
-function LinkButton() {
-  const { pending } = useFormStatus();
+const cancelarConvite = semResposta(cancelMemberInviteAction);
+const revogarAcesso = semResposta(revokeSubmitterAction);
+
+function Confirmar({
+  titulo,
+  campo,
+  id,
+  acao,
+  confirmar,
+  recuar = "Cancelar",
+  fechar,
+  children,
+}: {
+  titulo: string;
+  /** O nome do campo que cada ação espera. */
+  campo: "id" | "memberId";
+  id: string;
+  acao: AcaoComEstado;
+  confirmar: string;
+  recuar?: string;
+  fechar: () => void;
+  children: React.ReactNode;
+}) {
+  const [estado, enviar] = useFormState(acao, empty);
+  useFecharAoGravar(estado, fechar);
   return (
-    <button type="submit" disabled={pending} className="btn-ghost px-2.5 text-xs">
-      {pending ? "…" : "Guardar"}
-    </button>
+    <Modal titulo={titulo} aoFechar={fechar}>
+      <div className="mt-2 space-y-2 text-sm text-fg-muted">{children}</div>
+      {estado.error ? (
+        <p role="alert" className="mt-3 text-sm text-debt">{estado.error}</p>
+      ) : null}
+      <form action={enviar} className="mt-5 flex flex-wrap justify-end gap-2">
+        <input type="hidden" hidden name={campo} value={id} />
+        <button type="button" onClick={fechar} className="btn-ghost">{recuar}</button>
+        <BotaoDeEnvio className="btn-secondary text-debt">{confirmar}</BotaoDeEnvio>
+      </form>
+    </Modal>
   );
 }
 
-function GrantButton() {
-  const { pending } = useFormStatus();
-  return <button type="submit" disabled={pending} className="btn-primary shrink-0 text-sm">{pending ? "A dar acesso…" : "Dar acesso"}</button>;
-}
-
-function RevokeButton() {
-  const { pending } = useFormStatus();
+function Editar({ member, fechar }: { member: MemberOpt; fechar: () => void }) {
+  const [estado, enviar] = useFormState(updateMemberAction, empty);
+  useFecharAoGravar(estado, fechar);
   return (
-    <button type="submit" disabled={pending} className="btn-ghost px-2.5 text-xs" title="Revogar acesso">
-      {pending ? "…" : "Revogar"}
-    </button>
+    <Modal lateral titulo={`Editar ${member.name}`} aoFechar={fechar}>
+      <form action={enviar} className="space-y-4">
+        <input type="hidden" hidden name="id" value={member.id} />
+        <div>
+          <label className="label" htmlFor={`nome-${member.id}`}>Nome</label>
+          <input
+            id={`nome-${member.id}`}
+            name="name"
+            required
+            maxLength={80}
+            defaultValue={member.name}
+            className="input"
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor={`email-${member.id}`}>Email (opcional)</label>
+          <input
+            id={`email-${member.id}`}
+            name="email"
+            type="email"
+            defaultValue={member.email ?? ""}
+            className="input"
+          />
+          {member.linkedUserId ? (
+            <p className="mt-1.5 text-[0.8125rem] text-fg-muted">
+              É só um contacto. Não muda o email com que esta pessoa entra.
+            </p>
+          ) : null}
+        </div>
+        {estado.error ? <p role="alert" className="text-sm text-debt">{estado.error}</p> : null}
+        <BotaoDeEnvio aEnviar="A guardar…">Guardar</BotaoDeEnvio>
+      </form>
+    </Modal>
   );
 }
 
-function DeleteButton() {
-  const { pending } = useFormStatus();
+function DarAcesso({
+  member,
+  emailDoConvite,
+  fechar,
+}: {
+  member: MemberOpt;
+  emailDoConvite: string | null;
+  fechar: () => void;
+}) {
+  const [estado, enviar] = useFormState(grantSubmitterAction, empty);
+  // A resposta fica à vista até se fechar: é aqui que vem a ligação para passar
+  // em mão quando o email não sai.
   return (
-    <button type="submit" disabled={pending} className="btn-ghost px-2.5 text-xs text-debt hover:text-debt" title="Eliminar participante" aria-label="Eliminar participante">
-      ✕
-    </button>
+    <Modal lateral titulo={`Dar acesso a ${member.name}`} aoFechar={fechar}>
+      {estado.ok ? (
+        <div className="space-y-4">
+          <p role="status" className="painel break-words text-sm text-fg">
+            {estado.message ?? "Convite enviado."}
+          </p>
+          <button type="button" onClick={fechar} className="btn-primary">Concluir</button>
+        </div>
+      ) : (
+        <form action={enviar} className="space-y-4">
+          <input type="hidden" hidden name="memberId" value={member.id} />
+          <p className="text-sm text-fg-muted">
+            {member.name} recebe um convite por email. Pode enviar despesas, que só contam depois
+            de aprovadas.
+          </p>
+          <div>
+            <label className="label" htmlFor={`convite-${member.id}`}>Email para o convite</label>
+            <input
+              id={`convite-${member.id}`}
+              name="email"
+              type="email"
+              required
+              defaultValue={emailDoConvite ?? member.email ?? ""}
+              placeholder="email@exemplo.pt"
+              className="input"
+            />
+          </div>
+          {estado.error ? <p role="alert" className="text-sm text-debt">{estado.error}</p> : null}
+          <BotaoDeEnvio aEnviar="A enviar…">Enviar convite</BotaoDeEnvio>
+        </form>
+      )}
+    </Modal>
   );
+}
+
+/**
+ * Conta associada: é o que identifica a MESMA pessoa em vários ambientes. Sem
+ * isto não é possível transferir saldos entre ambientes.
+ */
+function Associar({
+  member,
+  accounts,
+  fechar,
+}: {
+  member: MemberOpt;
+  accounts: AccountOpt[];
+  fechar: () => void;
+}) {
+  const [estado, enviar] = useFormState(linkMemberAccountAction, empty);
+  useFecharAoGravar(estado, fechar);
+  return (
+    <Modal lateral titulo={`Associar ${member.name} a uma conta`} aoFechar={fechar}>
+      <form action={enviar} className="space-y-4">
+        <input type="hidden" hidden name="memberId" value={member.id} />
+        <p className="text-sm text-fg-muted">
+          Para quando {member.name} já usa a app contigo noutro ambiente. Passa a ver e a registar
+          tudo neste, e os saldos podem passar de um ambiente para o outro.
+        </p>
+        <div>
+          <label className="label" htmlFor={`conta-${member.id}`}>Conta</label>
+          <select id={`conta-${member.id}`} name="userId" required defaultValue="" className="select">
+            <option value="" disabled>Escolhe a conta</option>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>{a.name} ({a.email})</option>
+            ))}
+          </select>
+        </div>
+        {estado.error ? <p role="alert" className="text-sm text-debt">{estado.error}</p> : null}
+        <BotaoDeEnvio aEnviar="A associar…">Associar</BotaoDeEnvio>
+      </form>
+    </Modal>
+  );
+}
+
+function useFecharAoGravar(estado: ActionState, fechar: () => void) {
+  useEffect(() => {
+    if (estado.ok) fechar();
+    // `fechar` é refeito a cada desenho e não muda o que faz.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [estado]);
 }

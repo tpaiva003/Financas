@@ -4,13 +4,14 @@ import { LegalLayout, LegalSection } from "@/components/LegalLayout";
 export const metadata = {
   title: "Termos · Rachar",
   description: "As regras de utilização da Rachar, em português corrente.",
+  alternates: { canonical: "/termos" },
 };
 
 export default function TermosPage() {
   return (
     <LegalLayout
       title="Termos de utilização"
-      updated="5 de agosto de 2026"
+      updated="2 de janeiro de 2027"
       intro="As regras do que podes esperar da Rachar e do que esperamos de ti. Sem letra pequena: se algo aqui te parecer injusto, diz."
     >
       <LegalSection title="O que a Rachar é">
@@ -24,13 +25,15 @@ export default function TermosPage() {
           (independência financeira, médias, projeções) são exercícios com os
           números que tu escreves e os pressupostos que tu escolhes. Não sabem
           nada sobre a tua vida, os teus impostos ou o teu risco, e não devem ser
-          a única base de uma decisão importante.
+          a única base de uma decisão importante. O mesmo vale para o que a
+          inteligência artificial te disser ou ler por ti: pode enganar-se, por
+          isso confere.
         </p>
       </LegalSection>
 
       <LegalSection title="A tua conta">
         <p>
-          O acesso é por convite ou por conta Google. És responsável por manter a
+          O acesso é por convite, e entras com o teu email e uma palavra-chave. És responsável por manter a
           tua palavra-chave em segredo e por aquilo que for feito com a tua
           conta. Se suspeitares que alguém lhe acedeu, escreve-nos.
         </p>
@@ -43,9 +46,9 @@ export default function TermosPage() {
 
       <LegalSection title="Os dados são teus">
         <p>
-          O que escreves na Rachar pertence-te. Podes exportar tudo em CSV a
-          qualquer momento, sem pedir autorização, e podes pedir que apaguemos a
-          tua conta.
+          O que escreves na Rachar pertence-te. Podes exportar as tuas despesas em
+          CSV a qualquer momento, sem pedir autorização. Podes também pedir-nos o
+          resto dos teus dados, ou que apaguemos a tua conta.
         </p>
         <p>
           Também significa que és tu o responsável pelo que registas: se

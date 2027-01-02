@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
-import { inviteUserAction, type ActionState } from "@/app/(app)/actions";
+import { useId } from "react";
+import { useFormState } from "react-dom";
+import { inviteUserAction } from "@/app/(app)/actions/conta";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
+import { BotaoDeEnvio } from "./BotaoDeEnvio";
 
 const empty: ActionState = {};
 
@@ -13,78 +15,62 @@ const empty: ActionState = {};
 export function InviteUserForm({
   defaultName = "",
   defaultEmail = "",
-  compact = false,
 }: {
   defaultName?: string;
   defaultEmail?: string;
-  compact?: boolean;
 }) {
   const [state, action] = useFormState(inviteUserAction, empty);
-  const [open, setOpen] = useState(!compact);
-
-  if (compact && !open) {
-    return (
-      <button type="button" onClick={() => setOpen(true)} className="btn-ghost text-xs">
-        Convidar para experimentar
-      </button>
-    );
-  }
+  const id = useId();
 
   if (state.ok) {
     return (
-      <p className="rounded-xl border border-credit/30 bg-credit/10 px-3 py-2 text-xs text-credit">
-        {state.message ?? "Convidado."} A palavra-chave é definida por ele na primeira entrada.
+      <p role="status" className="painel break-words text-sm text-fg">
+        {state.message ?? "Convite enviado."}
       </p>
     );
   }
 
   return (
-    <form action={action} className={compact ? "rounded-xl border border-hair bg-panel2/40 p-3" : ""}>
-      <div className="flex flex-col gap-2 sm:flex-row">
+    <form action={action} className="space-y-4">
+      <p className="text-sm text-fg-muted">
+        A pessoa recebe um email para escolher a palavra-chave e fica com uma conta só dela. Tu não
+        vês as contas dela, nem ela as tuas.
+      </p>
+      <div>
+        <label className="label" htmlFor={`${id}-nome`}>Nome</label>
         <input
+          id={`${id}-nome`}
           name="name"
           required
           maxLength={80}
           defaultValue={defaultName}
-          placeholder="Nome"
-          className="input sm:flex-1"
-          aria-label="Nome"
+          className="input"
         />
+      </div>
+      <div>
+        <label className="label" htmlFor={`${id}-email`}>Email</label>
         <input
+          id={`${id}-email`}
           name="email"
           type="email"
           required
           defaultValue={defaultEmail}
           placeholder="email@exemplo.pt"
-          className="input sm:flex-1"
-          aria-label="Email"
+          className="input"
         />
-        <InviteButton />
       </div>
-      <input
-        name="spaceName"
-        maxLength={80}
-        placeholder="Nome do primeiro ambiente (ex.: Casa), opcional"
-        className="input mt-2"
-        aria-label="Nome do primeiro ambiente"
-      />
-      <p className="mt-2 text-xs text-fg-faint">
-        Conta independente, com ambiente próprio: a pessoa entra e está sozinha
-        lá dentro. Os ambientes dela não aparecem aqui, nem os teus lá. A tua
-        conta não aparece em lado nenhum na app dela.
-      </p>
-      {state.error ? (
-        <p role="alert" className="mt-1 text-xs text-debt">{state.error}</p>
-      ) : null}
+      <div>
+        <label className="label" htmlFor={`${id}-ambiente`}>Nome do primeiro ambiente (opcional)</label>
+        <input
+          id={`${id}-ambiente`}
+          name="spaceName"
+          maxLength={80}
+          placeholder="Ex.: Casa"
+          className="input"
+        />
+      </div>
+      {state.error ? <p role="alert" className="text-sm text-debt">{state.error}</p> : null}
+      <BotaoDeEnvio aEnviar="A convidar…">Convidar</BotaoDeEnvio>
     </form>
-  );
-}
-
-function InviteButton() {
-  const { pending } = useFormStatus();
-  return (
-    <button type="submit" disabled={pending} className="btn-primary shrink-0">
-      {pending ? "A convidar…" : "Convidar"}
-    </button>
   );
 }
