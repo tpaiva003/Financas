@@ -15,15 +15,14 @@
  * validações separadas divergem ao segundo mês.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePrivado } from "./PrivacyToggle";
 import { Modal } from "./Modal";
+import { Painel } from "./patrimonio/Painel";
+import { MenuDeLinha } from "./ui/MenuDeLinha";
 import { useFormState, useFormStatus } from "react-dom";
-import {
-  addAssetTradeAction,
-  deleteAssetTradeAction,
-  type ActionState,
-} from "@/app/(app)/actions";
+import { addAssetTradeAction, deleteAssetTradeAction } from "@/app/(app)/actions/movimentos";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import {
   FX_CURRENCIES,
   TRADE_KIND_LABELS,
@@ -60,8 +59,17 @@ function fmtDate(iso: string): string {
 function Guardar() {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn-primary text-xs" disabled={pending}>
+    <button type="submit" className="btn-primary" disabled={pending}>
       {pending ? "A gravar…" : "Guardar"}
+    </button>
+  );
+}
+
+function Remover({ rotulo }: { rotulo: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" disabled={pending} className="btn-secondary border-debt/40 text-debt">
+      {pending ? "A remover…" : rotulo}
     </button>
   );
 }
@@ -97,6 +105,11 @@ export function TradeRow({
       : "EUR",
   );
 
+  // A linha por baixo já mostra o que ficou gravado.
+  useEffect(() => {
+    if (state.ok) setAberto(false);
+  }, [state]);
+
   const estrangeira = moeda !== "EUR";
   const lucro = lucroDoMovimento(
     { kind: t.kind as TradeKind, quantity: t.quantity ?? null, amountCents: t.amountCents },
@@ -116,140 +129,129 @@ export function TradeRow({
     t.quantity && t.quantity !== 0 ? Math.round(Math.abs(t.amountCents) / Math.abs(t.quantity)) : null;
 
   return (
-    <li className="px-5 py-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-fg">
-            {TRADE_KIND_LABELS[t.kind as TradeKind] ?? t.kind}
-            {t.quantity ? (
-              <span className="ml-2 font-mono text-xs text-fg-muted">
-                <span className="so-aberto">{t.quantity} un.</span>
-                {/* Tapados os valores, as unidades dão a posição de volta (a
-                    cotação é pública). O preço a que se fez o negócio, não. */}
-                {precoUnCents !== null ? (
-                  <span className="so-privado">
-                    a <span className="preco-un">{formatCents(precoUnCents)}</span>
-                  </span>
-                ) : null}
-              </span>
-            ) : null}
-          </p>
-          <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-fg-faint">
-            {fmtDate(t.date)}
-            {t.currency && t.originalAmountCents && t.fxRate
-              ? ` · ${decimal(t.originalAmountCents)} ${t.currency} a ${formatRate(t.fxRate)}`
-              : ""}
-          </p>
-          {t.notes ? <p className="mt-1 text-xs text-fg-faint">{t.notes}</p> : null}
-        </div>
-
-        <div className="flex items-center gap-3">
-          <span className="text-right">
-            <span className={`block font-mono text-sm tnum ${entrada ? "text-fg" : "text-credit"}`}>
-              {entrada ? "" : "+"}
-              <span className="dinheiro">{formatCents(t.amountCents)}</span>
+    <li className="flex items-center gap-2 py-3 pl-5 pr-2">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium text-fg">
+          {TRADE_KIND_LABELS[t.kind as TradeKind] ?? t.kind}
+          {t.quantity ? (
+            <span className="ml-2 font-mono text-[0.8125rem] font-normal text-fg-muted">
+              <span className="so-aberto">{String(t.quantity).replace(".", ",")} un.</span>
+              {/* Tapados os valores, as unidades dão a posição de volta (a
+                  cotação é pública). O preço a que se fez o negócio, não. */}
+              {precoUnCents !== null ? (
+                <span className="so-privado">
+                  a <span className="preco-un">{formatCents(precoUnCents)}</span>
+                </span>
+              ) : null}
             </span>
-            {/*
-              O que esta entrada valeu a pena até hoje. Não é FIFO nem
-              mais-valia realizada — a posição desta app é a custo médio, e
-              misturar as duas contabilidades no mesmo ecrã seria a de baixo a
-              contradizer a de cima.
-            */}
-            {lucro ? (
-              <span
-                className={`block font-mono text-[11px] tnum ${lucro.gainCents >= 0 ? "text-credit" : "text-debt"}`}
-                /* O balão é a única coisa aqui que o CSS não alcança: com os
-                   valores tapados, dizia as unidades E o que valem hoje. */
-                title={
-                  privado
-                    ? undefined
-                    : `Estas ${t.quantity} un. ${lucro.kind === "compra" ? "valem" : "valeriam"} hoje ${formatCents(lucro.nowCents)}.`
-                }
-              >
-                {lucro.gainCents >= 0 ? "+" : ""}
-                <span className="dinheiro">{formatCents(lucro.gainCents)}</span>
-                {lucro.gainPct !== null
-                  ? ` (${lucro.gainCents >= 0 ? "+" : ""}${Math.round(lucro.gainPct)}%)`
-                  : ""}
-              </span>
-            ) : null}
-          </span>
-
-          <button
-            type="button"
-            onClick={() => setAberto((v) => !v)}
-            aria-expanded={aberto}
-            className="btn-ghost px-2 text-xs"
-          >
-            {aberto ? "Fechar" : "Editar"}
-          </button>
-
-          {apagaOAtivo ? (
-            <button
-              type="button"
-              onClick={() => setAConfirmar(true)}
-              className="btn-ghost px-2 text-xs text-debt hover:text-debt"
-            >
-              Remover
-            </button>
-          ) : (
-            <form action={deleteAssetTradeAction}>
-              <input type="hidden" name="id" value={t.id} />
-              <input type="hidden" name="assetId" value={assetId} />
-              <button type="submit" className="btn-ghost px-2 text-xs text-debt hover:text-debt">
-                Remover
-              </button>
-            </form>
-          )}
-        </div>
+          ) : null}
+        </p>
+        <p className="mt-0.5 text-[0.8125rem] text-fg-muted">
+          {fmtDate(t.date)}
+          {t.currency && t.originalAmountCents && t.fxRate ? (
+            <>
+              {" · "}
+              <span className="dinheiro">{decimal(t.originalAmountCents)}</span> {t.currency} a{" "}
+              {formatRate(t.fxRate)}
+            </>
+          ) : null}
+        </p>
+        {t.notes ? <p className="mt-0.5 text-[0.8125rem] text-fg-muted">{t.notes}</p> : null}
       </div>
 
+      <div className="shrink-0 text-right">
+        <p className={`font-mono text-sm tnum ${entrada ? "text-fg" : "text-credit"}`}>
+          {entrada ? "" : "+"}
+          <span className="dinheiro">{formatCents(t.amountCents)}</span>
+        </p>
+        {/*
+          O que esta entrada valeu a pena até hoje. Não é FIFO nem mais-valia
+          realizada: a posição desta app é a custo médio, e misturar as duas
+          contabilidades no mesmo ecrã seria a de baixo a contradizer a de cima.
+        */}
+        {lucro ? (
+          <p
+            className={`font-mono text-xs tnum ${lucro.gainCents >= 0 ? "text-credit" : "text-debt"}`}
+            /* O balão é a única coisa aqui que o CSS não alcança: com os
+               valores tapados, dizia as unidades E o que valem hoje. */
+            title={
+              privado
+                ? undefined
+                : `Estas ${t.quantity} un. ${lucro.kind === "compra" ? "valem" : "valeriam"} hoje ${formatCents(lucro.nowCents)}.`
+            }
+          >
+            {lucro.gainCents >= 0 ? "+" : ""}
+            <span className="dinheiro">{formatCents(lucro.gainCents)}</span>
+            {lucro.gainPct !== null
+              ? ` (${lucro.gainCents >= 0 ? "+" : ""}${Math.round(lucro.gainPct)}%)`
+              : ""}
+          </p>
+        ) : null}
+      </div>
+
+      <MenuDeLinha rotulo={`Ações do movimento de ${fmtDate(t.date)}`}>
+        <button type="button" className="menu-item" onClick={() => setAberto(true)}>
+          Editar
+        </button>
+        <button type="button" className="menu-item text-debt" onClick={() => setAConfirmar(true)}>
+          Remover
+        </button>
+      </MenuDeLinha>
+
       {/*
-        Uma caixa por cima de tudo, e não um aviso ao lado do botão.
-
-        O que está prestes a acontecer não é apagar uma linha: é o investimento
-        inteiro a sair da carteira. Um aviso na própria linha lê-se depois de se
-        ter carregado, e às vezes nem isso — a caixa obriga a olhar para ele.
+        Quando este é o único movimento, o que está prestes a acontecer não é
+        apagar uma linha: é o investimento inteiro a sair da carteira. A
+        pergunta di-lo com o nome.
       */}
-      {apagaOAtivo && aConfirmar ? (
-        <Modal titulo="Apagar o único movimento?" aoFechar={() => setAConfirmar(false)}>
-          <p className="mt-3 text-sm leading-snug text-fg-muted">
-            Este é o único movimento{nomeDoAtivo ? <> de <span className="font-medium text-fg">{nomeDoAtivo}</span></> : null},
-            e é dele que vêm as unidades e o custo. Ao removê-lo, o investimento
-            desaparece também da carteira.
-          </p>
-          <p className="mt-2 text-xs leading-snug text-fg-faint">
-            Se o que queres é corrigir a data, as unidades ou o valor, fecha isto
-            e usa o Editar. Se já não tens esta posição, o melhor é registar a
-            venda: assim o histórico e a mais-valia ficam.
-          </p>
+      {aConfirmar ? (
+        <Modal
+          titulo={apagaOAtivo ? "Apagar o único movimento?" : "Remover este movimento?"}
+          aoFechar={() => setAConfirmar(false)}
+        >
+          <div className="mt-2 space-y-2 text-sm leading-relaxed text-fg-muted">
+            {apagaOAtivo ? (
+              <>
+                <p>
+                  Este é o único movimento
+                  {nomeDoAtivo ? <> de <span className="font-medium text-fg">{nomeDoAtivo}</span></> : null}, e
+                  é dele que vêm as unidades e o custo. Ao removê-lo, o investimento desaparece também da
+                  carteira.
+                </p>
+                <p>
+                  Para corrigir a data, as unidades ou o valor, usa o Editar. Se já não tens esta posição,
+                  regista a venda: assim o histórico e a mais-valia ficam.
+                </p>
+              </>
+            ) : (
+              <p>
+                {TRADE_KIND_LABELS[t.kind as TradeKind] ?? t.kind} de {fmtDate(t.date)}, no valor de{" "}
+                <span className="dinheiro text-fg">{formatCents(t.amountCents)}</span>. As unidades, o custo e
+                o ganho passam a contar sem ele. Não tem volta.
+              </p>
+            )}
+          </div>
 
-          <form action={deleteAssetTradeAction} className="mt-4 flex flex-wrap items-center gap-2">
+          <form action={deleteAssetTradeAction} className="mt-5 flex flex-wrap justify-end gap-2">
             <input type="hidden" name="id" value={t.id} />
             <input type="hidden" name="assetId" value={assetId} />
             {/* O servidor volta a confirmar as condições: isto diz que a
                 pessoa foi avisada, não que o ativo pode ser apagado. */}
-            <input type="hidden" name="apagarAtivo" value="1" />
-            <button type="submit" className="btn-secondary text-xs text-debt">
-              Apagar movimento e investimento
-            </button>
-            <button
-              type="button"
-              onClick={() => setAConfirmar(false)}
-              className="btn-ghost px-2 text-xs"
-            >
+            {apagaOAtivo ? <input type="hidden" name="apagarAtivo" value="1" /> : null}
+            <button type="button" onClick={() => setAConfirmar(false)} className="btn-ghost">
               Cancelar
             </button>
+            <Remover rotulo={apagaOAtivo ? "Apagar movimento e investimento" : "Remover"} />
           </form>
         </Modal>
       ) : null}
 
       {aberto ? (
-        <form action={guardar} className="painel mt-3">
+        <Painel titulo="Corrigir movimento" aoFechar={() => setAberto(false)}>
+        <form action={guardar}>
           <input type="hidden" name="assetId" value={assetId} />
           <input type="hidden" name="tradeId" value={t.id} />
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="label" htmlFor={`t-date-${t.id}`}>Data</label>
               <input
@@ -281,7 +283,7 @@ export function TradeRow({
             </div>
           </div>
 
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <div>
               <label className="label" htmlFor={`t-amount-${t.id}`}>
                 Valor{estrangeira ? ` (em ${moeda})` : ""}
@@ -321,14 +323,14 @@ export function TradeRow({
                   defaultValue={t.fxRate ? formatRate(t.fxRate) : ""}
                   className="input"
                 />
-                <p className="mt-1 text-xs text-fg-faint">
+                <p className="mt-1 text-[0.8125rem] text-fg-muted">
                   A da corretora, não a do BCE: é a que saiu da conta.
                 </p>
               </div>
             ) : null}
           </div>
 
-          <div className="mt-3">
+          <div className="mt-4">
             <label className="label" htmlFor={`t-notes-${t.id}`}>Nota (opcional)</label>
             <input
               id={`t-notes-${t.id}`}
@@ -340,14 +342,14 @@ export function TradeRow({
           </div>
 
           {state.error ? (
-            <p role="alert" className="mt-3 text-xs text-debt">{state.error}</p>
+            <p role="alert" className="mt-3 text-sm text-debt">{state.error}</p>
           ) : null}
-          {state.ok ? <p className="mt-3 text-xs text-credit">{state.message}</p> : null}
 
-          <div className="mt-3">
+          <div className="mt-5">
             <Guardar />
           </div>
         </form>
+        </Painel>
       ) : null}
     </li>
   );

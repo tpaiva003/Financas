@@ -145,13 +145,37 @@ describe("aceitar um convite de submissão", () => {
     expect(await repo.peekMemberInvite(hashToken(token))).toBeNull();
     expect(await repo.peekMemberInvite(hashToken(novoToken))).not.toBeNull();
   });
+
+  it("uma ligação antiga não abre as pessoais de quem usou o lugar entretanto", async () => {
+    const { acceptMemberInviteAction } = await import("./actions");
+    const { space, member, token } = await prepararConvite("atrasado@exemplo.pt");
+    await repo.createExpense({
+      spaceId: space.id,
+      description: "Só minha",
+      amountCents: 1000,
+      currency: "EUR",
+      transactionDate: "2026-08-01",
+      payerId: member.id,
+      kind: "personal",
+      split: { type: "EQUAL" },
+      origin: "manual",
+      ownerId: member.id,
+      createdBy: "u-outra-pessoa",
+    });
+    const r = await acceptMemberInviteAction(
+      {},
+      form({ token, password: "segura123", confirm: "segura123" }),
+    );
+    expect(r.error).toMatch(/já não é válido/);
+    expect(await repo.getAppUserByEmail("atrasado@exemplo.pt")).toBeNull();
+  });
 });
 
 describe("quem convida já não cria contas (leitura do código)", () => {
   // O teste diferencial deste commit: contra o código antigo — em que dar
   // acesso criava logo a conta pela mão de quem convidava — isto falha.
   const fonte = readFileSync(
-    join(process.cwd(), "src", "app", "(app)", "actions.ts"),
+    join(process.cwd(), "src", "app", "(app)", "actions", "participantes.ts"),
     "utf8",
   );
 

@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
-import {
-  removeAccountAccessAction,
-  deleteAccountDataAction,
-  type ActionState,
-} from "@/app/(app)/actions";
+import { useEffect, useState } from "react";
+import { useFormState } from "react-dom";
+import { removeAccountAccessAction, deleteAccountDataAction } from "@/app/(app)/actions/conta";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import type { AppUser } from "@/lib/data";
+import { BotaoDeEnvio } from "./BotaoDeEnvio";
+import { Modal } from "./Modal";
+import { OpcaoDoMenu } from "./OpcaoDoMenu";
+import { Avatar } from "./ui/Avatar";
+import { MenuDeLinha } from "./ui/MenuDeLinha";
 
 const empty: ActionState = {};
 
@@ -29,86 +31,69 @@ const empty: ActionState = {};
  * recarregava igual, o que fazia uma remoção falhada parecer uma remoção feita.
  */
 export function AccountRow({ account }: { account: AppUser }) {
-  const [confirming, setConfirming] = useState(false);
+  const [aberta, setAberta] = useState<"retirar" | "apagar" | null>(null);
   const [removeState, removeAction] = useFormState(removeAccountAccessAction, empty);
   const [deleteState, deleteAction] = useFormState(deleteAccountDataAction, empty);
-  const state = deleteState.error || deleteState.ok ? deleteState : removeState;
+  const feito = deleteState.ok ? deleteState : removeState;
+
+  useEffect(() => {
+    if (removeState.ok || deleteState.ok) setAberta(null);
+  }, [removeState, deleteState]);
 
   return (
-    <li className="px-5 py-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-fg">{account.name}</p>
-          <p className="mt-0.5 font-mono text-[11px] text-fg-faint">{account.email}</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <form action={removeAction}>
-            <input type="hidden" name="userId" value={account.id} />
-            <SubmitButton label="Retirar acesso" pendingLabel="A retirar…" />
-          </form>
-
-          {confirming ? (
-            <form action={deleteAction} className="flex items-center gap-2">
-              <input type="hidden" name="userId" value={account.id} />
-              <label className="sr-only" htmlFor={`conf-${account.id}`}>
-                Escreve apagar para confirmar
-              </label>
-              <input
-                id={`conf-${account.id}`}
-                name="confirmar"
-                placeholder='escreve "apagar"'
-                className="input h-9 w-36 py-1 text-xs"
-                autoComplete="off"
-              />
-              <SubmitButton label="Confirmar" pendingLabel="A apagar…" danger />
-              <button
-                type="button"
-                onClick={() => setConfirming(false)}
-                className="btn-ghost px-2 text-xs"
-              >
-                Cancelar
-              </button>
-            </form>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirming(true)}
-              className="btn-ghost px-2.5 text-xs text-debt hover:text-debt"
-            >
-              Apagar dados
-            </button>
-          )}
-        </div>
+    <li className="flex items-center gap-3 py-2.5">
+      <Avatar id={account.id} nome={account.name} />
+      <div className="min-w-0 flex-1">
+        <p className="break-words text-sm font-medium text-fg">{account.name}</p>
+        <p className="break-words text-[0.8125rem] text-fg-muted">{account.email}</p>
+        {feito.ok ? <p role="status" className="mt-1 text-[0.8125rem] text-fg">{feito.message}</p> : null}
       </div>
+      <MenuDeLinha rotulo={`Ações da conta de ${account.name}`}>
+        <OpcaoDoMenu aoEscolher={() => setAberta("retirar")}>Retirar acesso</OpcaoDoMenu>
+        <OpcaoDoMenu perigo aoEscolher={() => setAberta("apagar")}>Apagar dados</OpcaoDoMenu>
+      </MenuDeLinha>
 
-      {state.error ? (
-        <p role="alert" className="mt-2 text-xs text-debt">
-          {state.error}
-        </p>
+      {aberta === "retirar" ? (
+        <Modal titulo={`Retirar o acesso a ${account.name}?`} aoFechar={() => setAberta(null)}>
+          <p className="mt-2 text-sm text-fg-muted">
+            Deixa de poder entrar. As despesas ficam, para não mudar o saldo de quem partilha
+            ambientes com esta conta.
+          </p>
+          <Erro estado={removeState} />
+          <form action={removeAction} className="mt-5 flex flex-wrap justify-end gap-2">
+            <input type="hidden" hidden name="userId" value={account.id} />
+            <button type="button" onClick={() => setAberta(null)} className="btn-ghost">Cancelar</button>
+            <BotaoDeEnvio aEnviar="A retirar…" className="btn-secondary text-debt">Retirar acesso</BotaoDeEnvio>
+          </form>
+        </Modal>
       ) : null}
-      {state.ok ? <p className="mt-2 text-xs text-credit">{state.message}</p> : null}
+
+      {aberta === "apagar" ? (
+        <Modal titulo={`Apagar os dados de ${account.name}?`} aoFechar={() => setAberta(null)}>
+          <p className="mt-2 text-sm text-fg-muted">
+            Apaga a conta e os ambientes onde só ela estava. Os ambientes partilhados ficam. Não dá
+            para desfazer.
+          </p>
+          <form action={deleteAction} className="mt-4 space-y-4">
+            <input type="hidden" hidden name="userId" value={account.id} />
+            <div>
+              <label className="label" htmlFor={`conf-${account.id}`}>
+                Escreve &ldquo;apagar&rdquo; para confirmar
+              </label>
+              <input id={`conf-${account.id}`} name="confirmar" required className="input" autoComplete="off" />
+            </div>
+            <Erro estado={deleteState} />
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={() => setAberta(null)} className="btn-ghost">Cancelar</button>
+              <BotaoDeEnvio aEnviar="A apagar…" className="btn-secondary text-debt">Apagar dados</BotaoDeEnvio>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
     </li>
   );
 }
 
-function SubmitButton({
-  label,
-  pendingLabel,
-  danger,
-}: {
-  label: string;
-  pendingLabel: string;
-  danger?: boolean;
-}) {
-  const { pending } = useFormStatus();
-  return (
-    <button
-      type="submit"
-      disabled={pending}
-      className={`btn-ghost px-2 text-xs ${danger ? "text-debt hover:text-debt" : ""}`}
-    >
-      {pending ? pendingLabel : label}
-    </button>
-  );
+function Erro({ estado }: { estado: ActionState }) {
+  return estado.error ? <p role="alert" className="mt-3 text-sm text-debt">{estado.error}</p> : null;
 }

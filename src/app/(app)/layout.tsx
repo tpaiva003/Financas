@@ -4,7 +4,10 @@ import { getSpaceContext } from "@/lib/space";
 import { getRepository } from "@/lib/data";
 import { AppNav } from "@/components/AppNav";
 import { SpaceSwitcher } from "@/components/SpaceSwitcher";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { BarraLateral } from "@/components/BarraLateral";
+import { BotaoConversa } from "@/components/BotaoConversa";
+import { Procura } from "@/components/Procura";
+import { Icone } from "@/components/ui/Icones";
 import { PrivacyToggle } from "@/components/PrivacyToggle";
 import { SectionNav } from "@/components/SectionNav";
 import { BrandMark } from "@/components/BrandMark";
@@ -37,15 +40,45 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     isSubmitter ? 0 : repo.countPendingApprovals(ctx.space.id),
   ]);
 
+  const temConversa = !isSubmitter && conversaAvailable();
+  const ambientes = ctx.spaces.map((s) => ({ id: s.id, name: s.name }));
+  const seletor = ctx.space ? (
+    <SpaceSwitcher spaces={ambientes} currentId={ctx.space.id} currentName={ctx.space.name} />
+  ) : null;
+
   return (
     <div data-app className="min-h-[100svh]">
       <ScrollState />
+      <a
+        href="#conteudo"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-marca focus:px-4 focus:py-2 focus:text-white"
+      >
+        Saltar para o conteúdo
+      </a>
+
+      {/* No computador, a navegação vive toda aqui e o cabeçalho sai. */}
+      <BarraLateral
+        seletor={seletor}
+        userName={user.name}
+        isAdmin={admin}
+        isSubmitter={isSubmitter}
+        unreadMessages={unreadMessages}
+        pendingApprovals={pendingApprovals}
+        temConversa={temConversa}
+      />
+
       {/*
         Sem borda: o cabeçalho ganha fundo e sombra quando a página sai do
         topo, e no topo não há linha nenhuma a cortar o ecrã ao meio.
       */}
-      <header data-sticky className="sticky top-0 z-20">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-5 py-4">
+      <header data-sticky className="cabecalho-app sticky z-20 lg:hidden">
+        {/*
+          Com a letra muito aumentada isto não cabe numa linha, e os botões
+          ficavam por cima do nome. Aí (`apertado:`) o ambiente desce para uma
+          linha dele. O `contents` é o que lhe permite sair do grupo da marca.
+        */}
+        <div className="mede-pagina mx-auto max-w-3xl px-5 py-3">
+        <div className="flex items-center justify-between gap-2 apertado:flex-wrap">
           {/*
             `min-w-0` para o nome do ambiente poder encolher.
 
@@ -56,28 +89,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             aumentada — o Android escala o tipo de letra e a largura máxima do
             nome está em `rem`.
           */}
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3 apertado:contents">
             <Link
               href="/dashboard"
-              className="flex items-center gap-2 font-display text-[15px] font-semibold tracking-tight"
+              className="flex items-center gap-[min(0.5rem,8px)] font-display text-[0.9375rem] font-semibold tracking-tight"
             >
               <BrandMark />
-              Rachar
+              <span className="max-[359px]:sr-only">Rachar</span>
             </Link>
-            {ctx.space ? (
-              <SpaceSwitcher
-                spaces={ctx.spaces.map((s) => ({ id: s.id, name: s.name }))}
-                currentId={ctx.space.id}
-                currentName={ctx.space.name}
-              />
-            ) : null}
+            {seletor}
           </div>
           {/* Os botões não encolhem: o que dá lugar é o nome do ambiente. */}
-          <div className="flex shrink-0 items-center gap-2">
-            {/* Ao lado do tema: as duas são preferências do aparelho, e é
-                aqui que se procura "como é que isto se mostra". */}
+          <div className="flex shrink-0 items-center gap-[min(0.5rem,8px)]">
+            {temConversa ? <BotaoConversa /> : null}
             <PrivacyToggle />
-            <ThemeToggle />
             <AppNav
               userName={user.name}
               isAdmin={admin}
@@ -87,21 +112,33 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             />
           </div>
         </div>
+        </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-5 pb-32 pt-7 sm:pb-14">
-        {/* Páginas da secção atual (ex.: Lista, Importar, Recorrentes). */}
-        <div className="mb-6 empty:hidden">
-          <SectionNav />
-        </div>
-        {/* Antes do conteúdo, e não depois de se tentar gravar alguma coisa:
-            descobrir que está congelado por causa de um erro é descobrir tarde. */}
-        {ctx.congelado ? <AvisoCongelado podeReativar={!isSubmitter} /> : null}
-        {/* Anima a cada mudança de rota, e não só ao carregar a app. */}
-        <PageTransition>{children}</PageTransition>
-      </main>
+      <div className="lg:pl-60">
+        {/*
+          Até 1120 px no computador. Quem precisa de duas colunas usa
+          `.duas-colunas`; quem é um formulário ou texto corrido usa `.estreito`.
+        */}
+        <main
+          id="conteudo"
+          tabIndex={-1}
+          className="mede-pagina mx-auto max-w-3xl px-5 pb-32 pt-4 outline-none lg:pb-14 lg:max-w-[74rem] lg:px-8 lg:pt-9"
+        >
+          {/* Páginas da secção atual. No computador estão na barra lateral. */}
+          <div className="mb-5 empty:hidden lg:hidden">
+            {/* Quem só submete tem uma página só; o resto mandava-o de volta. */}
+            {isSubmitter ? null : <SectionNav />}
+          </div>
+          {/* Antes do conteúdo, e não depois de se tentar gravar alguma coisa:
+              descobrir que está congelado por causa de um erro é descobrir tarde. */}
+          {ctx.congelado ? <AvisoCongelado podeReativar={!isSubmitter} /> : null}
+          {/* Anima a cada mudança de rota, e não só ao carregar a app. */}
+          <PageTransition>{children}</PageTransition>
+        </main>
+      </div>
 
-      <QuickAdd />
+      {isSubmitter ? null : <Procura isAdmin={admin} />}
 
       {/*
         No layout de propósito: o layout não é remontado ao mudar de rota, e é
@@ -111,68 +148,32 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         Os submitters não entram: só submetem despesas e não veem o património
         nem o saldo, que é metade do que o resumo leva.
       */}
-      {!isSubmitter && conversaAvailable() ? <ChatDock /> : null}
+      {temConversa ? <ChatDock /> : null}
 
-      {/* Navegação inferior (mobile). Sombra a subir, em vez de uma borda. */}
-      <nav data-sticky className="fixed inset-x-0 bottom-0 z-20 bg-bg/80 pb-safe backdrop-blur-xl sm:hidden">
-        <div className="mx-auto flex max-w-3xl items-stretch justify-around">
+      {/* Navegação inferior (telemóvel e tablet). Sombra a subir, em vez de uma borda. */}
+      <nav aria-label="Secções" data-sticky className="fixed inset-x-0 bottom-0 z-20 bg-bg/90 pb-safe backdrop-blur-xl lg:hidden">
+        <div className="mx-auto flex max-w-3xl items-stretch justify-around px-1">
           {isSubmitter ? (
-            <BottomLink href="/despesas" label="Despesas" icon={<IconList />} />
+            <>
+              <BottomLink href="/despesas" label="Despesas" icon={<Icone nome="movimentos" />} />
+              <QuickAdd />
+            </>
           ) : (
             <>
               {/*
-                As mesmas quatro secções do topo, e agora é verdade.
-                O comentário já dizia isto quando havia aqui um quinto botão
-                ("Acertos") que no computador estava escondido dentro do menu
-                "Mais": quem usava os dois aparelhos aprendia dois mapas da
-                mesma app. Os acertos passaram a viver dentro do Saldo, que é
-                onde a pergunta nasce, e esta barra voltou a ser o espelho do
-                topo. Se aqui aparecer um quinto botão, há um mapa a mais.
+                As mesmas quatro secções da barra lateral, e mais nenhuma: se
+                aqui aparecer uma quinta, há dois mapas da mesma app. O "+" no
+                meio não é uma secção, é o gesto que se faz mais vezes.
               */}
-              <BottomLink href="/dashboard" label="Saldo" icon={<IconBalance />} />
-              <BottomLink href="/despesas" label="Movimentos" icon={<IconList />} />
-              <BottomLink href="/relatorios" label="Análise" icon={<IconChart />} />
-              <BottomLink href="/patrimonio" label="Património" icon={<IconWallet />} />
+              <BottomLink href="/dashboard" label="Saldo" icon={<Icone nome="saldo" />} />
+              <BottomLink href="/despesas" label="Movimentos" icon={<Icone nome="movimentos" />} />
+              <QuickAdd />
+              <BottomLink href="/relatorios" label="Análise" icon={<Icone nome="analise" />} />
+              <BottomLink href="/patrimonio" label="Património" icon={<Icone nome="patrimonio" />} />
             </>
           )}
         </div>
       </nav>
     </div>
-  );
-}
-
-function IconBalance() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
-      <path d="M12 3v18M5 7l7-3 7 3M5 7l-2 5a3 3 0 0 0 6 0L7 7M19 7l-2 5a3 3 0 0 0 6 0l-2-5" />
-    </svg>
-  );
-}
-function IconList() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
-      <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
-    </svg>
-  );
-}
-function IconRepeat() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
-      <path d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3" />
-    </svg>
-  );
-}
-function IconWallet() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
-      <path d="M3 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3M21 14h-4a2 2 0 0 1 0-4h4z" />
-    </svg>
-  );
-}
-function IconChart() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
-      <path d="M3 3v18h18M8 16v-5M13 16V7M18 16v-8" />
-    </svg>
   );
 }

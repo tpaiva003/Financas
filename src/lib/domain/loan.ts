@@ -23,6 +23,7 @@
  */
 
 import { assetValueCents, type AssetInput } from "./networth";
+import { hojeEmPortugal } from "./hoje";
 import { buildCreditoPlano, parseCreditTerms } from "./credito";
 
 /** Teto da simulação: 100 anos. Nenhum crédito real lá chega. */
@@ -236,7 +237,7 @@ export interface RateSummary {
  * das prestações sem dizer nada, deixando lá uma soma que parecia certa.
  */
 export function summariseRates(assets: AssetInput[], today?: string): RateSummary {
-  const hoje = today ?? new Date().toISOString().slice(0, 10);
+  const hoje = today ?? hojeEmPortugal();
   let annual = 0;
   let earningCount = 0;
   let monthlyPaymentsCents = 0;

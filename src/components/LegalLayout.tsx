@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Empresa } from "@/components/Empresa";
 import { BrandMark } from "@/components/BrandMark";
 
 /**
@@ -23,10 +24,10 @@ export function LegalLayout({
     <div className="min-h-[100svh]">
       <header className="border-b border-hair">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
-          <Link href="/" className="flex items-center gap-2">
+          <Link href="/" className="flex min-h-10 items-center gap-2">
             <BrandMark />
-            <span className="font-display text-[15px] font-semibold tracking-tight">Rachar</span>
-            <span className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-fg-faint sm:inline">
+            <span className="font-display text-[0.9375rem] font-semibold tracking-tight">Rachar</span>
+            <span className="hidden text-[0.8125rem] text-fg-faint sm:inline">
               Contas à moda do Porto
             </span>
           </Link>
@@ -34,19 +35,20 @@ export function LegalLayout({
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-6 py-12">
+      <main className="mx-auto max-w-3xl px-6 py-8 sm:py-12">
         <p className="eyebrow">Atualizado a {updated}</p>
-        <h1 className="mt-3 font-display text-4xl font-semibold tracking-tightest">{title}</h1>
-        <p className="mt-4 text-[15px] leading-relaxed text-fg-muted">{intro}</p>
+        <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>
+        <p className="mt-4 text-[0.9375rem] leading-relaxed text-fg-muted">{intro}</p>
         <div className="mt-10 space-y-9">{children}</div>
       </main>
 
       <footer className="border-t border-hair">
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-5 gap-y-2 px-6 py-6 font-mono text-[11px] uppercase tracking-[0.1em] text-fg-faint">
-          <Link href="/" className="hover:text-fg-muted">Início</Link>
-          <Link href="/privacidade" className="hover:text-fg-muted">Privacidade</Link>
-          <Link href="/termos" className="hover:text-fg-muted">Termos</Link>
-          <a href="mailto:ola@rachar.pt" className="hover:text-fg-muted">ola@rachar.pt</a>
+        <Empresa className="mx-auto max-w-3xl px-6 pt-5" />
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-5 px-6 pb-4 pt-1 text-[0.8125rem] text-fg-faint">
+          <Link href="/" className="inline-flex min-h-10 items-center hover:text-fg-muted">Início</Link>
+          <Link href="/privacidade" className="inline-flex min-h-10 items-center hover:text-fg-muted">Privacidade</Link>
+          <Link href="/termos" className="inline-flex min-h-10 items-center hover:text-fg-muted">Termos</Link>
+          <a href="mailto:ola@rachar.pt" className="inline-flex min-h-10 items-center hover:text-fg-muted">ola@rachar.pt</a>
         </div>
       </footer>
     </div>
@@ -63,7 +65,7 @@ export function LegalSection({
   return (
     <section>
       <h2 className="font-display text-xl font-semibold tracking-tight">{title}</h2>
-      <div className="mt-3 space-y-3 text-[15px] leading-relaxed text-fg-muted [&_li]:ml-5 [&_li]:list-disc [&_strong]:text-fg [&_ul]:space-y-2">
+      <div className="mt-3 space-y-3 text-[0.9375rem] leading-relaxed text-fg-muted [&_li]:ml-5 [&_li]:list-disc [&_strong]:text-fg [&_ul]:space-y-2">
         {children}
       </div>
     </section>

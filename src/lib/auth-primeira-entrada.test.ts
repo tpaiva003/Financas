@@ -81,7 +81,7 @@ describe("o ecrã de entrada", () => {
 });
 
 describe("o convite", () => {
-  const acoes = readFileSync("src/app/(app)/actions.ts", "utf8");
+  const acoes = readFileSync("src/app/(app)/actions/conta.ts", "utf8");
   const email = readFileSync("src/lib/email/send.ts", "utf8");
 
   it("cria uma ligação com prazo em vez de mandar entrar à vontade", () => {
@@ -98,6 +98,9 @@ describe("o convite", () => {
     const recuperar = readFileSync("src/app/recuperar/actions.ts", "utf8");
     expect(recuperar).toContain('from "@/lib/tokens"');
     expect(acoes).toContain('from "@/lib/tokens"');
+    // O convite de submissão também emite um token, e vive noutro ficheiro.
+    const participantes = readFileSync("src/app/(app)/actions/participantes.ts", "utf8");
+    expect(participantes).toContain('from "@/lib/tokens"');
     expect(recuperar).not.toContain('createHash("sha256")');
   });
 });

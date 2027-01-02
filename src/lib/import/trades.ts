@@ -359,29 +359,33 @@ export function tradeKey(t: {
  * importa-se uma. Reimportar o mesmo ficheiro não acrescenta nada, e um ficheiro
  * com uma execução a mais acrescenta só essa.
  */
-export function newTradesOnly<T extends { date: string; kind: string; quantity: number; amountCents: number | null }>(
+export function newTradesOnly<
+  T extends { date: string; kind: string; quantity: number; amountCents: number | null },
+  E extends { date: string; kind: string; quantity: number; amountCents: number | null },
+>(
   incoming: T[],
-  existing: { date: string; kind: string; quantity: number; amountCents: number | null }[],
-): { fresh: T[]; duplicates: number } {
-  const seen = new Map<string, number>();
+  existing: E[],
+): {
+  fresh: T[];
+  duplicates: number;
+  /** Os já gravados que corresponderam a uma linha do ficheiro. */
+  matched: E[];
+} {
+  const seen = new Map<string, E[]>();
   for (const e of existing) {
     const k = tradeKey(e);
-    seen.set(k, (seen.get(k) ?? 0) + 1);
+    seen.set(k, [...(seen.get(k) ?? []), e]);
   }
 
   const fresh: T[] = [];
-  let duplicates = 0;
+  const matched: E[] = [];
   for (const t of incoming) {
     const k = tradeKey(t);
-    const left = seen.get(k) ?? 0;
-    if (left > 0) {
-      seen.set(k, left - 1);
-      duplicates++;
-    } else {
-      fresh.push(t);
-    }
+    const igual = seen.get(k)?.pop();
+    if (igual) matched.push(igual);
+    else fresh.push(t);
   }
-  return { fresh, duplicates };
+  return { fresh, duplicates: matched.length, matched };
 }
 
 /**

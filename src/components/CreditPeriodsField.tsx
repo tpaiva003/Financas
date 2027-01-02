@@ -23,6 +23,7 @@
 
 import { useState } from "react";
 import {
+  hojeEmPortugal,
   INDEXANTES,
   PERIODO_TIPO_LABELS,
   addMonths,
@@ -35,7 +36,7 @@ import {
   type PeriodoTipo,
   type RatePeriod,
 } from "@/lib/domain";
-import { buscarEuriborAction } from "@/app/(app)/actions";
+import { buscarEuriborAction } from "@/app/(app)/actions/credito";
 
 /** Uma linha na tabela, com os números ainda como texto. */
 interface Linha {
@@ -101,7 +102,7 @@ function taxasParaRates(taxas: Record<string, string>): IndexanteRates {
 }
 
 function hoje(): string {
-  return new Date().toISOString().slice(0, 10);
+  return hojeEmPortugal();
 }
 
 function linhasDe(terms: CreditTerms | null | undefined): Linha[] {
@@ -199,11 +200,11 @@ export function CreditPeriodsField({
             setAtivo(true);
             if (linhas.length === 0) setLinhas(esqueleto("mista", hoje()));
           }}
-          className="btn-ghost h-9 px-3 text-xs"
+          className="btn-ghost px-3"
         >
           A taxa muda ao longo do crédito
         </button>
-        <p className="mt-1.5 text-xs text-fg-faint">
+        <p className="mt-1.5 text-[0.8125rem] text-fg-muted">
           Para um crédito à habitação fixo nos primeiros anos e variável depois.
           Sem isto, a prestação acima vale até ao fim: o que num crédito misto
           deixa de ser verdade no dia em que o período fixo acaba.
@@ -217,7 +218,7 @@ export function CreditPeriodsField({
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <p className="label mb-0.5">Períodos de taxa</p>
-          <p className="text-xs text-fg-faint">
+          <p className="text-[0.8125rem] text-fg-muted">
             {tipo ? `Com estes períodos, é um crédito de taxa ${tipo}.` : "Acrescenta o primeiro período."}
           </p>
         </div>
@@ -227,7 +228,7 @@ export function CreditPeriodsField({
             setAtivo(false);
             setLinhas([]);
           }}
-          className="btn-ghost h-8 shrink-0 px-2.5 text-xs"
+          className="btn-ghost shrink-0 px-3"
         >
           Remover
         </button>
@@ -241,11 +242,7 @@ export function CreditPeriodsField({
             type="button"
             onClick={() => setLinhas(esqueleto(t.v, linhas[0]?.startsOn || hoje()))}
             aria-pressed={tipo === t.v}
-            className={`h-8 rounded-full border px-3 text-xs transition ${
-              tipo === t.v
-                ? "border-fg bg-fg text-bg"
-                : "border-hair bg-transparent text-fg-muted hover:border-fg/30"
-            }`}
+            className={`pastilha min-h-[2.5rem] ${tipo === t.v ? "pastilha-ativa" : ""}`}
           >
             {t.label}
           </button>
@@ -254,15 +251,15 @@ export function CreditPeriodsField({
 
       <div className="space-y-3">
         {linhas.map((l, i) => (
-          <div key={i} className="rounded-xl border border-hair bg-panel2/40 p-3">
+          <div key={i} className="border-t border-hair pt-3">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-fg-muted">
+              <span className="text-[0.8125rem] font-medium text-fg-muted">
                 {i === 0 ? "Desde o início" : `A partir de`}
               </span>
               <button
                 type="button"
                 onClick={() => setLinhas((ls) => ls.filter((_, k) => k !== i))}
-                className="text-xs text-fg-faint hover:text-debt"
+                className="min-h-[2.5rem] px-2 text-[0.8125rem] text-fg-muted hover:text-debt"
                 aria-label={`Apagar o período ${i + 1}`}
               >
                 Apagar
@@ -278,7 +275,7 @@ export function CreditPeriodsField({
                   type="date"
                   value={l.startsOn}
                   onChange={(e) => muda(i, { startsOn: e.target.value })}
-                  className="input h-9 text-xs"
+                  className="input"
                 />
               </div>
               <div>
@@ -288,7 +285,7 @@ export function CreditPeriodsField({
                   name="periodKind"
                   value={l.kind}
                   onChange={(e) => muda(i, { kind: e.target.value as PeriodoTipo })}
-                  className="select h-9 text-xs"
+                  className="select"
                 >
                   {(Object.keys(PERIODO_TIPO_LABELS) as PeriodoTipo[]).map((k) => (
                     <option key={k} value={k}>{PERIODO_TIPO_LABELS[k]}</option>
@@ -314,7 +311,7 @@ export function CreditPeriodsField({
                     value={l.ratePct}
                     onChange={(e) => muda(i, { ratePct: e.target.value })}
                     placeholder="3,3"
-                    className="input h-9 text-xs"
+                    className="input"
                   />
                 </div>
               ) : (
@@ -325,7 +322,7 @@ export function CreditPeriodsField({
                       id={`cp-idx-${uid}-${i}`}
                       value={l.indexante}
                       onChange={(e) => muda(i, { indexante: e.target.value as Indexante | "" })}
-                      className="select h-9 text-xs"
+                      className="select"
                     >
                       <option value="">Escolher</option>
                       {(Object.keys(INDEXANTES) as Indexante[]).map((k) => (
@@ -341,7 +338,7 @@ export function CreditPeriodsField({
                       value={l.spreadPct}
                       onChange={(e) => muda(i, { spreadPct: e.target.value })}
                       placeholder="0,9"
-                      className="input h-9 text-xs"
+                      className="input"
                     />
                   </div>
                 </>
@@ -371,15 +368,15 @@ export function CreditPeriodsField({
             },
           ])
         }
-        className="btn-ghost mt-2 h-9 px-3 text-xs"
+        className="btn-ghost mt-2 px-3"
       >
         Acrescentar período
       </button>
 
       {usados.length > 0 ? (
-        <div className="mt-4 rounded-xl border border-hair bg-panel2/40 p-3">
+        <div className="mt-4 border-t border-hair pt-3">
           <p className="label mb-1">Valor do indexante hoje</p>
-          <p className="mb-2.5 text-xs text-fg-faint">
+          <p className="mb-2.5 text-[0.8125rem] text-fg-muted">
             A Euribor daqui a uns anos ninguém sabe. Com o valor de hoje sai um
             cenário, e o plano diz que é um cenário e a que valor foi feito. O
             botão vai buscar a média do mês ao Banco Central Europeu, que é a
@@ -403,7 +400,7 @@ export function CreditPeriodsField({
                     value={taxas[k] ?? ""}
                     onChange={(e) => setTaxas((t) => ({ ...t, [k]: e.target.value }))}
                     placeholder="2,1"
-                    className="input h-9 min-w-0 flex-1 text-xs"
+                    className="input min-w-0 flex-1"
                   />
                   <BuscarEuribor
                     indexante={k}
@@ -428,7 +425,7 @@ export function CreditPeriodsField({
           onChange={(e) => setMaturidade(e.target.value)}
           className="input"
         />
-        <p className="mt-1 text-xs text-fg-faint">
+        <p className="mt-1 text-[0.8125rem] text-fg-muted">
           A data do último pagamento. É sobre os meses que faltam até aqui que a
           prestação é recalculada em cada mudança de taxa, que é o que faz o
           degrau na prestação, e sem ela não há plano nenhum.
@@ -491,7 +488,7 @@ function CapitalPeloContrato({
 
   if (!r) {
     return (
-      <p className="mt-4 text-xs leading-snug text-fg-faint">
+      <p className="mt-4 text-[0.8125rem] leading-snug text-fg-muted">
         Com o montante contratado, a data de início, a maturidade e a taxa, a app
         calcula aqui o que falta pagar hoje.
       </p>
@@ -500,7 +497,7 @@ function CapitalPeloContrato({
 
   if ("erro" in r) {
     return (
-      <p className="mt-4 text-xs leading-snug text-fg-faint">
+      <p className="mt-4 text-[0.8125rem] leading-snug text-fg-muted">
         Ainda não dá para calcular o capital em dívida: {r.erro.toLowerCase()}
       </p>
     );
@@ -509,24 +506,24 @@ function CapitalPeloContrato({
   const { balanceCents, mesesPagos, jurosPagosCents, prestacaoCents } = r.ok;
 
   return (
-    <div className="mt-4 rounded-xl border border-hair bg-panel2/40 p-3">
+    <div className="mt-4 border-t border-hair pt-3">
       <p className="label mb-1">Pelo contrato, faltariam</p>
       <p className="font-display text-2xl font-semibold tracking-tight tnum">
         <span className="dinheiro">{formatCents(balanceCents)}</span>
       </p>
-      <p className="mt-1 text-xs leading-snug text-fg-muted">
+      <p className="mt-1 text-[0.8125rem] leading-snug text-fg-muted">
         Ao fim de {mesesPagos} {mesesPagos === 1 ? "prestação" : "prestações"}, com{" "}
         <span className="dinheiro">{formatCents(jurosPagosCents)}</span> de juros já pagos. A prestação em vigor
         daria <span className="dinheiro">{formatCents(prestacaoCents)}</span>.
       </p>
-      <p className="mt-1.5 text-xs leading-snug text-fg-faint">
+      <p className="mt-1.5 text-[0.8125rem] leading-snug text-fg-muted">
         É uma simulação: não sabe de amortizações antecipadas, carências nem
         comissões. Se tiveres o mapa de responsabilidades do banco, esse ganha.
       </p>
       <button
         type="button"
         onClick={() => aoCalcular(balanceCents)}
-        className="btn-secondary mt-2 text-xs"
+        className="btn-secondary mt-2"
       >
         Usar em &ldquo;quanto falta pagar&rdquo;
       </button>
@@ -580,15 +577,15 @@ function BuscarEuribor({
             setAPedir(false);
           }
         }}
-        className="btn-ghost h-9 shrink-0 px-2 text-xs"
+        className="btn-ghost shrink-0 px-3"
       >
         {aPedir ? "A ir buscar…" : "BCE"}
       </button>
       {estado?.nota ? (
-        <span className="basis-full text-[11px] leading-snug text-fg-faint">{estado.nota}</span>
+        <span className="basis-full text-[0.8125rem] leading-snug text-fg-muted">{estado.nota}</span>
       ) : null}
       {estado?.erro ? (
-        <span role="alert" className="basis-full text-[11px] leading-snug text-debt">
+        <span role="alert" className="basis-full text-[0.8125rem] leading-snug text-debt">
           {estado.erro} O campo continua a poder ser escrito à mão.
         </span>
       ) : null}

@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { saveIncomeAction, type ActionState } from "@/app/(app)/actions";
+import { saveIncomeAction } from "@/app/(app)/actions/rendimentos";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
+import { parseMoneyInput } from "@/lib/money-input";
 import {
   INCOME_KIND_LABELS,
   TAXA_SEGURANCA_SOCIAL_PCT,
@@ -13,7 +15,7 @@ import {
 
 const empty: ActionState = {};
 
-/** Um rendimento já registado, quando isto está a corrigir em vez de a criar. */
+/** Um rendimento já registado, quando isto está a corrigir em vez de criar. */
 export interface RendimentoAEditar {
   id: string;
   kind: string;
@@ -30,7 +32,7 @@ function decimal(cents: number): string {
 }
 
 /**
- * Registar — ou corrigir — um rendimento.
+ * Registar ou corrigir um rendimento. Vive numa folha, e só existe aberto.
  *
  * O valor pedido é o LÍQUIDO recebido, não o bruto: é o que se pode gastar, e
  * é sobre isso que a taxa de poupança faz sentido.
@@ -41,13 +43,24 @@ function decimal(cents: number): string {
  * conseguem criar ou só corrigir. Com `existente` presente, o id viaja num campo
  * escondido e a ação grava por cima em vez de criar.
  */
-export function IncomeForm({ existente }: { existente?: RendimentoAEditar } = {}) {
-  const [state, action] = useFormState(saveIncomeAction, empty);
-  const hoje = new Date().toISOString().slice(0, 10);
-  const aCorrigir = Boolean(existente);
-  // Os ids dos campos têm de ser únicos na página: com uma lista de
-  // rendimentos, cada linha desenha o seu formulário e um `htmlFor` repetido
-  // punha o rótulo a apontar para a caixa de outra linha.
+export function IncomeForm({
+  hoje,
+  existente,
+  aoGravar,
+}: {
+  /** Vem do servidor: o relógio do telemóvel pode estar noutro dia. */
+  hoje: string;
+  existente?: RendimentoAEditar;
+  /** Fecha a folha e diz na página que ficou gravado. */
+  aoGravar: (mensagem: string) => void;
+}) {
+  // O aviso é dado aqui e não num efeito: ao gravar, a linha pode mudar de mês
+  // e este formulário já não estar montado para correr o efeito.
+  const [state, action] = useFormState(async (antes: ActionState, dados: FormData) => {
+    const r = await saveIncomeAction(antes, dados);
+    if (r.ok) aoGravar(r.message ?? "Gravado.");
+    return r;
+  }, empty);
   const uid = existente?.id ?? "novo";
   /**
    * O líquido é controlado porque a calculadora do bruto o preenche.
@@ -60,107 +73,100 @@ export function IncomeForm({ existente }: { existente?: RendimentoAEditar } = {}
   const [liquido, setLiquido] = useState(existente ? decimal(existente.amountCents) : "");
 
   return (
-    <details className={aCorrigir ? "" : "card p-5"} open={aCorrigir ? undefined : false}>
-      <summary
-        className={
-          aCorrigir
-            ? "cursor-pointer text-xs text-fg-faint hover:text-fg-muted"
-            : "cursor-pointer text-sm font-medium text-fg"
-        }
-      >
-        {aCorrigir ? "Corrigir" : "Registar rendimento"}
-      </summary>
+    <form action={action} className="space-y-4">
+      {existente ? <input type="hidden" name="id" value={existente.id} /> : null}
 
-      <form action={action} className="mt-4 space-y-4">
-        {existente ? <input type="hidden" name="id" value={existente.id} /> : null}
+      <div>
+        <label className="label" htmlFor={`inc-desc-${uid}`}>Descrição</label>
+        <input
+          id={`inc-desc-${uid}`}
+          name="description"
+          required
+          maxLength={120}
+          defaultValue={existente?.description}
+          placeholder="ex.: Ordenado de agosto"
+          className="input"
+        />
+      </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="label" htmlFor={`inc-desc-${uid}`}>Descrição</label>
-            <input
-              id={`inc-desc-${uid}`}
-              name="description"
-              required
-              maxLength={120}
-              defaultValue={existente?.description}
-              placeholder="ex.: Ordenado de agosto"
-              className="input"
-            />
-          </div>
-          <div>
-            <label className="label" htmlFor={`inc-kind-${uid}`}>Tipo</label>
-            <select
-              id={`inc-kind-${uid}`}
-              name="kind"
-              defaultValue={existente?.kind ?? "salario"}
-              className="select"
-            >
-              {(Object.keys(INCOME_KIND_LABELS) as IncomeKind[]).map((k) => (
-                <option key={k} value={k}>{INCOME_KIND_LABELS[k]}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="label" htmlFor={`inc-amount-${uid}`}>Valor recebido (líquido)</label>
-            <input
-              id={`inc-amount-${uid}`}
-              name="amount"
-              inputMode="decimal"
-              required
-              value={liquido}
-              onChange={(e) => setLiquido(e.target.value)}
-              placeholder="0,00"
-              className="input"
-            />
-          </div>
-          <div>
-            <label className="label" htmlFor={`inc-date-${uid}`}>Data</label>
-            <input
-              id={`inc-date-${uid}`}
-              name="date"
-              type="date"
-              defaultValue={existente?.date ?? hoje}
-              className="input"
-            />
-          </div>
-        </div>
-
-        <DoBruto uid={uid} aoCalcular={(v) => setLiquido(v)} />
-
-        <label className="flex items-center gap-2 text-sm text-fg-muted">
-          <input
-            type="checkbox"
-            name="recurring"
-            defaultChecked={existente?.recurring}
-            className="h-4 w-4 accent-fg"
-          />
-          Recebo isto todos os meses
-        </label>
-
+      <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="label" htmlFor={`inc-notes-${uid}`}>Nota (opcional)</label>
+          <label className="label" htmlFor={`inc-amount-${uid}`}>Valor recebido (líquido)</label>
           <input
-            id={`inc-notes-${uid}`}
-            name="notes"
-            maxLength={300}
-            defaultValue={existente?.notes ?? ""}
+            id={`inc-amount-${uid}`}
+            name="amount"
+            inputMode="decimal"
+            required
+            value={liquido}
+            onChange={(e) => setLiquido(e.target.value)}
+            placeholder="0,00"
+            className="input tnum"
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor={`inc-date-${uid}`}>Data em que entrou</label>
+          <input
+            id={`inc-date-${uid}`}
+            name="date"
+            type="date"
+            defaultValue={existente?.date ?? hoje}
             className="input"
           />
         </div>
+      </div>
 
-        {state.error ? (
-          <p role="alert" className="rounded-xl border border-debt/30 bg-debt/10 px-4 py-3 text-sm text-debt">
-            {state.error}
-          </p>
-        ) : null}
-        {state.ok ? <p className="text-sm text-credit">{state.message}</p> : null}
+      <DoBruto uid={uid} aoCalcular={(v) => setLiquido(v)} />
 
-        <SaveButton aCorrigir={aCorrigir} />
-      </form>
-    </details>
+      <div>
+        <label className="label" htmlFor={`inc-kind-${uid}`}>Tipo</label>
+        <select
+          id={`inc-kind-${uid}`}
+          name="kind"
+          defaultValue={existente?.kind ?? "salario"}
+          className="select"
+        >
+          {(Object.keys(INCOME_KIND_LABELS) as IncomeKind[]).map((k) => (
+            <option key={k} value={k}>{INCOME_KIND_LABELS[k]}</option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label className="label" htmlFor={`inc-notes-${uid}`}>Nota (opcional)</label>
+        <input
+          id={`inc-notes-${uid}`}
+          name="notes"
+          maxLength={300}
+          defaultValue={existente?.notes ?? ""}
+          className="input"
+        />
+      </div>
+
+      {/* É uma etiqueta, e não um lançamento automático: sem o dizer, ficava-se
+          à espera de um ordenado que nunca aparecia sozinho. */}
+      <label className="flex min-h-[2.5rem] items-start gap-3 text-sm text-fg">
+        <input
+          type="checkbox"
+          name="recurring"
+          defaultChecked={existente?.recurring}
+          className="mt-0.5 h-4 w-4 shrink-0 accent-marca"
+        />
+        <span>
+          Recebo isto todos os meses
+          <span className="block text-[0.8125rem] text-fg-muted">
+            Fica assinalado na lista. Cada mês regista-se à mão.
+          </span>
+        </span>
+      </label>
+
+      {state.error ? (
+        <p role="alert" className="rounded-inner border border-debt/30 bg-debt/10 px-4 py-3 text-sm text-debt">
+          {state.error}
+        </p>
+      ) : null}
+
+      <SaveButton aCorrigir={Boolean(existente)} />
+    </form>
   );
 }
 
@@ -195,18 +201,18 @@ function DoBruto({
     return Number.isFinite(n) ? n : Number.NaN;
   };
   const conta = liquidoDoBruto({
-    brutoCents: Math.round(num(bruto) * 100),
+    brutoCents: Math.round((parseMoneyInput(bruto) ?? Number.NaN) * 100),
     irsPct: irs.trim() === "" ? null : num(irs),
     ssPct: ss.trim() === "" ? undefined : num(ss),
   });
 
   return (
-    <details className="rounded-xl border border-hair2 px-4 py-3">
-      <summary className="cursor-pointer text-xs text-fg-faint hover:text-fg-muted">
+    <details className="painel py-2">
+      <summary className="flex min-h-[2.25rem] cursor-pointer list-none items-center gap-1 text-[0.8125rem] text-marca-tinta">
         Não sabes o líquido? Calcula a partir do bruto
       </summary>
 
-      <p className="mt-2 text-xs leading-snug text-fg-faint">
+      <p className="mt-1 text-[0.8125rem] leading-snug text-fg-muted">
         A taxa de IRS é a que vem no teu recibo de vencimento. Não a adivinho: as
         tabelas de retenção mudam todos os anos e dependem do agregado, e um
         número errado aqui alastra a tudo o resto. A Segurança Social já vem
@@ -250,7 +256,7 @@ function DoBruto({
 
       {conta ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="font-mono text-xs tnum text-fg-muted">
+          <p className="font-mono text-[0.8125rem] tnum text-fg-muted">
             <span className="dinheiro">{formatCents(conta.brutoCents)}</span> − <span className="dinheiro">{formatCents(conta.ssCents)}</span> −{" "}
             <span className="dinheiro">{formatCents(conta.irsCents)}</span> ={" "}
             <span className="text-fg"><span className="dinheiro">{formatCents(conta.liquidoCents)}</span></span>
@@ -258,7 +264,7 @@ function DoBruto({
           <button
             type="button"
             onClick={() => aoCalcular(decimal(conta.liquidoCents))}
-            className="btn-secondary h-9 px-3 text-xs"
+            className="btn-secondary px-4"
           >
             Usar este valor
           </button>
@@ -266,7 +272,7 @@ function DoBruto({
       ) : (
         /* O que falta, por palavras. Um resultado que não aparece e não diz
            porquê lê-se como avaria. */
-        <p className="mt-3 text-xs text-fg-faint">
+        <p className="mb-1 mt-3 text-[0.8125rem] text-fg-muted">
           {bruto.trim() === ""
             ? "Escreve o bruto."
             : irs.trim() === ""
@@ -281,8 +287,8 @@ function DoBruto({
 function SaveButton({ aCorrigir }: { aCorrigir: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" disabled={pending} className="btn-primary">
-      {pending ? "A gravar…" : aCorrigir ? "Gravar" : "Registar"}
+    <button type="submit" disabled={pending} className="btn-primary w-full sm:w-auto">
+      {pending ? "A guardar…" : aCorrigir ? "Guardar" : "Registar"}
     </button>
   );
 }

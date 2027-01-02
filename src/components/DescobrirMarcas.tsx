@@ -14,18 +14,16 @@
  */
 
 import { useFormState, useFormStatus } from "react-dom";
-import {
-  descobrirMarcasAction,
-  descobrirMarcasFunilAction,
-  type ActionState,
-} from "@/app/(app)/actions";
+import { descobrirMarcasAction } from "@/app/(app)/actions/mercado";
+import { descobrirMarcasFunilAction } from "@/app/(app)/actions/avaliacoes";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 
 const vazio: ActionState = {};
 
 function Botao() {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn-ghost h-9 px-3 text-xs" disabled={pending}>
+    <button type="submit" className="btn-ghost px-3" disabled={pending}>
       {pending ? "A procurar…" : "Pôr logos"}
     </button>
   );
@@ -40,9 +38,9 @@ export function DescobrirMarcas({ alvo = "ativos" }: { alvo?: "ativos" | "funil"
   return (
     <form action={descobrir} className="flex flex-wrap items-center gap-2">
       <Botao />
-      {state.ok ? <span className="text-xs text-fg-faint">{state.message}</span> : null}
+      {state.ok ? <span className="text-[0.8125rem] text-fg-muted">{state.message}</span> : null}
       {state.error ? (
-        <span role="alert" className="text-xs text-debt">
+        <span role="alert" className="text-[0.8125rem] text-debt">
           {state.error}
         </span>
       ) : null}

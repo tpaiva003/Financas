@@ -61,10 +61,12 @@ export function etapaValida(v: string): v is EtapaAvaliacao {
  * **Sugere, não decide.** Um DCF diz se o preço serve aos pressupostos que
  * alguém escreveu — não se a empresa se compra. Quem grava muda a etapa se
  * quiser; isto só evita que o caso mais comum precise de dois cliques.
+ *
+ * Cara demais também espera: o preço de hoje não serve, mas a empresa pode
+ * servir. Arquivar é descartar, e isso só quem guarda é que decide.
  */
 export function etapaSugerida(atrativo: boolean | null): EtapaAvaliacao {
-  if (atrativo === null) return "estudo";
-  return atrativo ? "esperar" : "arquivada";
+  return atrativo === null ? "estudo" : "esperar";
 }
 
 /** Uma linha do funil, como o ecrã precisa de a ler. */

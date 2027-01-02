@@ -19,7 +19,9 @@
  */
 
 import { useFormState, useFormStatus } from "react-dom";
-import { classificarInvestimentosAction, type ActionState } from "@/app/(app)/actions";
+import { classificarInvestimentosAction } from "@/app/(app)/actions/mercado";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
+import { Icone } from "@/components/ui/Icones";
 import { SETORES_PT, TIPOS_PT } from "@/lib/domain";
 
 const vazio: ActionState = {};
@@ -37,7 +39,7 @@ export interface PorClassificar {
 function Guardar() {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn-primary text-xs" disabled={pending}>
+    <button type="submit" className="btn-secondary" disabled={pending}>
       {pending ? "A gravar…" : "Guardar"}
     </button>
   );
@@ -48,24 +50,29 @@ export function ClassificarInvestimentos({ bens }: { bens: PorClassificar[] }) {
   if (bens.length === 0) return null;
 
   return (
-    <details className="mt-4 border-t border-hair2 pt-3">
-      <summary className="cursor-pointer text-xs text-fg-muted hover:text-fg">
+    <details className="group/abre">
+      <summary className="flex min-h-[2.5rem] cursor-pointer list-none items-center gap-1 text-sm text-fg-muted hover:text-fg [&::-webkit-details-marker]:hidden">
+        <Icone
+          nome="seta"
+          tamanho={14}
+          className="shrink-0 transition-transform duration-150 group-open/abre:rotate-90"
+        />
         Classificar à mão ({bens.length})
       </summary>
 
-      <p className="mt-2 text-[11px] leading-snug text-fg-faint">
+      <p className="mt-1 text-xs leading-snug text-fg-muted">
         A fonte não classifica fundos por setor e não conhece o que não tem
         símbolo. O que escreveres aqui fica: a consulta automática só preenche o
         que está vazio.
       </p>
 
-      <form action={classificar} className="mt-3 space-y-2">
+      <form action={classificar} className="mt-4 space-y-4">
         {bens.map((b) => (
           <div key={b.id} className="grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-center">
-            <span className="truncate text-xs text-fg">
+            <span className="min-w-0 text-sm text-fg">
               {b.nome}
               {b.temSimbolo ? null : (
-                <span className="ml-2 text-[10px] text-fg-faint">sem símbolo</span>
+                <span className="ml-2 text-xs text-fg-muted">sem símbolo</span>
               )}
             </span>
 
@@ -76,7 +83,7 @@ export function ClassificarInvestimentos({ bens }: { bens: PorClassificar[] }) {
               id={`setor-${b.id}`}
               name={`setor-${b.id}`}
               defaultValue={b.setor ?? ""}
-              className="select h-8 py-0 text-xs sm:w-44"
+              className="select sm:w-44"
             >
               <option value="">Setor…</option>
               {/* As chaves são o nome como a fonte o escreve — é isso que se
@@ -95,7 +102,7 @@ export function ClassificarInvestimentos({ bens }: { bens: PorClassificar[] }) {
               id={`tipo-${b.id}`}
               name={`tipo-${b.id}`}
               defaultValue={b.instrumento ?? ""}
-              className="select h-8 py-0 text-xs sm:w-32"
+              className="select sm:w-32"
             >
               <option value="">Tipo…</option>
               {Object.entries(TIPOS_PT).map(([bruto, pt]) => (
@@ -109,9 +116,9 @@ export function ClassificarInvestimentos({ bens }: { bens: PorClassificar[] }) {
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <Guardar />
-          {state.ok ? <span className="text-[11px] text-fg-faint">{state.message}</span> : null}
+          {state.ok ? <span className="text-xs text-fg-muted">{state.message}</span> : null}
           {state.error ? (
-            <span role="alert" className="text-[11px] text-debt">
+            <span role="alert" className="text-xs text-debt">
               {state.error}
             </span>
           ) : null}

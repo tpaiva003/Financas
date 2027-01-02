@@ -59,13 +59,13 @@ const EXTRATO = `Extrato de conta - Agosto 2026
 Conta: **** 4471
 
 Data movimento;Data valor;Descricao;Valor;Saldo
-06-08-2026;06-08-2026;COMPRA 4471 CONTINENTE MATOSINHOS;-64,32;1284,55
-07-08-2026;07-08-2026;GALP AREIAS PORTO;-58,10;1226,45
-08-08-2026;08-08-2026;PAG SERV EDP COMERCIAL;-71,84;1154,61
-09-08-2026;09-08-2026;COMPRA PINGO DOCE BOAVISTA;-41,27;1113,34
-10-08-2026;10-08-2026;NETFLIX.COM;-13,99;1099,35
-11-08-2026;11-08-2026;COMPRA 4471 RESTAURANTE CAIS;-52,40;1046,95
-12-08-2026;12-08-2026;CP COMBOIOS DE PORTUGAL;-31,20;1015,75
+20-08-2026;20-08-2026;COMPRA 4471 CONTINENTE MATOSINHOS;-64,32;1284,55
+21-08-2026;21-08-2026;GALP AREIAS PORTO;-58,10;1226,45
+22-08-2026;22-08-2026;PAG SERV EDP COMERCIAL;-71,84;1154,61
+23-08-2026;23-08-2026;COMPRA PINGO DOCE BOAVISTA;-41,27;1113,34
+24-08-2026;24-08-2026;NETFLIX.COM;-13,99;1099,35
+25-08-2026;25-08-2026;COMPRA 4471 RESTAURANTE CAIS;-52,40;1046,95
+26-08-2026;26-08-2026;CP COMBOIOS DE PORTUGAL;-31,20;1015,75
 `;
 
 fs.mkdirSync(DESTINO, { recursive: true });
@@ -76,12 +76,17 @@ fs.writeFileSync(ficheiroExtrato, EXTRATO);
 // `SHOTS_CHROMIUM` serve para ambientes que já trazem um Chromium instalado
 // noutro sítio (contentores, CI). Sem ela, usa-se o que o Playwright descarrega.
 const browser = await chromium.launch(
-  process.env.SHOTS_CHROMIUM ? { executablePath: process.env.SHOTS_CHROMIUM } : {},
+  {
+    // As datas dos campos seguem a língua do browser, e a app fala português.
+    args: ["--lang=pt-PT"],
+    env: { ...process.env, LANGUAGE: "pt_PT", LANG: "pt_PT.UTF-8" },
+    ...(process.env.SHOTS_CHROMIUM ? { executablePath: process.env.SHOTS_CHROMIUM } : {}),
+  },
 );
 
 /** `tema` é "light" ou "dark", como a app os guarda. */
 async function entrar(viewport, tema) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, colorScheme: tema });
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, locale: "pt-PT", colorScheme: tema });
   const p = await ctx.newPage();
   await p.goto(`${BASE}/login`, { waitUntil: "networkidle" });
   // O tema tem de ficar GRAVADO, não posto no <html> à mão: cada `goto` é um
@@ -98,7 +103,7 @@ async function entrar(viewport, tema) {
   return { ctx, p };
 }
 
-/** Põe o elemento no topo do ecrã e devolve-o. */
+/** Põe o elemento perto do topo do ecrã, com a `folga` pedida por cima. */
 async function ancorar(p, texto, folga) {
   const el = p.getByText(texto, { exact: false }).first();
   await el.waitFor({ state: "attached", timeout: 20_000 });
@@ -106,29 +111,24 @@ async function ancorar(p, texto, folga) {
     window.scrollTo({ top: node.getBoundingClientRect().top + window.scrollY - f, behavior: "instant" });
   }, folga);
   await p.waitForTimeout(700);
-  return el;
 }
 
-/**
- * Recorta a coluna de conteúdo a partir de onde a âncora ficou MESMO.
- * No fim de uma página o scroll não chega para pôr o elemento no topo, e um
- * recorte de coordenadas fixas apanhava o que estava por cima.
- */
-async function recortar(p, el, destino, { left = 350, width = 740, height = 462, folga = 22 } = {}) {
-  const caixa = await el.boundingBox();
-  const topo = Math.max(0, Math.round((caixa?.y ?? 0) - folga));
-  const altura = p.viewportSize().height;
-  await p.screenshot({
-    path: destino,
-    clip: { x: left, y: Math.min(topo, Math.max(0, altura - height)), width, height },
-  });
+/** A área de conteúdo, sem a barra lateral, na proporção da moldura (1480 x 924). */
+async function recortar(p, destino) {
+  const { x, width } = await p.locator("main").boundingBox();
+  await p.screenshot({ path: destino, clip: { x, y: 0, width, height: Math.round((width * 924) / 1480) } });
 }
 
 async function preVisualizarImport(p) {
   await p.goto(`${BASE}/importar`, { waitUntil: "networkidle" });
   await p.setInputFiles('input[type="file"]', ficheiroExtrato);
-  await p.getByRole("button", { name: /Pré-visualizar/i }).click();
-  await p.waitForSelector("text=Rever e confirmar", { timeout: 45_000 });
+  await p.getByRole("button", { name: /Ler o ficheiro/i }).click();
+  // Um extrato desconhecido pede primeiro para confirmar as colunas.
+  const linha = p.getByText("COMPRA 4471 CONTINENTE").first();
+  const continuar = p.getByRole("button", { name: /continuar/i });
+  await linha.or(continuar).first().waitFor({ timeout: 20_000 });
+  if (await continuar.count()) await continuar.click();
+  await p.getByRole("button", { name: /^(Guardar|Importar) \d/ }).first().waitFor({ timeout: 20_000 });
   await p.waitForTimeout(1200);
 }
 
@@ -143,17 +143,17 @@ for (const { tema, sufixo } of TEMAS) {
     const { ctx, p } = await entrar({ width: 1440, height: 900 }, tema);
 
     await preVisualizarImport(p);
-    // A prova está nas linhas já classificadas, não no cabeçalho do passo 2.
+    // A prova está nas linhas já classificadas, não no cabeçalho do passo.
     await ancorar(p, "COMPRA 4471 CONTINENTE", 210);
-    await recortar(p, p.getByText("Selecionar todas").first(), path.join(TEMP, `importar-d-${sufixo}.png`), { folga: 26 });
+    await recortar(p, path.join(TEMP, `importar-d-${sufixo}.png`));
 
-    await p.goto(`${BASE}/patrimonio/ativos`, { waitUntil: "networkidle" });
-    const carteira = await ancorar(p, "Rentabilidade da carteira", 44);
-    await recortar(p, carteira, path.join(TEMP, `carteira-d-${sufixo}.png`), { folga: 30 });
+    await p.goto(`${BASE}/patrimonio`, { waitUntil: "networkidle" });
+    await p.waitForTimeout(700);
+    await recortar(p, path.join(TEMP, `carteira-d-${sufixo}.png`));
 
     await p.goto(`${BASE}/relatorios`, { waitUntil: "networkidle" });
-    const grafico = await ancorar(p, "Evolução mensal", 44);
-    await recortar(p, grafico, path.join(TEMP, `analise-d-${sufixo}.png`), { folga: 30 });
+    await p.waitForTimeout(700);
+    await recortar(p, path.join(TEMP, `analise-d-${sufixo}.png`));
 
     await ctx.close();
   }
@@ -166,12 +166,12 @@ for (const { tema, sufixo } of TEMAS) {
     await ancorar(p, "COMPRA 4471 CONTINENTE", 150);
     await p.screenshot({ path: path.join(TEMP, `importar-m-${sufixo}.png`) });
 
-    await p.goto(`${BASE}/patrimonio/ativos`, { waitUntil: "networkidle" });
-    await ancorar(p, "Rentabilidade da carteira", 120);
+    await p.goto(`${BASE}/patrimonio`, { waitUntil: "networkidle" });
+    await ancorar(p, "Património líquido", 110);
     await p.screenshot({ path: path.join(TEMP, `carteira-m-${sufixo}.png`) });
 
     await p.goto(`${BASE}/relatorios`, { waitUntil: "networkidle" });
-    await ancorar(p, "Evolução mensal", 120);
+    await ancorar(p, "Total nos últimos", 110);
     await p.screenshot({ path: path.join(TEMP, `analise-m-${sufixo}.png`) });
 
     await ctx.close();

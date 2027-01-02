@@ -6,6 +6,7 @@
  * PURAS: dado o último import de cada banco e a periodicidade escolhida, dizem
  * quando é o próximo, se está atrasado e qual a primeira data a considerar.
  */
+import { quantos } from "@/lib/texto";
 
 export type ImportFrequency = "weekly" | "monthly" | "quarterly";
 
@@ -120,7 +121,7 @@ export function reminderStatus(input: ReminderInput, today: string): ReminderSta
       overdueDays: 0,
       state: "due",
       fromDate,
-      message: diff === 0 ? `${name}: importar hoje.` : `${name}: importar em ${diff} dia(s).`,
+      message: diff === 0 ? `${name}: importar hoje.` : `${name}: importar em ${quantos(diff, "dia")}.`,
     };
   }
 

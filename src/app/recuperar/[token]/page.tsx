@@ -1,4 +1,5 @@
-import { LegalLayout } from "@/components/LegalLayout";
+import Link from "next/link";
+import { PaginaSimples } from "@/components/PaginaSimples";
 import { NewPasswordForm } from "@/components/NewPasswordForm";
 
 // `noindex`: cada URL destas carrega um token de uso único — não é para
@@ -10,12 +11,18 @@ export const metadata = {
 
 export default function NovaPalavraChavePage({ params }: { params: { token: string } }) {
   return (
-    <LegalLayout
-      title="Nova palavra-chave"
-      updated="5 de agosto de 2026"
-      intro="Escolhe uma palavra-chave nova. Esta ligação só serve uma vez."
+    <PaginaSimples
+      titulo="Nova palavra-chave"
+      frase="Escolhe a palavra-chave com que vais entrar a partir de agora."
     >
       <NewPasswordForm token={params.token} />
-    </LegalLayout>
+      <p className="mt-5 text-sm leading-relaxed text-fg-muted">
+        A ligação do email só serve uma vez. Se já a usaste ou expirou,{" "}
+        <Link href="/recuperar" className="text-marca-tinta underline-offset-4 hover:underline">
+          pede outra
+        </Link>
+        .
+      </p>
+    </PaginaSimples>
   );
 }

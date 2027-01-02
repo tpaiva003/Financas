@@ -1,10 +1,13 @@
-import Link from "next/link";
 import { getSpaceContext } from "@/lib/space";
 import { getRepository } from "@/lib/data";
-import { ticketAberto, type TicketStatus } from "@/lib/domain";
+import { quantos } from "@/lib/texto";
+import { separarPedidos } from "@/lib/pedidos-por-responder";
 import { EstadoChip } from "@/components/EstadoChip";
 import { AtualizaSozinho } from "@/components/AtualizaSozinho";
+import { ListaDePedidos } from "@/components/ListaDePedidos";
 import { NovoPedido } from "@/components/NovoPedido";
+import { Cabecalho } from "@/components/ui/Cabecalho";
+import { Vazio } from "@/components/ui/Vazio";
 
 export const metadata = { title: "Ajuda · Rachar" };
 export const dynamic = "force-dynamic";
@@ -20,86 +23,44 @@ export const dynamic = "force-dynamic";
 export default async function AjudaPage() {
   const ctx = await getSpaceContext();
   const pedidos = await getRepository().listTicketsDoUtilizador(ctx.user.id).catch(() => null);
+  const { porResponder, aEspera, terminados } = separarPedidos(pedidos ?? [], "pessoa");
 
-  const abertos = (pedidos ?? []).filter((p) => ticketAberto(p.status));
-  const arrumados = (pedidos ?? []).filter((p) => !ticketAberto(p.status));
+  const frase =
+    porResponder.length > 0
+      ? `${quantos(porResponder.length, "pedido espera", "pedidos esperam")} por uma resposta tua.`
+      : aEspera.length > 0
+        ? `${quantos(aEspera.length, "pedido")} em andamento. A resposta aparece aqui.`
+        : "Algo não bate certo, ou falta alguma coisa? Escreve, e a resposta aparece aqui.";
+
+  const chip = (s: Parameters<typeof EstadoChip>[0]["status"]) => <EstadoChip status={s} />;
 
   return (
-    <div className="space-y-8">
+    <div className="max-w-3xl space-y-6">
       {/* O estado muda do outro lado, e quem está à espera não tem de
           recarregar para o saber. */}
       <AtualizaSozinho segundos={30} />
 
-      <div>
-        <p className="eyebrow">Ajuda</p>
-        <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">
-          Fala connosco
-        </h1>
-        <p className="mt-1 max-w-prose text-sm text-fg-muted">
-          Alguma coisa não bate certo, falta-te uma funcionalidade, ou um número
-          parece errado? Escreve. Vês aqui o estado e a resposta, sem teres de
-          ir ao email.
-        </p>
-      </div>
-
-      <NovoPedido />
+      <Cabecalho titulo="Ajuda" frase={frase} acoes={<NovoPedido />} />
 
       {pedidos === null ? (
-        <p role="alert" className="card p-6 text-sm text-fg-muted">
-          Não consegui ler os teus pedidos. Falta correr a migração dos pedidos
-          de ajuda. Não é que não tenhas nenhum: é que ainda não sei.
+        <p role="alert" className="card p-5 text-sm text-fg-muted">
+          Não consegui ler os teus pedidos. Não quer dizer que não tenhas nenhum. Tenta outra vez
+          daqui a pouco.
         </p>
       ) : pedidos.length === 0 ? (
-        <p className="card p-8 text-center text-sm text-fg-muted">
-          Ainda não abriste nenhum pedido.
-        </p>
+        <Vazio icone="ajuda" titulo="Ainda não fizeste nenhum pedido">
+          <p>
+            Serve para um número que parece errado, um ficheiro que não entrou, uma dúvida ou uma
+            ideia. Os pedidos ficam nesta página, com o estado e a conversa.
+          </p>
+        </Vazio>
       ) : (
         <>
-          <Lista titulo="Em aberto" pedidos={abertos} vazio="Nenhum pedido em aberto." />
-          {arrumados.length > 0 ? (
-            <Lista titulo="Arrumados" pedidos={arrumados} vazio="" />
-          ) : null}
+          <ListaDePedidos titulo="À espera de ti" base="/ajuda" pedidos={porResponder} estado={chip} />
+          <ListaDePedidos titulo="Em andamento" base="/ajuda" pedidos={aEspera} estado={chip} />
+          <ListaDePedidos titulo="Terminados" base="/ajuda" pedidos={terminados} estado={chip} />
         </>
       )}
     </div>
-  );
-}
-
-function Lista({
-  titulo,
-  pedidos,
-  vazio,
-}: {
-  titulo: string;
-  pedidos: { id: string; subject: string; status: TicketStatus; updatedAt: string }[];
-  vazio: string;
-}) {
-  if (pedidos.length === 0 && !vazio) return null;
-  return (
-    <section>
-      <h2 className="eyebrow mb-3">{titulo}</h2>
-      {pedidos.length === 0 ? (
-        <p className="card p-6 text-center text-sm text-fg-muted">{vazio}</p>
-      ) : (
-        <ul className="card divide-y divide-hair2 p-0">
-          {pedidos.map((p) => (
-            <li key={p.id}>
-              <Link
-                href={`/ajuda/${p.id}`}
-                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-panel2/40"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-fg">{p.subject}</span>
-                  <span className="mt-0.5 block font-mono text-[11px] text-fg-faint">
-                    {new Date(p.updatedAt).toLocaleDateString("pt-PT")}
-                  </span>
-                </span>
-                <EstadoChip status={p.status} />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
   );
 }

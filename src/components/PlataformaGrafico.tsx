@@ -47,25 +47,25 @@ const METRICAS: readonly Metrica[] = [
     id: "registos",
     label: "Registos",
     valor: (m) => m.registosNovos,
-    nota: "Tudo o que entrou na app nesse mês: despesas, ativos, movimentos, rendimentos. É a medida de uso a sério.",
+    nota: "Tudo o que entrou na app em cada mês: despesas, ativos, movimentos, rendimentos.",
   },
   {
     id: "contas",
     label: "Contas novas",
     valor: (m) => m.contasNovas,
-    nota: "Quantas contas se registaram nesse mês.",
+    nota: "Contas criadas em cada mês.",
   },
   {
     id: "ambientes",
     label: "Ambientes novos",
     valor: (m) => m.ambientesNovos,
-    nota: "Quantos ambientes nasceram nesse mês. Uma conta pode ter mais do que um.",
+    nota: "Ambientes criados em cada mês. Uma conta pode ter mais do que um.",
   },
   {
     id: "ativos",
     label: "Ambientes ativos",
     valor: (m) => m.ambientesAtivos,
-    nota: "Quantos ambientes registaram pelo menos uma coisa nesse mês. É o número que distingue uso de inscrições.",
+    nota: "Ambientes que registaram pelo menos uma coisa em cada mês.",
   },
 ];
 
@@ -73,7 +73,7 @@ function mesLabel(ym: string): string {
   return new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("pt-PT", {
     month: "short",
     timeZone: "UTC",
-  });
+  }).replace(".", "");
 }
 
 export function PlataformaGrafico({ meses }: { meses: MesDaPlataforma[] }) {
@@ -86,26 +86,26 @@ export function PlataformaGrafico({ meses }: { meses: MesDaPlataforma[] }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-1.5">
+      <div className="scroll-x flex gap-1" role="group" aria-label="O que o gráfico mostra">
         {METRICAS.map((m) => (
           <button
             key={m.id}
             type="button"
             onClick={() => setEscolhida(m.id)}
             aria-pressed={m.id === metrica.id}
-            className={`rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
-              m.id === metrica.id
-                ? "border-fg/30 bg-panel2 text-fg"
-                : "border-hair text-fg-faint hover:text-fg-muted"
-            }`}
+            className={`pastilha min-h-[2.5rem] ${m.id === metrica.id ? "pastilha-ativa" : ""}`}
           >
             {m.label}
           </button>
         ))}
       </div>
 
-      <p className="font-mono text-[11px] tnum text-fg-faint">
-        Máximo {maximo} · {total} ao todo nestes {meses.length} meses
+      <p className="text-[0.8125rem] text-fg-muted">
+        {metrica.nota}
+        {/* Somar ambientes ativos contava o mesmo ambiente uma vez por mês. */}
+        {metrica.id === "ativos"
+          ? null
+          : ` ${total.toLocaleString("pt-PT")} ao todo em ${meses.length} meses.`}
       </p>
 
       {/*
@@ -113,23 +113,31 @@ export function PlataformaGrafico({ meses }: { meses: MesDaPlataforma[] }) {
         `<li>` fica com a altura do contentor, e é sobre ela que a percentagem da
         barra se calcula. Com `items-end` o item encolhia e a barra dava zero.
       */}
-      <ul className="flex gap-1.5" style={{ height: "8rem" }}>
+      <ul className="flex gap-1 sm:gap-1.5" style={{ height: "8rem" }}>
         {meses.map((m) => {
           const v = metrica.valor(m);
           return (
-            <li key={m.mes} className="flex flex-1 flex-col justify-end gap-1">
+            <li key={m.mes} className="flex min-w-0 flex-1 flex-col justify-end gap-1">
               {/* O valor por cima da barra. Ver o cabeçalho: é isto que faz um
                   desenho colapsado denunciar-se em vez de passar por "não há
                   dados". Um zero fica apagado para não competir com o resto. */}
               <span
-                className={`block text-center font-mono text-[10px] tnum ${
-                  v > 0 ? "text-fg-muted" : "text-fg-faint/50"
+                className={`flex justify-center whitespace-nowrap text-xs tracking-tight tnum ${
+                  v > 0 ? "text-fg-muted" : "text-fg-faint"
                 }`}
               >
-                {v}
+                {v < 1000 ? (
+                  v
+                ) : (
+                  // Quatro algarismos não cabem numa barra de telemóvel.
+                  <>
+                    <span className="sm:hidden">{(v / 1000).toLocaleString("pt-PT", { maximumFractionDigits: 1 })}k</span>
+                    <span className="hidden sm:inline">{v.toLocaleString("pt-PT")}</span>
+                  </>
+                )}
               </span>
               <span
-                className={`block rounded-t ${v > 0 ? "bg-fg/70" : "bg-hair"}`}
+                className={`block rounded-t ${v > 0 ? "bg-marca" : "bg-hair"}`}
                 style={{ height: `${v > 0 ? Math.max(4, Math.round((v / maximo) * 100)) : 2}%` }}
                 title={`${m.mes}: ${m.registosNovos} registos, ${m.ambientesAtivos} ambientes ativos, +${m.contasNovas} contas, +${m.ambientesNovos} ambientes`}
               />
@@ -138,18 +146,17 @@ export function PlataformaGrafico({ meses }: { meses: MesDaPlataforma[] }) {
         })}
       </ul>
 
-      <ul className="flex gap-1.5">
+      <ul className="flex gap-1 sm:gap-1.5">
         {meses.map((m) => (
           <li
             key={m.mes}
-            className="flex-1 truncate text-center font-mono text-[10px] text-fg-faint"
+            className="flex min-w-0 flex-1 justify-center whitespace-nowrap text-xs tracking-tight text-fg-muted"
           >
             {mesLabel(m.mes)}
           </li>
         ))}
       </ul>
 
-      <p className="text-xs leading-snug text-fg-faint">{metrica.nota}</p>
     </div>
   );
 }

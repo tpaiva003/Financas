@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LegalLayout } from "@/components/LegalLayout";
+import { PaginaSimples } from "@/components/PaginaSimples";
 import { AcceptInviteForm } from "@/components/AcceptInviteForm";
 import { getRepository } from "@/lib/data";
 import { hashToken } from "@/lib/tokens";
@@ -25,16 +25,16 @@ export default async function ConvitePage({ params }: { params: { token: string 
 
   if (!convite) {
     return (
-      <LegalLayout
-        title="Convite"
-        updated="18 de agosto de 2026"
-        intro="Esta ligação já foi usada, foi cancelada ou expirou."
+      <PaginaSimples
+        titulo="Este convite já não serve"
+        frase="A ligação já foi usada, foi cancelada ou expirou. Os convites valem sete dias e servem uma vez só."
       >
-        <p className="text-sm text-fg-muted">
-          Os convites valem sete dias e servem uma vez só. Pede um novo a quem te
-          convidou, ou, se já aceitaste, <Link href="/login" className="underline">entra aqui</Link>.
+        <p className="text-[0.9375rem] leading-relaxed text-fg-muted">
+          Se ainda não aceitaste, pede um convite novo a quem te convidou. Se já
+          aceitaste, a tua conta está criada e só falta entrar.
         </p>
-      </LegalLayout>
+        <Link href="/login" className="btn-primary mt-6 w-full sm:w-auto">Entrar</Link>
+      </PaginaSimples>
     );
   }
 
@@ -45,18 +45,33 @@ export default async function ConvitePage({ params }: { params: { token: string 
   const memberName = members.find((m) => m.id === convite.memberId)?.name ?? "";
 
   return (
-    <LegalLayout
-      title="Foste convidado"
-      updated="18 de agosto de 2026"
-      intro={`Convidaram-te para submeter despesas no ambiente «${space?.name ?? "?"}». Vais entrar com o email ${convite.email}.`}
+    <PaginaSimples
+      titulo="Tens um convite"
+      frase="Para submeter despesas neste ambiente. Escolhe uma palavra-chave e a tua conta fica criada."
     >
-      <p className="mb-4 text-sm text-fg-muted">
-        {memberName ? `Ficas ligado ao participante «${memberName}». ` : ""}
-        As despesas que submeteres ficam pendentes até um membro pleno as aprovar.
-        Se não estavas à espera deste convite, fecha esta página: não é criada
-        conta nenhuma sem escolheres uma palavra-chave.
-      </p>
+      <dl className="mb-6 space-y-3 border-y border-hair2 py-4 text-sm">
+        <Linha nome="Ambiente" valor={space?.name ?? "Sem nome"} />
+        <Linha nome="Entras com" valor={convite.email} />
+        {memberName ? <Linha nome="Apareces como" valor={memberName} /> : null}
+      </dl>
       <AcceptInviteForm token={params.token} />
-    </LegalLayout>
+      <p className="mt-5 text-sm leading-relaxed text-fg-muted">
+        As despesas que submeteres só contam depois de alguém com acesso completo
+        ao ambiente as aprovar.
+      </p>
+      <p className="mt-2 text-sm leading-relaxed text-fg-muted">
+        Não estavas à espera disto? Fecha a página: sem palavra-chave não se cria
+        conta nenhuma.
+      </p>
+    </PaginaSimples>
+  );
+}
+
+function Linha({ nome, valor }: { nome: string; valor: string }) {
+  return (
+    <div className="flex flex-wrap justify-between gap-x-4">
+      <dt className="text-fg-muted">{nome}</dt>
+      <dd className="min-w-0 break-words font-medium text-fg">{valor}</dd>
+    </div>
   );
 }

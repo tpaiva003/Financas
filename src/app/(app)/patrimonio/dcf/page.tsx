@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSpaceContext } from "@/lib/space";
 import { getRepository } from "@/lib/data";
+import { Cabecalho } from "@/components/ui/Cabecalho";
 import { DcfCalculadora, type VindoDoFunil } from "@/components/DcfCalculadora";
 
 export const metadata = { title: "Avaliação · Rachar" };
@@ -48,6 +48,7 @@ export default async function Page({
 
   const doFunil: VindoDoFunil = {
     id: guardada?.id ?? null,
+    etapa: guardada?.stage ?? null,
     nome: guardada?.name ?? "",
     simbolo: guardada?.symbol ?? "",
     notas: guardada?.notes ?? "",
@@ -74,30 +75,10 @@ export default async function Page({
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="eyebrow">Património</p>
-        <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">Avaliação</h1>
-        <p className="mt-1 max-w-prose text-sm text-fg-muted">
-          Quanto vale uma empresa pelos fluxos de caixa que gera. Enquanto mexes,
-          nada sai do teu browser; no fim podes guardar o estudo no{" "}
-          <Link href="/patrimonio/avaliacoes" className="underline underline-offset-2 hover:text-fg">
-            funil
-          </Link>
-          , com os pressupostos que o produziram.
-        </p>
-      </div>
-
-      {/*
-        O aviso vai em cima e não em baixo. Um DCF sai com ar de facto e é quase
-        todo suposição; quem chega aqui tem de o saber antes de ver um número,
-        não depois de já ter acreditado nele.
-      */}
-      <p className="rounded-xl border border-hair bg-panel2/40 px-4 py-3 text-xs leading-snug text-fg-muted">
-        Isto não é aconselhamento financeiro e não substitui ler o relatório da
-        empresa. O resultado depende inteiramente do que escreveres: mudar a
-        taxa de desconto em um ponto percentual muda o valor por ação em dezenas
-        de por cento. É por isso que aparece um intervalo e não um número.
-      </p>
+      <Cabecalho
+        titulo="Avaliação"
+        frase="Descobre quanto vale uma ação, pelo dinheiro que a empresa gera, e se hoje está cara ou barata."
+      />
 
       {/*
         Quando isto é uma reavaliação, diz-se de quando são os números que estão
@@ -105,13 +86,12 @@ export default async function Page({
         agora — e os pressupostos de há seis meses passavam por actuais.
       */}
       {guardada?.valuedAt ? (
-        <p className="rounded-xl border border-hair bg-panel2/40 px-4 py-3 text-xs leading-snug text-fg-muted">
+        <p className="text-sm leading-relaxed text-fg-muted">
           Os campos estão como os deixaste no estudo de{" "}
           <strong className="font-medium text-fg">
             {new Date(`${guardada.valuedAt}T00:00:00Z`).toLocaleDateString("pt-PT")}
           </strong>
-          . Muda o que mudou e guarda outra vez: o estudo antigo fica lá, com a
-          data dele.
+          . Ao guardar, os números novos ficam no lugar destes.
         </p>
       ) : null}
 

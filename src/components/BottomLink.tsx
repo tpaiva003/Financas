@@ -38,20 +38,21 @@ export function BottomLink({
       // Com os loading.tsx no sítio certo, o toque responde na mesma.
       prefetch={false}
       aria-current={active ? "page" : undefined}
-      className={`relative flex flex-1 flex-col items-center gap-1 py-2.5 transition-colors duration-200 ${
-        active ? "text-fg" : "text-fg-muted hover:text-fg"
+      className={`relative flex min-w-0 flex-1 flex-col items-center gap-0.5 pb-1.5 pt-2 transition-colors duration-200 ${
+        active ? "text-marca-tinta" : "text-fg-muted hover:text-fg"
       }`}
     >
-      {/* Um ponto, não um sublinhado: mais uma linha aqui era o oposto do que
-          se quer, e o ponto lê-se à mesma de relance. */}
+      {/* O ativo leva cor e fundo no ícone: um sinal de forma além do de cor,
+          para quem não distingue bem os tons. */}
       <span
         aria-hidden
-        className={`absolute top-0.5 h-1 w-1 rounded-full bg-fg transition-opacity duration-200 ${
-          active ? "opacity-100" : "opacity-0"
+        className={`grid h-[min(1.75rem,28px)] w-[min(3rem,13vw)] place-items-center rounded-full transition-colors duration-200 ${
+          active ? "bg-marca/20" : ""
         }`}
-      />
-      <span aria-hidden>{icon}</span>
-      <span className="font-mono text-[10px] uppercase tracking-[0.1em]">{label}</span>
+      >
+        {icon}
+      </span>
+      <span className={`text-[min(0.6875rem,3.1vw)] ${active ? "font-medium" : ""}`}>{label}</span>
     </Link>
   );
 }

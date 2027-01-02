@@ -34,15 +34,15 @@ export default function GlobalError({
         <main style={{ maxWidth: "28rem" }}>
           <h1 style={{ fontSize: "1.5rem", margin: 0 }}>A app não conseguiu arrancar</h1>
           <p style={{ marginTop: "0.75rem", lineHeight: 1.6, color: "#a3a29c" }}>
-            Os teus dados estão a salvo. Se voltar a acontecer, tenta daqui a
-            pouco.
+            A falha foi nossa. O que já estava guardado continua guardado. Tenta
+            outra vez e, se não der, volta daqui a pouco.
           </p>
           <button
             type="button"
             onClick={reset}
             style={{
               marginTop: "1.5rem",
-              padding: "0.6rem 1.1rem",
+              padding: "0.75rem 1.25rem",
               borderRadius: "999px",
               border: "none",
               background: "#f5f4f0",
@@ -53,8 +53,13 @@ export default function GlobalError({
           >
             Tentar outra vez
           </button>
+          {/* Um `<a>` e não um `Link`: é o recomeço completo que se quer aqui. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/" style={{ marginLeft: "1rem", color: "#f5f4f0", fontSize: "0.875rem" }}>
+            Ir para a página inicial
+          </a>
           {error.digest ? (
-            <p style={{ marginTop: "1.5rem", fontSize: "0.7rem", color: "#6b6a65" }}>
+            <p style={{ marginTop: "1.5rem", fontSize: "0.8125rem", color: "#a3a29c" }}>
               Referência: {error.digest}
             </p>
           ) : null}

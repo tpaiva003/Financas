@@ -1,12 +1,12 @@
 /**
  * Os ajudantes que as Server Actions partilham.
  *
- * **Vivem fora do `actions.ts` por uma razão técnica e outra prática.** A
- * técnica: um ficheiro `"use server"` só pode exportar funções assíncronas, por
- * isso um ajudante síncrono partilhado não pode sair de lá — fica preso, e
- * qualquer ficheiro que se separe do `actions.ts` deixa de lhe chegar. A
- * prática: são funções puras sobre texto de formulário e mensagens de erro, sem
- * nada de servidor, e é aqui que se testam sem servidor nenhum à volta.
+ * **Vivem fora dos ficheiros de `actions/` por uma razão técnica e outra
+ * prática.** A técnica: um ficheiro `"use server"` só pode exportar funções
+ * assíncronas, por isso um ajudante síncrono que lá nascesse ficava preso, e as
+ * outras áreas não lhe chegavam. A prática: são funções puras sobre texto de
+ * formulário e mensagens de erro, sem nada de servidor, e é aqui que se testam
+ * sem servidor nenhum à volta.
  */
 
 import { toCents } from "@/lib/domain";
@@ -46,6 +46,23 @@ export function normalizeAmount(v: unknown): unknown {
 }
 
 /**
+ * O mesmo, para um campo que é **dinheiro**: aqui "1.500" são mil e quinhentos.
+ *
+ * Ninguém escreve euros com três casas decimais, por isso um ponto seguido de
+ * três algarismos só pode ser de milhares. Lido como decimal, dava 1,50 €: mil
+ * vezes menos e com ar de valor normal.
+ *
+ * **Não serve para quantidades, taxas, câmbios nem preços por unidade.** Aí
+ * "1.085" é mesmo um e oitenta e cinco milésimas, e esses usam `normalizeAmount`.
+ */
+export function normalizeMoney(v: unknown): unknown {
+  if (typeof v !== "string") return v;
+  const s = v.trim().replace(/\s/g, "");
+  // "0.500" fica de fora: um grupo de milhares não começa por zero.
+  return /^[-+]?[1-9]\d{0,2}(\.\d{3})+$/.test(s) ? s.replace(/\./g, "") : normalizeAmount(v);
+}
+
+/**
  * Um valor em cêntimos a partir do que veio no formulário.
  *
  * `null` quando o campo está vazio — que é diferente de inválido — e `NaN`
@@ -53,7 +70,7 @@ export function normalizeAmount(v: unknown): unknown {
  * os dois: um campo vazio pode ser opcional, um campo com lixo nunca é.
  */
 export function parseAmountCents(raw: unknown): number | null {
-  const s = String(normalizeAmount(String(raw ?? "")) ?? "").trim();
+  const s = String(normalizeMoney(String(raw ?? "")) ?? "").trim();
   if (!s) return null;
   const n = Number(s);
   if (!Number.isFinite(n) || n <= 0) return NaN as unknown as number; // sinaliza inválido

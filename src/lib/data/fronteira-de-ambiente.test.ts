@@ -48,6 +48,7 @@ const DE_INQUILINO = [
   "income",
   "member_invites",
   "members",
+  "merchant_aliases",
   "net_worth_snapshots",
   "recurring_templates",
   "settlements",

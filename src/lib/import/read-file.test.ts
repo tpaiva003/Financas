@@ -12,9 +12,14 @@
  * isto é público.
  */
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
-import { readUploadToGrid } from "./read-file";
+import {
+  comPrototiposGuardados,
+  FicheiroRecusado,
+  MAX_IMPORT_ROWS,
+  readUploadToGrid,
+} from "./read-file";
 import { detectTradeMapping, rowsToTrades } from "./trades";
 
 /** Um .xlsx de uma coluna só, com o formato de número indicado. */
@@ -106,4 +111,98 @@ describe("uma venda da corretora continua uma venda", () => {
     expect(movimentos[0]!.currency).toBe("USD");
     expect(movimentos[0]!.fxRate).toBeCloseTo(1.1298, 4);
   });
+});
+
+describe("um ficheiro não mexe nos objetos de base do JavaScript", () => {
+  const antes = {
+    objeto: Reflect.ownKeys(Object.prototype),
+    construtor: Reflect.ownKeys(Object),
+    metodo: Reflect.ownKeys(Object.prototype.toString),
+    lista: Reflect.ownKeys(Array.prototype),
+  };
+  const agora = () => ({
+    objeto: Reflect.ownKeys(Object.prototype),
+    construtor: Reflect.ownKeys(Object),
+    metodo: Reflect.ownKeys(Object.prototype.toString),
+    lista: Reflect.ownKeys(Array.prototype),
+  });
+
+  // Uma falha aqui não pode estragar os testes que vêm a seguir.
+  afterEach(() => {
+    for (const o of [Object.prototype, Object, Object.prototype.toString, Array.prototype]) {
+      Reflect.deleteProperty(o, "marca");
+    }
+  });
+
+  // A biblioteca é substituída a meio da leitura por uma que mexe num objeto de
+  // base: o que se testa é a proteção à volta dela, seja qual for o ficheiro.
+  for (const [nome, alvo] of [
+    ["Object.prototype", Object.prototype],
+    ["Object", Object],
+    ["toString", Object.prototype.toString],
+  ] as const) {
+    it(`a leitura de Excel recusa e repõe tudo (${nome})`, async () => {
+      const espia = vi.spyOn(XLSX.utils, "sheet_to_json").mockImplementation(() => {
+        Object.assign(alvo, { marca: 1 });
+        return [];
+      });
+      try {
+        await expect(readUploadToGrid(folhaComFormato(1))).rejects.toThrow(FicheiroRecusado);
+      } finally {
+        espia.mockRestore();
+      }
+      expect(agora()).toEqual(antes);
+    });
+  }
+
+  it("repõe também quando a leitura rebenta, e o motivo é o da recusa", () => {
+    const original = Array.prototype.at;
+    expect(() =>
+      comPrototiposGuardados(() => {
+        Object.assign(Object.prototype, { marca: 1 });
+        Object.assign(Array.prototype, { marca: 1, at: () => "trocado" });
+        throw new Error("a biblioteca rebentou");
+      }),
+    ).toThrow(FicheiroRecusado);
+    expect(agora()).toEqual(antes);
+    expect(Array.prototype.at).toBe(original);
+  });
+
+  it("um erro normal passa como veio", () => {
+    expect(() =>
+      comPrototiposGuardados(() => {
+        throw new Error("ficheiro estragado");
+      }),
+    ).toThrow("ficheiro estragado");
+  });
+});
+
+describe("uma folha grande demais é recusada, nunca cortada", () => {
+  /** Uma folha com `linhas` seguidas e, se pedido, mais uma perdida lá em baixo. */
+  function folha(linhas: number, perdida?: number, tipo: XLSX.BookType = "xlsx"): File {
+    const ws = XLSX.utils.aoa_to_sheet(Array.from({ length: linhas }, (_, i) => [i + 1]));
+    if (perdida) XLSX.utils.sheet_add_aoa(ws, [["fim"]], { origin: `A${perdida}` });
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Folha1");
+    const buf: Buffer = XLSX.write(wb, { type: "buffer", bookType: tipo });
+    return new File([new Uint8Array(buf)], `grande.${tipo}`);
+  }
+
+  it("no limite exato lê-se inteira", async () => {
+    const grid = await readUploadToGrid(folha(MAX_IMPORT_ROWS));
+    expect(grid).toHaveLength(MAX_IMPORT_ROWS);
+    expect(grid.at(-1)).toEqual([String(MAX_IMPORT_ROWS)]);
+  });
+
+  it("uma linha a mais recusa e diz quantas são", async () => {
+    const lida = readUploadToGrid(folha(MAX_IMPORT_ROWS + 1));
+    await expect(lida).rejects.toThrow(FicheiroRecusado);
+    await expect(lida).rejects.toThrow(/50 001.*50 000/);
+  });
+
+  for (const tipo of ["xlsx", "biff8", "ods"] as const) {
+    it(`uma linha perdida muito abaixo do limite também conta (${tipo})`, async () => {
+      await expect(readUploadToGrid(folha(3, 60_000, tipo))).rejects.toThrow(FicheiroRecusado);
+    });
+  }
 });

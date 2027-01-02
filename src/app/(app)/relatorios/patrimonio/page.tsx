@@ -1,6 +1,6 @@
 import { AnalisePatrimonioContent } from "@/components/AnalisePatrimonioContent";
 
-export const metadata = { title: "Análise do património · Rachar" };
+export const metadata = { title: "Carteira · Rachar" };
 export const dynamic = "force-dynamic";
 /**
  * Esta página hospeda o botão que vai buscar os setores, e esse vai à rede uma

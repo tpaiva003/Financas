@@ -1,7 +1,8 @@
 "use client";
 
 import { useFormState, useFormStatus } from "react-dom";
-import { createSettlementAction, type ActionState } from "@/app/(app)/actions";
+import { createSettlementAction } from "@/app/(app)/actions/acertos";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 
 interface MemberOpt {
   id: string;
@@ -10,6 +11,11 @@ interface MemberOpt {
 
 const initial: ActionState = {};
 
+/**
+ * O acerto escrito à mão: outro valor, outras pessoas, outra data.
+ *
+ * O caso normal não passa por aqui, passa pelo `RegistarPagamento`.
+ */
 export function SettlementForm({
   members,
   today,
@@ -17,19 +23,20 @@ export function SettlementForm({
 }: {
   members: MemberOpt[];
   today: string;
+  /** O valor vem escrito com vírgula, como a pessoa o escreveria. */
   suggested: { fromUserId: string; toUserId: string; amount: string } | null;
 }) {
   const [state, formAction] = useFormState(createSettlementAction, initial);
 
   return (
-    <form action={formAction} className="mt-2 space-y-4">
+    <form action={formAction} className="space-y-4">
       {state.error ? (
         <p role="alert" className="rounded-xl border border-debt/30 bg-debt/10 px-4 py-3 text-sm text-debt">
           {state.error}
         </p>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-4 min-[360px]:grid-cols-2">
         <div>
           <label className="label" htmlFor="fromUserId">Quem paga</label>
           <select id="fromUserId" name="fromUserId" className="select" defaultValue={suggested?.fromUserId ?? members[0]?.id}>
@@ -48,10 +55,10 @@ export function SettlementForm({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-4 min-[360px]:grid-cols-2">
         <div>
           <label className="label" htmlFor="amount">Valor (€)</label>
-          <input id="amount" name="amount" type="text" inputMode="decimal" required defaultValue={suggested?.amount ?? ""} placeholder="0,00" className="input tnum" />
+          <input id="amount" autoComplete="off" name="amount" type="text" inputMode="decimal" required defaultValue={suggested?.amount ?? ""} placeholder="0,00" className="input tnum" />
         </div>
         <div>
           <label className="label" htmlFor="date">Data</label>
@@ -73,7 +80,7 @@ function SubmitButton() {
   const { pending } = useFormStatus();
   return (
     <button type="submit" disabled={pending} className="btn-primary w-full">
-      {pending ? "A registar…" : "Registar acerto"}
+      {pending ? "A registar…" : "Registar pagamento"}
     </button>
   );
 }

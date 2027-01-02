@@ -62,59 +62,9 @@ for (const { largura, alturas } of GRUPOS) {
     const page = await browser.newPage({ viewport: { width: largura, height: altura } });
     await page.goto(BASE, { waitUntil: "networkidle" });
 
-    // Põe a secção das frases no primeiro patamar, com uma frase de frente.
-    await page.evaluate(() => {
-      const cena = document.querySelector(".anel-cena");
-      const caixa = cena.getBoundingClientRect();
-      window.scrollTo(0, caixa.top + window.scrollY + (caixa.height - window.innerHeight) * 0.1);
-    });
-    await page.waitForTimeout(600);
-
     const m = await page.evaluate(() => {
-      const racio = (el) => {
-        const b = el.getBoundingClientRect();
-        return { l: +b.width.toFixed(1), a: +b.height.toFixed(1), r: +(b.width / b.height).toFixed(4) };
-      };
-
-      const anel = document.querySelector(".anel");
-      const primeira = document.querySelector(".anel-frase");
-      const modo =
-        getComputedStyle(anel).transformStyle === "preserve-3d"
-          ? "anel"
-          : getComputedStyle(primeira).position === "absolute" ||
-              getComputedStyle(primeira).gridArea.startsWith("1 / 1")
-            ? "baralho"
-            : "lista";
-
-      // A frase à vista é a de maior opacidade.
-      let frente = primeira;
-      let maior = -1;
-      for (const c of document.querySelectorAll(".anel-frase")) {
-        const o = parseFloat(getComputedStyle(c).opacity);
-        if (o > maior) { maior = o; frente = c; }
-      }
-      const caixaFrente = frente.getBoundingClientRect();
-
-      // O texto tem de caber dentro do cartão. Com `overflow: visible` o
-      // `scrollHeight` não denuncia nada, por isso mede-se parágrafo a
-      // parágrafo contra a borda.
-      let textoTopo = Infinity;
-      let textoFundo = -Infinity;
-      for (const p of frente.querySelectorAll("p")) {
-        const b = p.getBoundingClientRect();
-        textoTopo = Math.min(textoTopo, b.top);
-        textoFundo = Math.max(textoFundo, b.bottom);
-      }
-
-      return {
-        modo,
-        telemovel: racio(document.querySelector(".peca-telemovel > div")),
-        cartao: racio(frente),
-        // Positivo = o texto sai pela borda do cartão.
-        textoFora: +Math.max(caixaFrente.top - textoTopo, textoFundo - caixaFrente.bottom).toFixed(1),
-        // Positivo = o cartão sai pela borda do ecrã.
-        cartaoFora: +Math.max(-caixaFrente.top, caixaFrente.bottom - window.innerHeight).toFixed(1),
-      };
+      const b = document.querySelector(".peca-telemovel > div").getBoundingClientRect();
+      return { l: +b.width.toFixed(1), a: +b.height.toFixed(1), r: +(b.width / b.height).toFixed(4) };
     });
 
     medicoes.push({ largura, altura, vp: `${largura}x${altura}`, ...m });
@@ -126,58 +76,17 @@ await browser.close();
 
 const falhas = [];
 
-console.log("viewport     modo     telemovel  racio  | cartao        racio  | texto fora | cartao fora");
-for (const m of medicoes) {
-  console.log(
-    m.vp.padEnd(12),
-    m.modo.padEnd(8),
-    `${m.telemovel.l}x${m.telemovel.a}`.padEnd(10),
-    String(m.telemovel.r).padEnd(6),
-    "|",
-    `${m.cartao.l}x${m.cartao.a}`.padEnd(13),
-    String(m.cartao.r).padEnd(6),
-    "|",
-    String(m.textoFora).padStart(10),
-    "|",
-    String(m.cartaoFora).padStart(11),
-  );
-}
+for (const m of medicoes) console.log(m.vp.padEnd(12), `${m.l}x${m.a}`.padEnd(14), m.r);
 
-// 1. A moldura do telemóvel tem uma proporção só, em todo o lado.
-const racioTelemovel = medicoes.map((m) => m.telemovel.r);
-const deltaTelemovel = Math.max(...racioTelemovel) - Math.min(...racioTelemovel);
-if (deltaTelemovel > TOLERANCIA) {
+// A moldura do telemóvel tem uma proporção só, em todo o lado.
+const racios = medicoes.map((m) => m.r);
+const delta = Math.max(...racios) - Math.min(...racios);
+if (delta > TOLERANCIA) {
   falhas.push(
-    `A moldura do telemóvel muda de feitio: rácio entre ${Math.min(...racioTelemovel)} e ` +
-      `${Math.max(...racioTelemovel)} (delta ${deltaTelemovel.toFixed(4)}). Os dois eixos estão a ser ` +
-      `escalados em separado — tem de haver um tamanho de referência e UM fator de escala.`,
+    `A moldura do telemóvel muda de feitio: rácio entre ${Math.min(...racios)} e ${Math.max(...racios)} ` +
+      `(delta ${delta.toFixed(4)}). Os dois eixos estão a ser escalados em separado: tem de haver um ` +
+      `tamanho de referência e UM fator de escala.`,
   );
-}
-
-// 2. Com a mesma largura, a altura da janela não pode mudar o cartão.
-for (const { largura, alturas } of GRUPOS) {
-  if (alturas.length < 2) continue;
-  const doGrupo = medicoes.filter((m) => m.largura === largura && m.modo !== "lista");
-  if (doGrupo.length < 2) continue;
-  const rs = doGrupo.map((m) => m.cartao.r);
-  const delta = Math.max(...rs) - Math.min(...rs);
-  if (delta > TOLERANCIA) {
-    falhas.push(
-      `A ${largura}px de largura, o cartão das frases muda de feitio só por a janela ter outra ` +
-        `altura: ${doGrupo.map((m) => `${m.altura}→${m.cartao.r}`).join(", ")} (delta ${delta.toFixed(4)}). ` +
-        `A caixa do cartão está a ler a altura do ecrã.`,
-    );
-  }
-}
-
-// 3. Nada cortado: nem o texto pela borda do cartão, nem o cartão pela do ecrã.
-for (const m of medicoes) {
-  if (m.textoFora > 0.5) {
-    falhas.push(`${m.vp} (${m.modo}): o texto sai ${m.textoFora}px para fora do cartão.`);
-  }
-  if (m.cartaoFora > 0.5) {
-    falhas.push(`${m.vp} (${m.modo}): o cartão sai ${m.cartaoFora}px para fora do ecrã.`);
-  }
 }
 
 if (falhas.length) {

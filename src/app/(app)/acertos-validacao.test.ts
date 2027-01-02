@@ -55,7 +55,7 @@ function form(campos: Record<string, string>): FormData {
 
 describe("createSettlementAction", () => {
   it("recusa um pagador que não é participante do ambiente", async () => {
-    const { createSettlementAction } = await import("./actions");
+    const { createSettlementAction } = await import("./actions/acertos");
     const r = await createSettlementAction(
       {},
       form({
@@ -69,7 +69,7 @@ describe("createSettlementAction", () => {
   });
 
   it("recusa um recetor que não é participante do ambiente", async () => {
-    const { createSettlementAction } = await import("./actions");
+    const { createSettlementAction } = await import("./actions/acertos");
     const r = await createSettlementAction(
       {},
       form({
@@ -83,7 +83,7 @@ describe("createSettlementAction", () => {
   });
 
   it("aceita um acerto entre participantes verdadeiros", async () => {
-    const { createSettlementAction } = await import("./actions");
+    const { createSettlementAction } = await import("./actions/acertos");
     // O caminho feliz termina num redirect — que aqui é o sinal de sucesso.
     await expect(
       createSettlementAction(

@@ -23,7 +23,8 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useFormState, useFormStatus } from "react-dom";
-import { conversarAction, type ConversaState } from "@/app/(app)/actions";
+import { EVENTO_CONVERSA } from "./conversa-evento";
+import { conversarAction, type ConversaState } from "@/app/(app)/actions/conversa";
 
 const vazio: ConversaState = {};
 
@@ -73,10 +74,28 @@ export function ChatDock() {
   const [state, enviar] = useFormState(conversarAction, vazio);
   const pathname = usePathname();
   const campo = useRef<HTMLTextAreaElement>(null);
+  /** Quem abriu, para lhe devolver o foco ao fechar. */
+  const quemAbriu = useRef<HTMLElement | null>(null);
   const fundo = useRef<HTMLDivElement>(null);
 
   const mensagens = state.mensagens ?? [];
   const porResponder = mensagens.length > 0 && mensagens[mensagens.length - 1]!.role === "user";
+
+  /** Fecha e devolve o foco a quem abriu: o painel leva-o consigo ao sair. */
+  function fechar() {
+    setAberto(false);
+    quemAbriu.current?.focus();
+  }
+
+  // Os botões que a abrem estão no cabeçalho e na barra lateral.
+  useEffect(() => {
+    const alternar = () => {
+      quemAbriu.current = document.activeElement as HTMLElement | null;
+      setAberto((v) => !v);
+    };
+    window.addEventListener(EVENTO_CONVERSA, alternar);
+    return () => window.removeEventListener(EVENTO_CONVERSA, alternar);
+  }, []);
 
   // Limpar o campo e descer ao fim quando a conversa cresce.
   useEffect(() => {
@@ -87,8 +106,11 @@ export function ChatDock() {
   // Fechar com Escape é o que toda a gente tenta primeiro num painel destes.
   useEffect(() => {
     if (!aberto) return;
+    // Quem abre isto vai escrever. E sem o foco cá dentro, com teclado era
+    // preciso percorrer a página toda para chegar ao painel que se abriu.
+    campo.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setAberto(false);
+      if (e.key === "Escape") fechar();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -96,37 +118,17 @@ export function ChatDock() {
 
   return (
     <>
-      {/*
-        Por cima do botão de adicionar despesa, que já ocupa o canto. Dois
-        botões redondos empilhados, o de baixo é o que se usa mais vezes.
-      */}
-      <button
-        type="button"
-        onClick={() => setAberto((v) => !v)}
-        aria-expanded={aberto}
-        aria-controls="chat-dock"
-        className="fixed bottom-[10.5rem] right-5 z-30 flex h-12 w-12 items-center justify-center rounded-full border border-hair bg-panel text-fg shadow-glow transition hover:scale-105 active:scale-95 sm:bottom-[7rem]"
-        title="Perguntar sobre as tuas contas"
-      >
-        <span className="sr-only">Perguntar sobre as tuas contas</span>
-        {aberto ? <IconFechar /> : <IconIA />}
-        {/* Um ponto quando há conversa por ler e o painel está fechado. */}
-        {!aberto && mensagens.length > 0 ? (
-          <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-credit" aria-hidden />
-        ) : null}
-      </button>
-
       {aberto ? (
         <div
           id="chat-dock"
           role="dialog"
           aria-label="Perguntar sobre as tuas contas"
-          className="fixed inset-x-3 bottom-24 z-40 flex max-h-[70dvh] flex-col overflow-hidden rounded-2xl border border-hair bg-panel shadow-glow sm:inset-x-auto sm:right-5 sm:bottom-[7rem] sm:w-[26rem]"
+          className="fixed inset-x-3 bottom-24 z-40 flex max-h-[70dvh] flex-col overflow-hidden rounded-2xl border border-hair bg-panel shadow-glow sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-[26rem]"
         >
           <div className="flex items-start justify-between gap-3 border-b border-hair px-4 py-3">
             <div className="min-w-0">
               <p className="eyebrow">Pergunta o que quiseres</p>
-              <p className="mt-0.5 text-[11px] leading-snug text-fg-faint">
+              <p className="mt-0.5 text-[0.6875rem] leading-snug text-fg-faint">
                 Vê as tuas contas todas: despesas, saldos, património, dívidas,
                 em todos os ambientes a que tens acesso. Os números são os que a
                 app calculou; aqui só se explicam. A conversa não fica guardada.
@@ -134,7 +136,7 @@ export function ChatDock() {
             </div>
             <button
               type="button"
-              onClick={() => setAberto(false)}
+              onClick={fechar}
               className="btn-ghost shrink-0 px-2 text-xs"
             >
               Fechar
@@ -215,40 +217,5 @@ export function ChatDock() {
         </div>
       ) : null}
     </>
-  );
-}
-
-/**
- * O sinal de que ali está inteligência artificial.
- *
- * Era um balão de conversa, que é o sinal de "falar com alguém" — e ao lado do
- * botão de adicionar despesa lia-se como uma caixa de mensagens. O brilho de
- * quatro pontas é o que hoje se reconhece como IA sem legenda nenhuma, e as
- * duas estrelas desiguais são a forma habitual dele.
- *
- * Desenhado com o traço fino do resto da app e a herdar `currentColor`, para
- * funcionar nos dois temas sem saber qual está ativo. As pontas côncavas são
- * feitas com curvas quadráticas a puxar para o centro: uma estrela de lados
- * rectos ficaria com ar de emblema, e esta família de ícones é de traço.
- */
-function IconIA() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-      {/* A estrela grande, ligeiramente acima do centro. */}
-      <path d="M11 2.2 12.3 7a3.6 3.6 0 0 0 2.5 2.5l4.8 1.3-4.8 1.3A3.6 3.6 0 0 0 12.3 14.6L11 19.4 9.7 14.6a3.6 3.6 0 0 0-2.5-2.5L2.4 10.8l4.8-1.3A3.6 3.6 0 0 0 9.7 7Z" />
-      {/* A pequena, que é o que faz o conjunto ler-se como brilho. */}
-      <path
-        d="M18.4 15.1l.6 2.1a1.7 1.7 0 0 0 1.2 1.2l2.1.6-2.1.6a1.7 1.7 0 0 0-1.2 1.2l-.6 2.1-.6-2.1a1.7 1.7 0 0 0-1.2-1.2l-2.1-.6 2.1-.6a1.7 1.7 0 0 0 1.2-1.2Z"
-        opacity="0.75"
-      />
-    </svg>
-  );
-}
-
-function IconFechar() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-      <path d="M18 6 6 18M6 6l12 12" />
-    </svg>
   );
 }

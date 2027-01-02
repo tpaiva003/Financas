@@ -10,8 +10,11 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+// @ts-expect-error o Next traz o módulo compilado sem tipos
+import { pathToRegexp } from "next/dist/compiled/path-to-regexp";
+import nextConfig from "../../next.config.mjs";
 import robots from "./robots";
 import sitemap from "./sitemap";
 import { isPublicPath } from "@/lib/public-routes";
@@ -71,5 +74,56 @@ describe("quem pode e quem não pode ser indexado", () => {
     ]) {
       expect(readFileSync(pagina, "utf8"), pagina).toMatch(/robots:\s*\{\s*index:\s*false/);
     }
+  });
+});
+
+describe("o cabeçalho X-Robots-Tag não contradiz o sitemap", () => {
+  // As regras do next.config, casadas com o mesmo path-to-regexp do Next.
+  async function xRobots(caminho: string): Promise<string | null> {
+    let valor: string | null = null;
+    for (const regra of await nextConfig.headers!()) {
+      if (!pathToRegexp(regra.source).test(caminho)) continue;
+      for (const h of regra.headers) {
+        if (h.key.toLowerCase() === "x-robots-tag") valor = h.value;
+      }
+    }
+    return valor;
+  }
+
+  /** Todas as rotas que existem em `src/app`, com os parâmetros preenchidos. */
+  function rotas(): string[] {
+    return (readdirSync(APP, { recursive: true }) as string[])
+      .filter((f) => /(^|[\\/])(page|route)\.tsx?$/.test(f))
+      .map((f) => relative(APP, join(APP, f)).split(sep).slice(0, -1))
+      .map((partes) => partes.filter((p) => !p.startsWith("(")))
+      .map((partes) => "/" + partes.map((p) => (p.startsWith("[") ? "abc123" : p)).join("/"));
+  }
+
+  const anunciadas = sitemap().map((e) => new URL(e.url).pathname);
+
+  it("nenhuma página anunciada leva noindex", async () => {
+    for (const p of anunciadas) expect(await xRobots(p), p).toBeNull();
+  });
+
+  it("todas as outras rotas da app levam noindex", async () => {
+    const todas = rotas();
+    // Garantia de que a varredura vê mesmo a app, e não uma lista vazia.
+    expect(todas).toEqual(expect.arrayContaining(["/", "/login", "/dashboard", "/recuperar/abc123"]));
+    for (const p of todas.filter((r) => !anunciadas.includes(r))) {
+      expect(await xRobots(p), p).toBe("noindex, nofollow");
+    }
+  });
+
+  it("por omissão é noindex: rota nova, vizinha ou filha de uma pública", async () => {
+    for (const p of ["/rota-que-ainda-nao-existe", "/termos/x", "/termos-antigos", "/privacidade.txt"]) {
+      expect(await xRobots(p), p).toBe("noindex, nofollow");
+    }
+  });
+
+  it("os outros cabeçalhos de segurança continuam nas públicas", async () => {
+    const geral = (await nextConfig.headers!()).find((r) => pathToRegexp(r.source).test("/"));
+    expect(geral?.headers.map((h) => h.key)).toEqual(
+      expect.arrayContaining(["X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy"]),
+    );
   });
 });

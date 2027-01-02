@@ -20,14 +20,16 @@ import {
   quandoPorExtenso,
   type DataAProximar,
 } from "@/lib/domain";
-import { atualizarDatasAction, type ActionState } from "@/app/(app)/actions";
+import { quantos } from "@/lib/texto";
+import { atualizarDatasAction } from "@/app/(app)/actions/mercado";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 
 const vazio: ActionState = {};
 
 function Botao({ label }: { label: string }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn-secondary text-xs" disabled={pending}>
+    <button type="submit" className="btn-ghost px-3" disabled={pending}>
       {pending ? "A perguntar…" : label}
     </button>
   );
@@ -48,25 +50,25 @@ export function DatasAProximar({
 
   if (datas.length === 0) {
     return (
-      <div className="rounded-xl border border-hair bg-panel2/40 p-4">
-        <p className="text-xs leading-snug text-fg-muted">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-inner bg-panel2/40 px-4 py-2">
+        <p className="text-[0.8125rem] text-fg-muted">
           {porConsultar > 0 ? (
             <>
-              Ainda não fui ver as datas de resultados e dividendos de{" "}
-              {porConsultar === 1 ? "um investimento" : `${porConsultar} investimentos`}.
+              Falta ver as datas de resultados e dividendos de{" "}
+              {quantos(porConsultar, "investimento")}.
             </>
           ) : (
             <>Não há resultados nem dividendos à porta nas próximas duas semanas.</>
           )}
         </p>
-        <form action={atualizar} className="mt-2 flex flex-wrap items-center gap-2">
+        <form action={atualizar} className="flex flex-wrap items-center gap-2">
           <Botao label="Ver as datas" />
           {state.error ? (
-            <span role="alert" className="text-[11px] leading-snug text-debt">
+            <span role="alert" className="text-[0.8125rem] leading-snug text-debt">
               {state.error}
             </span>
           ) : state.ok ? (
-            <span className="text-[11px] text-fg-faint">{state.message}</span>
+            <span className="text-[0.8125rem] text-fg-muted">{state.message}</span>
           ) : null}
         </form>
       </div>
@@ -74,18 +76,14 @@ export function DatasAProximar({
   }
 
   return (
-    <section className="rounded-xl border border-hair bg-panel2/40 p-4">
-      <p className="text-sm font-medium text-fg">A caminho</p>
-      <p className="mt-1 text-xs leading-snug text-fg-faint">
-        Datas das empresas que tens em carteira. Só as próximas: um aviso que
-        aparece sempre deixa de ser um aviso.
-      </p>
+    <section className="card p-5">
+      <h3 className="text-sm font-medium text-fg">A caminho, nas tuas empresas</h3>
 
       <ul className="mt-3 space-y-2">
         {datas.map((d) => (
           <li key={`${d.assetId}-${d.tipo}`} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span
-              className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] ${
+              className={`shrink-0 rounded-full border px-2 py-0.5 text-[0.8125rem] ${
                 d.tipo === "ex-dividendo"
                   ? "border-warn/50 text-warn"
                   : "border-hair text-fg-muted"
@@ -94,14 +92,14 @@ export function DatasAProximar({
               {DATA_LABEL[d.tipo]}
             </span>
             <span className="min-w-0 text-sm text-fg">{d.nome}</span>
-            <span className="text-xs text-fg-muted">
+            <span className="text-[0.8125rem] text-fg-muted">
               {quandoPorExtenso(d.emDias)}
-              <span className="text-fg-faint">
+              <span className="text-fg-muted">
                 {" "}
                 ({new Date(`${d.data}T00:00:00Z`).toLocaleDateString("pt-PT")})
               </span>
             </span>
-            <span className="basis-full text-[11px] leading-snug text-fg-faint">
+            <span className="basis-full text-[0.8125rem] leading-snug text-fg-muted">
               {DATA_PORQUE[d.tipo]}
             </span>
           </li>
@@ -111,13 +109,13 @@ export function DatasAProximar({
       <form action={atualizar} className="mt-3 flex flex-wrap items-center gap-2">
         <Botao label="Atualizar datas" />
         {state.error ? (
-          <span role="alert" className="text-[11px] leading-snug text-debt">
+          <span role="alert" className="text-[0.8125rem] leading-snug text-debt">
             {state.error}
           </span>
         ) : state.ok ? (
-          <span className="text-[11px] text-fg-faint">{state.message}</span>
+          <span className="text-[0.8125rem] text-fg-muted">{state.message}</span>
         ) : porConsultar > 0 ? (
-          <span className="text-[11px] text-fg-faint">
+          <span className="text-[0.8125rem] text-fg-muted">
             {porConsultar === 1 ? "Falta um investimento" : `Faltam ${porConsultar} investimentos`} por
             consultar.
           </span>

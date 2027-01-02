@@ -16,6 +16,7 @@
 import { getRepository } from "@/lib/data";
 import { lerAtivos, lerMovimentos, lerSplits } from "@/lib/data/leituras";
 import {
+  hojeEmPortugal,
   BENCHMARKS,
   JANELAS,
   aplicarSplits,
@@ -301,7 +302,7 @@ export async function buildPortfolioReturn(spaceId: string): Promise<PortfolioRe
 
   if (flows.length === 0 || !firstDate) return null;
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = hojeEmPortugal();
 
   /**
    * As cotações de cada bem convertidas para euros, calculadas **uma vez**.

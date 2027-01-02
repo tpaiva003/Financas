@@ -57,7 +57,8 @@ export const SECTIONS: NavSection[] = [
      * do telemóvel, escondidos no "Mais" no computador. Quem usava os dois
      * aprendia dois mapas da mesma app.
      */
-    matches: ["/dashboard", "/acertos"],
+    // `/saldo` é a conta por extenso: pertence aqui, e sem isto nada acendia.
+    matches: ["/dashboard", "/saldo", "/acertos"],
     children: [
       { href: "/dashboard", label: "Saldo" },
       { href: "/acertos", label: "Acertos" },
@@ -140,4 +141,22 @@ export function isSectionActive(section: NavSection, pathname: string): boolean 
 /** Secção a que a página atual pertence, se alguma. */
 export function sectionOf(pathname: string): NavSection | undefined {
   return SECTIONS.find((s) => isSectionActive(s, pathname));
+}
+
+/**
+ * Este separador é a página onde se está?
+ *
+ * O separador raiz só acende na morada exacta: com `startsWith`, o "Resumo" do
+ * património ficava aceso ao mesmo tempo que as "Dívidas", e carregar nele não
+ * movia o destaque. Serve a faixa do telemóvel e a barra lateral, para nunca
+ * discordarem.
+ */
+export function isPageActive(section: NavSection, child: NavItem, pathname: string): boolean {
+  if (child.href === section.href) {
+    // A conta por extenso lê-se a partir do Saldo e não tem separador próprio.
+    return pathname === child.href || (child.href === "/dashboard" && pathname.startsWith("/saldo"));
+  }
+  // O estudo de uma empresa abre noutra morada, mas é a mesma coisa.
+  if (child.href === "/patrimonio/dcf" && pathname === "/patrimonio/avaliacao") return true;
+  return pathname === child.href || pathname.startsWith(`${child.href}/`);
 }

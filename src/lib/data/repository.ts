@@ -8,6 +8,7 @@
  * Escolha em runtime via `getRepository()` (ver index.ts) conforme a config.
  */
 
+import type { AlcunhaGuardada } from "@/lib/domain";
 import type {
   Currency,
   Expense,
@@ -69,6 +70,8 @@ export interface RecurringTemplate {
   valueType: RecurringValueType;
   frequency: RecurringFrequency;
   nextDate: string;
+  /** Dia do mês pedido (1 a 31), que o `nextDate` perde ao passar por fevereiro. */
+  anchorDay?: number | null;
   endDate?: string | null;
   status: RecurringStatus;
   createdBy?: string | null;
@@ -86,6 +89,7 @@ export interface CreateRecurringInput {
   valueType: RecurringValueType;
   frequency: RecurringFrequency;
   nextDate: string;
+  anchorDay?: number | null;
   endDate?: string | null;
   createdBy?: string | null;
 }
@@ -99,6 +103,7 @@ export interface UpdateRecurringInput {
   valueType?: RecurringValueType;
   frequency?: RecurringFrequency;
   nextDate?: string;
+  anchorDay?: number | null;
   endDate?: string | null;
   status?: RecurringStatus;
 }
@@ -126,6 +131,13 @@ export interface CreateImportBatchInput {
   importedCount: number;
   duplicateCount: number;
   createdBy?: string | null;
+}
+
+/** O que se corrige num lote à medida que os blocos entram. */
+export interface UpdateImportBatchInput {
+  importedCount: number;
+  duplicateCount: number;
+  lastTransactionDate: string | null;
 }
 
 /** Estrutura de banco já confirmada por alguém, reutilizável por todos. */
@@ -634,6 +646,18 @@ export interface SpendingGoal {
   createdAt: string;
 }
 
+/**
+ * Uma alcunha de comerciante: "isto é aquilo, e chama-se assim".
+ *
+ * Só agrupa nos relatórios. A descrição da despesa nunca é tocada, e apagar a
+ * alcunha devolve tudo ao que era.
+ */
+export interface MerchantAlias extends AlcunhaGuardada {
+  spaceId: string;
+  createdBy: string | null;
+  createdAt: string;
+}
+
 export interface Space {
   id: string;
   name: string;
@@ -873,6 +897,23 @@ export interface CreateExpenseInput {
   submittedBy?: string | null;
 }
 
+/** O que aconteceu a um bloco de despesas. */
+export interface CreateExpensesResult {
+  /** UIDs das despesas que entraram agora. */
+  criadas: string[];
+  /** Linhas que não entraram por já lá estarem, ou por virem repetidas no bloco. */
+  repetidas: number;
+}
+
+/**
+ * A escrita falhou sem resposta e também não se conseguiu ir ver se entrou.
+ *
+ * Existe para a app não inventar: uma ligação que cai depois de a base de dados
+ * gravar é igual, vista daqui, a uma que cai antes. Quem apanha isto diz "não
+ * consegui confirmar", em vez de "não entrou".
+ */
+export class EscritaIncertaError extends Error {}
+
 export interface UpdateExpenseInput {
   description: string;
   amountCents: number;
@@ -946,6 +987,18 @@ export interface Repository {
   deleteMember(id: string, spaceId: string): Promise<void>;
   /** Nº de despesas/acertos (não eliminados) que referenciam este participante, no seu ambiente. */
   countMemberActivity(memberId: string, spaceId: string): Promise<number>;
+  /**
+   * Este participante tem despesas pessoais que só ele vê, criadas por outra
+   * conta que não `exceptUserId`? Com `null`, conta qualquer uma.
+   *
+   * Quem se liga a um participante passa a ver as pessoais dele. Isto é o que
+   * separa "voltar ao meu lugar" de "ocupar o lugar de outra pessoa".
+   */
+  hasHiddenPersonalExpenses(
+    memberId: string,
+    spaceId: string,
+    exceptUserId: string | null,
+  ): Promise<boolean>;
 
   listExpenses(filters: ExpenseFilters): Promise<Expense[]>;
   /**
@@ -958,6 +1011,18 @@ export interface Repository {
    */
   getExpense(id: string, spaceId: string, viewerId: string): Promise<Expense | null>;
   createExpense(input: CreateExpenseInput): Promise<Expense>;
+  /**
+   * Grava um bloco de despesas numa escrita só: ou entram todas as que são
+   * novas, ou não entra nenhuma.
+   *
+   * Uma linha cujo UID já exista neste ambiente (não eliminada) não entra e não
+   * faz falhar as outras. Lança `EscritaIncertaError` quando não é possível
+   * saber se o bloco entrou.
+   */
+  createExpenses(
+    spaceId: string,
+    inputs: Omit<CreateExpenseInput, "spaceId">[],
+  ): Promise<CreateExpensesResult>;
   updateExpense(id: string, spaceId: string, input: UpdateExpenseInput): Promise<void>;
   setReceiptPath(id: string, spaceId: string, path: string | null): Promise<void>;
   softDeleteExpense(id: string, spaceId: string, actorId: string): Promise<void>;
@@ -1126,6 +1191,17 @@ export interface Repository {
   }): Promise<void>;
   deleteSpendingGoal(spaceId: string, categoryId: string | null): Promise<void>;
 
+  // Alcunhas de comerciante (junções confirmadas nos relatórios).
+  /** Vazio também quando a tabela ainda não existe; qualquer outro erro sobe. */
+  listMerchantAliases(spaceId: string): Promise<MerchantAlias[]>;
+  /** Grava ou substitui, numa instrução só: uma origem tem um destino. */
+  upsertMerchantAliases(
+    spaceId: string,
+    rows: AlcunhaGuardada[],
+    createdBy: string | null,
+  ): Promise<void>;
+  deleteMerchantAliases(spaceId: string, originKeys: string[]): Promise<void>;
+
   // Património: bens, investimentos e dívidas.
   listAssets(spaceId: string): Promise<Asset[]>;
   createAsset(input: CreateAssetInput): Promise<Asset>;
@@ -1244,6 +1320,18 @@ export interface Repository {
   /** O mesmo, para uma empresa do funil de avaliação. */
   getValuationLogoDomain(valuationId: string, userId: string): Promise<string | null>;
   createAssetTrade(input: CreateAssetTradeInput): Promise<AssetTrade>;
+  /**
+   * Grava um bloco de movimentos numa escrita só: ou entram todos, ou nenhum.
+   *
+   * **Não deduplica**, ao contrário do `createExpenses`: dois movimentos iguais
+   * no mesmo dia são legítimos (ver `trades-dedup.ts`), e quem chama já decidiu
+   * quais são novos. Lança `EscritaIncertaError` quando não é possível saber se
+   * o bloco entrou.
+   */
+  createAssetTrades(
+    spaceId: string,
+    inputs: Omit<CreateAssetTradeInput, "spaceId">[],
+  ): Promise<void>;
   deleteAssetTrade(id: string, spaceId: string): Promise<void>;
   /**
    * Corrigir um movimento já registado.
@@ -1278,8 +1366,11 @@ export interface Repository {
   /** UIDs já existentes no ambiente, para deduplicação do import. */
   listExpenseUids(spaceId: string): Promise<{ id: string; uid: string }[]>;
   createImportBatch(input: CreateImportBatchInput): Promise<ImportBatch>;
+  /** Acerta as contagens do lote com o que entrou de facto. */
+  updateImportBatch(id: string, spaceId: string, patch: UpdateImportBatchInput): Promise<void>;
   listImportBatches(spaceId: string): Promise<ImportBatch[]>;
   /** Anula um lote: elimina (soft-delete) as despesas que criou. */
+  /** Só anula o lote de quem o importou. Devolve 0, sem tocar em nada, para os outros. */
   undoImportBatch(batchId: string, spaceId: string, userId: string): Promise<number>;
 
   // Desdobramentos. Ver `splits.ts` no domínio para o porquê de existirem.

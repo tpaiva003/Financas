@@ -35,7 +35,7 @@ export async function PlanoAviso({
   return (
     <p
       role="status"
-      className={`rounded-xl border px-4 py-2.5 text-xs ${
+      className={`rounded-xl border px-4 py-2.5 text-[0.8125rem] leading-snug ${
         check.allowed
           ? "border-hair bg-panel2 text-fg-muted"
           : "border-debt/30 bg-debt/10 text-debt"
@@ -43,7 +43,7 @@ export async function PlanoAviso({
     >
       {check.message}
       {check.limit !== null ? (
-        <span className="text-fg-faint">
+        <span className={check.allowed ? "text-fg-faint" : ""}>
           {" "}
           ({atuais} de {check.limit})
         </span>

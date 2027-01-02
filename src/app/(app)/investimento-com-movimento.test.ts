@@ -73,7 +73,7 @@ describe("registar um investimento", () => {
   });
 
   it("cria o ativo E a compra que lhe deu origem", async () => {
-    const { saveAssetAction } = await import("./actions");
+    const { saveAssetAction } = await import("./actions/patrimonio");
     const repo = await repositorio();
 
     const r = await saveAssetAction(
@@ -108,7 +108,7 @@ describe("registar um investimento", () => {
    * lá em baixo a dizer outra coisa a quem fosse ler a linha em cru.
    */
   it("a posição fica no movimento e não escrita no bem", async () => {
-    const { saveAssetAction } = await import("./actions");
+    const { saveAssetAction } = await import("./actions/patrimonio");
     const repo = await repositorio();
 
     await saveAssetAction(
@@ -122,7 +122,8 @@ describe("registar um investimento", () => {
   });
 
   it("apagar o único movimento apaga o investimento", async () => {
-    const { saveAssetAction, deleteAssetTradeAction } = await import("./actions");
+    const { saveAssetAction } = await import("./actions/patrimonio");
+    const { deleteAssetTradeAction } = await import("./actions/movimentos");
     const repo = await repositorio();
 
     await saveAssetAction(
@@ -146,7 +147,7 @@ describe("registar um investimento", () => {
    * apagar-lhe o ativo era destruir o que ele escreveu.
    */
   it("não apaga o ativo quando há posição escrita à mão a que voltar", async () => {
-    const { deleteAssetTradeAction } = await import("./actions");
+    const { deleteAssetTradeAction } = await import("./actions/movimentos");
     const repo = await repositorio();
 
     const bem = await repo.createAsset({
@@ -179,7 +180,7 @@ describe("registar um investimento", () => {
    * havia campo nenhum onde as escrever.
    */
   it("edita um investimento com movimentos sem lhe pedir unidades", async () => {
-    const { saveAssetAction } = await import("./actions");
+    const { saveAssetAction } = await import("./actions/patrimonio");
     const repo = await repositorio();
 
     await saveAssetAction(
@@ -212,7 +213,7 @@ describe("registar um investimento", () => {
    * registar — não se conseguia apagar em lado nenhum.
    */
   it("apaga um investimento sem movimentos, que não tinha por onde ser apagado", async () => {
-    const { removerInvestimentoAction } = await import("./actions");
+    const { removerInvestimentoAction } = await import("./actions/patrimonio");
     const repo = await repositorio();
 
     const bem = await repo.createAsset({
@@ -231,7 +232,7 @@ describe("registar um investimento", () => {
 
   /** Com movimentos, vão todos atrás — e não ficam linhas órfãs para trás. */
   it("apagar o investimento leva os movimentos", async () => {
-    const { saveAssetAction, removerInvestimentoAction } = await import("./actions");
+    const { saveAssetAction, removerInvestimentoAction } = await import("./actions/patrimonio");
     const repo = await repositorio();
 
     await saveAssetAction(
@@ -257,7 +258,7 @@ describe("registar um investimento", () => {
 
   /** Um id de outro ambiente não apaga nada, e diz porquê. */
   it("não apaga o que não é deste ambiente", async () => {
-    const { removerInvestimentoAction } = await import("./actions");
+    const { removerInvestimentoAction } = await import("./actions/patrimonio");
     const repo = await repositorio();
 
     const alheio = await repo.createAsset({
@@ -282,7 +283,7 @@ describe("registar um investimento", () => {
    * sem TWR, sem comparação com o índice — e nada na app lhes tocava.
    */
   it("cria a compra que falta a um investimento antigo, com a data que lhe deram", async () => {
-    const { criarMovimentosEmFaltaAction } = await import("./actions");
+    const { criarMovimentosEmFaltaAction } = await import("./actions/movimentos");
     const repo = await repositorio();
 
     const bem = await repo.createAsset({
@@ -319,7 +320,7 @@ describe("registar um investimento", () => {
    * número errado com ar de resposta é pior do que não ter número nenhum.
    */
   it("não inventa data nenhuma: sem data escolhida, não cria movimento", async () => {
-    const { criarMovimentosEmFaltaAction } = await import("./actions");
+    const { criarMovimentosEmFaltaAction } = await import("./actions/movimentos");
     const repo = await repositorio();
 
     const bem = await repo.createAsset({
@@ -340,7 +341,7 @@ describe("registar um investimento", () => {
 
   /** Quem já tem movimentos não entra na lista, nem recebe uma segunda compra. */
   it("não oferece compra a quem já tem movimentos", async () => {
-    const { saveAssetAction } = await import("./actions");
+    const { saveAssetAction } = await import("./actions/patrimonio");
     const { investimentosSemMovimentos } = await import("@/lib/services/movimentos-em-falta");
     const repo = await repositorio();
 
@@ -363,7 +364,8 @@ describe("registar um investimento", () => {
 
   /** Sem o pedido explícito de quem foi avisado, o ativo fica sempre. */
   it("sem aviso não apaga o ativo", async () => {
-    const { saveAssetAction, deleteAssetTradeAction } = await import("./actions");
+    const { saveAssetAction } = await import("./actions/patrimonio");
+    const { deleteAssetTradeAction } = await import("./actions/movimentos");
     const repo = await repositorio();
 
     await saveAssetAction(

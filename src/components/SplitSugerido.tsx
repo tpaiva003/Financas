@@ -15,7 +15,8 @@
  */
 
 import { useFormState, useFormStatus } from "react-dom";
-import { confirmarSplitAction, type ActionState } from "@/app/(app)/actions";
+import { confirmarSplitAction } from "@/app/(app)/actions/movimentos";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 import { ratioPorExtenso, type SplitSugerido as Sugerido } from "@/lib/domain";
 
 const vazio: ActionState = {};
@@ -23,7 +24,7 @@ const vazio: ActionState = {};
 function Confirmar({ ratio }: { ratio: number }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn-primary text-xs" disabled={pending}>
+    <button type="submit" className="btn-secondary" disabled={pending}>
       {pending ? "A registar…" : `Confirmar ${ratioPorExtenso(ratio)}`}
     </button>
   );
@@ -39,7 +40,7 @@ export function SplitSugerido({
   const [state, confirmar] = useFormState(confirmarSplitAction, vazio);
   if (state.ok) {
     return (
-      <p className="rounded-xl border border-credit/30 bg-credit/10 px-4 py-3 text-sm text-fg-muted">
+      <p role="status" className="rounded-xl border border-hair bg-panel2/40 px-4 py-3 text-sm text-fg">
         {state.message}
       </p>
     );
@@ -61,7 +62,7 @@ export function SplitSugerido({
       <p className="text-sm font-medium text-fg">
         Isto parece um desdobramento de {ratioPorExtenso(s.ratio)} em {data}.
       </p>
-      <p className="text-xs leading-snug text-fg-muted">
+      <p className="text-[0.8125rem] leading-relaxed text-fg-muted">
         {/* As unidades absolutas dizem o tamanho da posição; o rácio, que é o
             que interessa aqui, já está na frase de cima. */}
         Nesse dia há uma venda
@@ -71,13 +72,13 @@ export function SplitSugerido({
         saiu nem entrou nada da conta: é a forma como a corretora regista um
         desdobramento.
       </p>
-      <p className="text-xs leading-snug text-fg-faint">
+      <p className="text-[0.8125rem] leading-relaxed text-fg-muted">
         Ao confirmar, as duas linhas desaparecem e fica registado o desdobramento.
         As unidades compradas antes desse dia passam a contar multiplicadas por{" "}
         {String(Math.round(s.ratio * 100) / 100).replace(".", ",")}, e o custo por
         unidade desce na mesma proporção. O dinheiro investido não muda.
       </p>
-      <p className="text-xs leading-snug text-fg-faint">
+      <p className="text-[0.8125rem] leading-relaxed text-fg-muted">
         Se foi mesmo uma venda seguida de uma recompra, não confirmes: havia
         uma mais-valia real nesse dia.
       </p>
@@ -85,7 +86,7 @@ export function SplitSugerido({
       <div className="flex flex-wrap items-center gap-3 pt-1">
         <Confirmar ratio={s.ratio} />
         {state.error ? (
-          <span role="alert" className="text-xs text-debt">
+          <span role="alert" className="text-sm text-debt">
             {state.error}
           </span>
         ) : null}

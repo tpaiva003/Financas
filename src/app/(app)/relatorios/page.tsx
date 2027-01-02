@@ -1,12 +1,12 @@
-import { ReportsContent } from "@/components/ReportsContent";
+import { ReportsContent, type ReportSearchParams } from "@/components/ReportsContent";
 
-export const metadata = { title: "Resumo · Rachar" };
+export const metadata = { title: "Em que gasto · Rachar" };
 export const dynamic = "force-dynamic";
 
 export default function Page({
   searchParams,
 }: {
-  searchParams: { periodo?: string; comparar?: string; media?: string };
+  searchParams: ReportSearchParams;
 }) {
   return <ReportsContent view="resumo" searchParams={searchParams} />;
 }

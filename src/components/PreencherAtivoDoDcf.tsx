@@ -14,7 +14,8 @@
  */
 
 import { useFormState, useFormStatus } from "react-dom";
-import { saveAssetAction, type ActionState } from "@/app/(app)/actions";
+import { saveAssetAction } from "@/app/(app)/actions/patrimonio";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 
 const vazio: ActionState = {};
 
@@ -40,7 +41,7 @@ export function PreencherAtivoDoDcf({
 
   if (!nome.trim()) {
     return (
-      <p className="text-xs text-fg-faint">
+      <p className="text-[0.8125rem] text-fg-muted">
         Escreve o nome da empresa lá em cima para poderes criá-la no património.
       </p>
     );
@@ -48,7 +49,7 @@ export function PreencherAtivoDoDcf({
 
   if (state.ok) {
     return (
-      <p className="rounded-xl border border-credit/30 bg-credit/10 px-4 py-3 text-sm text-fg-muted">
+      <p className="rounded-inner bg-marca/15 px-4 py-3 text-sm text-fg-muted">
         {state.message} Regista lá a compra quando a fizeres: a posição nasce
         dos movimentos.
       </p>
@@ -65,7 +66,7 @@ export function PreencherAtivoDoDcf({
       ) : null}
 
       <p className="text-sm text-fg">Decidiste investir?</p>
-      <p className="text-xs leading-snug text-fg-faint">
+      <p className="text-[0.8125rem] leading-snug text-fg-muted">
         Cria <span className="text-fg-muted">{nome}</span> no património com o
         símbolo e o preço deste estudo, e sem unidades nenhumas. A quantidade sai
         dos movimentos que registares: a app não decide quanto investiste.
@@ -73,7 +74,7 @@ export function PreencherAtivoDoDcf({
       <div className="flex flex-wrap items-center gap-3 pt-1">
         <Botao />
         {state.error ? (
-          <span role="alert" className="text-xs text-debt">{state.error}</span>
+          <span role="alert" className="text-[0.8125rem] text-debt">{state.error}</span>
         ) : null}
       </div>
     </form>

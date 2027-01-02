@@ -1,7 +1,9 @@
 "use client";
 
-import { useFormState, useFormStatus } from "react-dom";
-import { transferBalanceToSpaceAction, type ActionState } from "@/app/(app)/actions";
+import { useFormState } from "react-dom";
+import { transferBalanceToSpaceAction } from "@/app/(app)/actions/acertos";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
+import { BotaoDeEnvio } from "./BotaoDeEnvio";
 
 const empty: ActionState = {};
 
@@ -15,21 +17,16 @@ export function TransferBalanceForm({
   const [state, action] = useFormState(transferBalanceToSpaceAction, empty);
 
   return (
-    <form action={action} className="space-y-3">
-      {state.error ? (
-        <p role="alert" className="rounded-xl border border-debt/30 bg-debt/10 px-4 py-3 text-sm text-debt">
-          {state.error}
-        </p>
-      ) : null}
+    <form action={action} className="flex flex-col gap-4">
       <p className="text-sm text-fg-muted">
-        Em vez de pagar, move o saldo atual (<span className="dinheiro">{balanceLabel}</span>) para outro ambiente
-        com os mesmos participantes. Aqui fica acertado; lá passa a constar como
-        despesa.
+        Em vez de pagar, passa o saldo atual (<span className="dinheiro">{balanceLabel}</span>) para outro
+        ambiente com as mesmas pessoas. Aqui fica acertado, e lá aparece como despesa.
       </p>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <select name="targetSpaceId" required defaultValue="" className="select sm:flex-1">
+      <div>
+        <label className="label" htmlFor="ambiente-destino">Para que ambiente</label>
+        <select id="ambiente-destino" name="targetSpaceId" required defaultValue="" className="select">
           <option value="" disabled>
-            Ambiente destino…
+            Escolhe o ambiente
           </option>
           {spaces.map((s) => (
             <option key={s.id} value={s.id}>
@@ -37,17 +34,13 @@ export function TransferBalanceForm({
             </option>
           ))}
         </select>
-        <SubmitButton />
       </div>
+      {state.error ? (
+        <p role="alert" className="rounded-xl border border-debt/30 bg-debt/10 px-4 py-3 text-sm text-debt">
+          {state.error}
+        </p>
+      ) : null}
+      <BotaoDeEnvio aEnviar="A transferir…" className="btn-secondary self-start">Transferir saldo</BotaoDeEnvio>
     </form>
-  );
-}
-
-function SubmitButton() {
-  const { pending } = useFormStatus();
-  return (
-    <button type="submit" disabled={pending} className="btn-secondary shrink-0">
-      {pending ? "A transferir…" : "Transferir saldo"}
-    </button>
   );
 }

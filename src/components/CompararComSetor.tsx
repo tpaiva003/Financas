@@ -39,14 +39,12 @@ interface Indicador {
   label: string;
   daEmpresa: (f: Fundamentais) => number | null;
   doEstudo: (e: EstudoAnterior) => number | null;
-  /** Falso quando subir é piorar. Nenhum destes é, mas o dia em que houver… */
-  subirEBom?: boolean;
 }
 
 const INDICADORES: readonly Indicador[] = [
   {
     id: "roce",
-    label: "ROCE",
+    label: "Retorno do capital (ROCE)",
     daEmpresa: (f) => f.medias.rocePct,
     doEstudo: (e) => e.rocePct,
   },
@@ -107,29 +105,31 @@ export function CompararComSetor({
 
   return (
     <section className="card p-5">
-      <p className="eyebrow mb-1">
-        Contra o que já estudaste em {setorPorExtenso(contas.setor)}
-      </p>
-      <p className="mb-3 text-xs leading-snug text-fg-faint">
-        {confiancaPorExtenso(quantas)} Não são médias do setor a sério: essas não
-        existem em fonte gratuita nenhuma, e inventá-las dava um número com ar de
-        facto que ninguém consegue conferir. São os teus estudos.
+      <h2 className="font-display text-lg font-semibold tracking-tight">
+        Comparada com o que já estudaste em {setorPorExtenso(contas.setor)}
+      </h2>
+      <p className="mb-3 mt-1 text-[0.8125rem] leading-snug text-fg-muted">
+        {confiancaPorExtenso(quantas)} São os teus estudos, não as médias do setor.
       </p>
 
-      <ul className="space-y-2.5">
+      <ul className="divide-y divide-hair2">
         {comparacoes.map(({ ind, r }) => {
-          const acima = r!.diferenca >= 0;
-          const bom = acima === (ind.subirEBom ?? true);
+          // Sem verde nem vermelho: estar acima dos outros não é um ganho.
+          const d = r!.diferenca;
           return (
-            <li key={ind.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <span className="text-sm text-fg">{ind.label}</span>
-              <span className="font-mono text-xs tnum text-fg-muted">
-                <span className="text-fg">{pct(r!.valorDaEmpresa)}</span>
-                {" vs "}
-                {pct(r!.medianaDaCarteira)}
-                <span className={`ml-2 ${bom ? "text-credit" : "text-debt"}`}>
-                  {acima ? "+" : ""}
-                  {String(r!.diferenca).replace(".", ",")} p.p.
+            <li key={ind.id} className="flex items-baseline justify-between gap-3 py-2">
+              <span className="min-w-0">
+                <span className="block text-sm text-fg">{ind.label}</span>
+                <span className="block text-xs text-fg-faint">
+                  nos outros, {pct(r!.medianaDaCarteira)}
+                </span>
+              </span>
+              <span className="shrink-0 text-right">
+                <span className="block font-mono text-sm tnum text-fg">{pct(r!.valorDaEmpresa)}</span>
+                <span className="block text-xs text-fg-muted">
+                  {d === 0
+                    ? "igual"
+                    : `${d > 0 ? "↑" : "↓"} ${String(Math.abs(d)).replace(".", ",")} pontos`}
                 </span>
               </span>
             </li>
@@ -138,7 +138,7 @@ export function CompararComSetor({
       </ul>
 
       <details className="mt-3">
-        <summary className="cursor-pointer text-xs text-fg-faint hover:text-fg-muted">
+        <summary className="cursor-pointer py-1.5 text-[0.8125rem] text-fg-muted hover:text-fg">
           Quais são
         </summary>
         <ul className="mt-2 space-y-1">

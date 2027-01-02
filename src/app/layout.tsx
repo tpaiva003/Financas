@@ -69,13 +69,12 @@ export const viewport: Viewport = {
   themeColor: "#08080a",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
   viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt">
+    <html suppressHydrationWarning lang="pt">
       <head>
         {/* Aplica o tema e o modo privacidade guardados antes de pintar: sem
             isto, cada navegação mostrava um instante o tema errado — ou, pior,

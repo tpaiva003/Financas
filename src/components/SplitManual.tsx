@@ -15,14 +15,15 @@
  */
 
 import { useFormState, useFormStatus } from "react-dom";
-import { confirmarSplitAction, type ActionState } from "@/app/(app)/actions";
+import { confirmarSplitAction } from "@/app/(app)/actions/movimentos";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
 
 const vazio: ActionState = {};
 
 function Guardar() {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn-secondary text-xs" disabled={pending}>
+    <button type="submit" className="btn-secondary" disabled={pending}>
       {pending ? "A registar…" : "Registar desdobramento"}
     </button>
   );
@@ -33,11 +34,11 @@ export function SplitManual({ assetId }: { assetId: string }) {
 
   return (
     <details className="card p-5">
-      <summary className="cursor-pointer text-sm text-fg-muted transition-colors hover:text-fg">
+      <summary className="-my-2 flex min-h-[2.5rem] cursor-pointer items-center text-sm text-fg-muted transition-colors hover:text-fg">
         Registar um desdobramento à mão
       </summary>
 
-      <p className="mt-3 text-xs leading-snug text-fg-faint">
+      <p className="mt-3 max-w-[65ch] text-[0.8125rem] leading-relaxed text-fg-muted">
         Serve para quando a corretora não exportou as duas pernas da operação:
         acontece, e o sinal é a posição aparecer a zero ou com menos unidades do
         que devia. As unidades compradas <strong className="font-medium text-fg">antes</strong> da
@@ -67,9 +68,9 @@ export function SplitManual({ assetId }: { assetId: string }) {
               placeholder="20"
               className="input"
             />
-            <p className="mt-1 text-xs text-fg-faint">
-              Num 20:1 escreve-se <span className="font-mono text-fg-muted">20</span>. Num
-              agrupamento 1:10, <span className="font-mono text-fg-muted">0,1</span>.
+            <p className="mt-1 text-xs text-fg-muted">
+              Num 20:1 escreve-se <span className="font-mono text-fg">20</span>. Num
+              agrupamento 1:10, <span className="font-mono text-fg">0,1</span>.
             </p>
           </div>
         </div>
@@ -77,13 +78,13 @@ export function SplitManual({ assetId }: { assetId: string }) {
         <div className="flex flex-wrap items-center gap-3">
           <Guardar />
           {state.error ? (
-            <span role="alert" className="text-xs text-debt">{state.error}</span>
+            <span role="alert" className="text-sm text-debt">{state.error}</span>
           ) : null}
-          {state.ok ? <span className="text-xs text-credit">{state.message}</span> : null}
+          {state.ok ? <span role="status" className="text-sm text-fg">{state.message}</span> : null}
         </div>
       </form>
 
-      <p className="mt-3 text-xs leading-snug text-fg-faint">
+      <p className="mt-3 max-w-[65ch] text-[0.8125rem] leading-relaxed text-fg-muted">
         Se a corretora exportou uma venda de todas as unidades nesse dia, apaga-a
         depois de registares isto: essa venda não aconteceu, e enquanto lá
         estiver continua a fabricar uma mais-valia que nunca existiu.

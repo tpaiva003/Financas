@@ -86,15 +86,14 @@ export function BrowserFrame({
           <span className="h-2 w-2 rounded-full bg-white/20" />
           <span className="h-2 w-2 rounded-full bg-white/20" />
         </span>
-        <span className="truncate font-mono text-[10px] tracking-tight text-white/40">{url}</span>
+        <span className="truncate font-mono text-[0.625rem] tracking-tight text-white/40">{url}</span>
       </div>
       <div className="screen">{children}</div>
       {href ? (
         <span
-          aria-hidden
-          className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-marca px-3 py-1.5 text-[11px] font-medium text-marca-fg opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
+          className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-marca px-3 py-1.5 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
         >
-          {accao} →
+          {accao} <span aria-hidden>→</span>
         </span>
       ) : null}
     </div>
@@ -102,10 +101,13 @@ export function BrowserFrame({
 
   if (!href) return moldura;
 
+  /*
+   * Sem `aria-label`: o nome do link já é a captura descrita e o `accao`, que se
+   * lê no fim. Um `aria-label` tapava a descrição da captura a quem não a vê.
+   */
   return (
     <a
       href={href}
-      aria-label={accao}
       className={`group block rounded-2xl outline-none ring-marca-tinta/60 transition-[box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-offset-4 focus-visible:ring-offset-bg ${className}`}
     >
       {moldura}

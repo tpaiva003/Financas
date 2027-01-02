@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeAmount, parseAmountCents, porqueNaoGravou } from "./form-helpers";
+import { normalizeAmount, normalizeMoney, parseAmountCents, porqueNaoGravou } from "./form-helpers";
 
 describe("normalizeAmount", () => {
   /**
@@ -59,6 +59,26 @@ describe("parseAmountCents", () => {
     expect(Number.isNaN(parseAmountCents("abc"))).toBe(true);
     expect(Number.isNaN(parseAmountCents("0"))).toBe(true);
     expect(Number.isNaN(parseAmountCents("-5"))).toBe(true);
+  });
+});
+
+describe("normalizeMoney", () => {
+  it("em dinheiro, um ponto com três algarismos é de milhares", () => {
+    expect(normalizeMoney("1.500")).toBe("1500");
+    expect(normalizeMoney("-1.500")).toBe("-1500");
+    expect(normalizeMoney(" 12.345.678 ")).toBe("12345678");
+    expect(parseAmountCents("1.500")).toBe(150000);
+  });
+
+  it("o resto fica como estava", () => {
+    for (const v of ["1.50", "1.5", "0.500", "1500.000", "1.234,56", "1,234.56", "12,50", "1.23.456"]) {
+      expect(normalizeMoney(v)).toBe(normalizeAmount(v));
+    }
+  });
+
+  /** Quantidades e câmbios passam por aqui: "1.085" é mesmo 1,085. */
+  it("o normalizeAmount não muda para o que não é dinheiro", () => {
+    expect(normalizeAmount("1.085")).toBe("1.085");
   });
 });
 

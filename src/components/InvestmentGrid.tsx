@@ -33,6 +33,9 @@ function normalizar(s: string): string {
     .trim();
 }
 
+/** A partir de quantos investimentos aparece a procura. */
+const PARA_PROCURAR = 6;
+
 const TODAS = "__todas__";
 
 /**
@@ -50,10 +53,10 @@ const TODAS = "__todas__";
  */
 const ORDENS = [
   { id: "manual", label: "A minha ordem" },
-  { id: "ganho-eur", label: "Ganho (€)" },
-  { id: "ganho-pct", label: "Ganho (%)" },
-  { id: "valor", label: "Valor" },
-  { id: "nome", label: "Nome" },
+  { id: "ganho-eur", label: "Por ganho em euros" },
+  { id: "ganho-pct", label: "Por ganho em percentagem" },
+  { id: "valor", label: "Por valor" },
+  { id: "nome", label: "Por nome" },
 ] as const;
 type OrdemId = (typeof ORDENS)[number]["id"];
 
@@ -151,115 +154,103 @@ export function InvestmentGrid({ items }: { items: InvestmentCardData[] }) {
   const filtrado = soSemSimbolo || soFechadas || bolsa !== TODAS || procura.trim() !== "";
 
   return (
-    <div className="p-4">
-      <div className="mb-3 space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="sr-only" htmlFor="inv-procura">Procurar investimento</label>
+    <div>
+      {/* Com meia dúzia à vista não há nada que procurar. */}
+      {items.length > 1 ? (
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {items.length > PARA_PROCURAR ? (
           <input
-            id="inv-procura"
             type="search"
+            aria-label="Procurar investimento"
             value={procura}
             onChange={(e) => setProcura(e.target.value)}
-            placeholder="Procurar por nome ou ticker"
-            className="input h-9 min-w-0 flex-1 text-sm sm:max-w-xs"
+            placeholder="Procurar por nome ou símbolo"
+            className="input basis-full sm:max-w-xs sm:flex-1 sm:basis-0"
           />
+        ) : null}
 
-          <label className="sr-only" htmlFor="inv-ordem">Ordenar por</label>
+        <select
+          aria-label="Ordenar investimentos"
+          value={ordem}
+          onChange={(e) => setOrdem(e.target.value as OrdemId)}
+          className="select w-auto max-w-full"
+        >
+          {ORDENS.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+
+        {bolsas.length > 1 ? (
           <select
-            id="inv-ordem"
-            value={ordem}
-            onChange={(e) => setOrdem(e.target.value as OrdemId)}
-            className="select h-9 w-auto text-sm"
+            aria-label="Bolsa"
+            value={bolsa}
+            onChange={(e) => setBolsa(e.target.value)}
+            className="select w-auto max-w-full"
           >
-            {ORDENS.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.id === "manual" ? o.label : `Ordenar por ${o.label.toLowerCase()}`}
+            <option value={TODAS}>Todas as bolsas</option>
+            {bolsas.map(([b, n]) => (
+              <option key={b} value={b}>
+                {b} ({n})
               </option>
             ))}
           </select>
+        ) : null}
 
-          {bolsas.length > 1 ? (
-            <>
-              <label className="sr-only" htmlFor="inv-bolsa">Bolsa</label>
-              <select
-                id="inv-bolsa"
-                value={bolsa}
-                onChange={(e) => setBolsa(e.target.value)}
-                className="select h-9 w-auto text-sm"
-              >
-                <option value={TODAS}>Todas as bolsas</option>
-                {bolsas.map(([b, n]) => (
-                  <option key={b} value={b}>
-                    {b} ({n})
-                  </option>
-                ))}
-              </select>
-            </>
-          ) : null}
-        </div>
+        {semSimbolo.length > 0 ? (
+          <button
+            type="button"
+            onClick={() => setSoSemSimbolo((v) => !v)}
+            aria-pressed={soSemSimbolo}
+            className={`pastilha min-h-[2.5rem] ${soSemSimbolo ? "pastilha-ativa" : ""}`}
+          >
+            Sem símbolo ({semSimboloVisiveis.length})
+          </button>
+        ) : null}
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {semSimbolo.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => setSoSemSimbolo((v) => !v)}
-              aria-pressed={soSemSimbolo}
-              className={`rounded-full border px-2.5 py-1 text-xs transition ${
-                soSemSimbolo
-                  ? "border-fg bg-fg text-bg"
-                  : "border-hair text-fg-muted hover:border-fg/30 hover:text-fg"
-              }`}
-            >
-              Sem símbolo ({semSimboloVisiveis.length})
-            </button>
-          ) : null}
+        {fechadas.length > 0 ? (
+          <button
+            type="button"
+            onClick={() => setSoFechadas((v) => !v)}
+            aria-pressed={soFechadas}
+            className={`pastilha min-h-[2.5rem] ${soFechadas ? "pastilha-ativa" : ""}`}
+          >
+            {/* A contagem fica à vista mesmo com o filtro desligado: é a
+                diferença entre "arrumado" e "desaparecido". */}
+            Já fechadas ({fechadas.length})
+          </button>
+        ) : null}
 
-          {fechadas.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => setSoFechadas((v) => !v)}
-              aria-pressed={soFechadas}
-              className={`rounded-full border px-2.5 py-1 text-xs transition ${
-                soFechadas
-                  ? "border-fg bg-fg text-bg"
-                  : "border-hair text-fg-muted hover:border-fg/30 hover:text-fg"
-              }`}
-            >
-              {/* A contagem fica à vista mesmo com o filtro desligado: é a
-                  diferença entre "arrumado" e "desaparecido". */}
-              Só as fechadas ({fechadas.length})
-            </button>
-          ) : null}
-
-          {filtrado ? (
-            <button
-              type="button"
-              onClick={() => {
-                setProcura("");
-                setBolsa(TODAS);
-                setSoSemSimbolo(false);
-                setSoFechadas(false);
-              }}
-              className="btn-ghost px-2 text-xs"
-            >
-              Limpar
-            </button>
-          ) : null}
-        </div>
+        {filtrado ? (
+          <button
+            type="button"
+            onClick={() => {
+              setProcura("");
+              setBolsa(TODAS);
+              setSoSemSimbolo(false);
+              setSoFechadas(false);
+            }}
+            className="btn-ghost px-3"
+          >
+            Limpar
+          </button>
+        ) : null}
       </div>
+      ) : null}
 
       {visiveis.length === 0 ? (
-        <p className="py-6 text-center text-sm text-fg-muted">
+        <p className="card py-8 text-center text-sm text-fg-muted">
           {filtrado
             ? "Nenhum investimento com estes filtros."
-            : "Só há posições fechadas por aqui: carrega em “Só as fechadas” para as veres."}
+            : "Só há posições fechadas por aqui: carrega em “Já fechadas” para as veres."}
         </p>
       ) : (
         <>
           {/* Quantos ficaram de fora, e porquê. Uma lista filtrada sem contagem
               lê-se como a lista toda. */}
           {visiveis.length < items.length ? (
-            <p className="mb-2 text-xs text-fg-faint">
+            <p className="mb-2 text-[0.8125rem] text-fg-muted">
               {visiveis.length} de {items.length}.
               {/* O resto dos sem símbolo, quando estão escondidos por serem
                   posições fechadas. Sem esta frase, quem procura os onze que a

@@ -11,6 +11,7 @@
  * fila: o formulário não pode servir de oráculo de quem está inscrito.
  */
 
+import { Recado } from "@/components/PaginaSimples";
 import { useFormState, useFormStatus } from "react-dom";
 import { waitlistAction, type WaitlistState } from "@/app/landing-actions";
 
@@ -20,9 +21,9 @@ function Botao() {
     <button
       type="submit"
       disabled={pending}
-      className="rounded-full bg-fg px-5 py-2.5 text-sm font-medium text-bg disabled:opacity-60"
+      className="btn-primary w-full sm:w-auto"
     >
-      {pending ? "A guardar…" : "Avisem-me"}
+      {pending ? "A guardar…" : "Pedir acesso"}
     </button>
   );
 }
@@ -32,10 +33,10 @@ export function FilaDeEspera({ source }: { source: string }) {
 
   if (state.ok) {
     return (
-      <p role="status" className="rounded-xl border border-credit/30 bg-credit/10 px-4 py-3 text-sm">
+      <Recado>
         Ficou guardado. Quando abrir vaga, recebes um convite nesse email, e até
         lá não te escrevemos para mais nada.
-      </p>
+      </Recado>
     );
   }
 
@@ -52,30 +53,25 @@ export function FilaDeEspera({ source }: { source: string }) {
       />
       <input type="hidden" name="source" value={source} />
 
-      <label className="block text-sm">
-        <span className="mb-1 block text-fg-muted">O teu email</span>
+      <div>
+        <label className="label" htmlFor="fila-email">O teu email</label>
         <input
+          id="fila-email"
           type="email"
           name="email"
           required
           autoComplete="email"
-          className="w-full rounded-xl border border-hair2 bg-transparent px-4 py-2.5 text-fg outline-none focus:border-fg-faint"
+          placeholder="tu@exemplo.pt"
+          className="input"
         />
+      </div>
+
+      <label className="flex items-start gap-3 py-1 text-sm leading-relaxed text-fg-muted">
+        <input type="checkbox" name="consent" required className="mt-1 h-4 w-4 shrink-0" />
+        <span>Aceito que me escrevam quando houver vaga, e só para isso.</span>
       </label>
 
-      <label className="flex items-start gap-2 text-xs leading-snug text-fg-muted">
-        <input type="checkbox" name="consent" required className="mt-0.5" />
-        <span>
-          Aceito ser contactado quando houver vaga. Só para isso, sem
-          novidades, sem publicidade.
-        </span>
-      </label>
-
-      {state.error ? (
-        <p role="alert" className="text-sm text-debt">
-          {state.error}
-        </p>
-      ) : null}
+      {state.error ? <Recado tipo="erro">{state.error}</Recado> : null}
 
       <Botao />
     </form>

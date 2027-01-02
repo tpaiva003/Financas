@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { siteUrl } from "@/lib/email/send";
+import { PAGINAS_INDEXAVEIS } from "@/lib/paginas-indexaveis.mjs";
 
 /**
  * O sitemap, gerado pelo Next em /sitemap.xml.
@@ -8,12 +9,14 @@ import { siteUrl } from "@/lib/email/send";
  * /recuperar são públicos mas são portas de serviço — quem lá precisa de ir já
  * cá está, e um resultado de pesquisa a apontar para um formulário de login
  * não ajuda ninguém a perceber o que a app é.
+ *
+ * A lista é a mesma que tira o `noindex` do cabeçalho.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = siteUrl();
-  return [
-    { url: `${base}/`, changeFrequency: "weekly", priority: 1 },
-    { url: `${base}/privacidade`, changeFrequency: "monthly", priority: 0.3 },
-    { url: `${base}/termos`, changeFrequency: "monthly", priority: 0.3 },
-  ];
+  return PAGINAS_INDEXAVEIS.map((caminho) => ({
+    url: `${base}${caminho}`,
+    changeFrequency: caminho === "/" ? "weekly" : "monthly",
+    priority: caminho === "/" ? 1 : 0.3,
+  }));
 }

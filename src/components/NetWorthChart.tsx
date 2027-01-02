@@ -16,6 +16,7 @@
 
 import { useState } from "react";
 import { formatCents, type NetWorthSeries } from "@/lib/domain";
+import { ComoSeCalcula } from "./ui/ComoSeCalcula";
 import type {
   CapturaEstado,
   LinhaDeIndice,
@@ -52,9 +53,13 @@ function tracarComBuracos(
 }
 
 /** Que tipos de bem ganham linha própria, e como se chamam. */
-const TIPOS_COM_LINHA: { id: string; label: string }[] = [
-  { id: "investimento", label: "Investimentos" },
-  { id: "imovel", label: "Imóveis" },
+/*
+ * Nem verde nem vermelho, que aqui são ganho e perda. O ocre e o azul do total
+ * distinguem-se com qualquer daltonismo; o cinzento vai por ser contexto.
+ */
+const TIPOS_COM_LINHA: { id: string; label: string; cor: string }[] = [
+  { id: "investimento", label: "Investimentos", cor: "text-[#b87d2b]" },
+  { id: "imovel", label: "Imóveis", cor: "text-fg-faint" },
 ];
 
 export function NetWorthChart({
@@ -93,20 +98,19 @@ export function NetWorthChart({
      */
     if (captura === "falhou") {
       return (
-        <div className="card p-5">
-          <p className="eyebrow mb-2">Evolução do património</p>
+        <div>
+          <h2 className="eyebrow mb-2">Evolução</h2>
           <p role="alert" className="text-sm text-debt">
             Não consegui guardar a fotografia de hoje. Enquanto isto durar não há
-            histórico nenhum a acumular: se a migração `0027` não tiver sido
-            corrida, a tabela ainda não existe.
+            histórico nenhum a acumular.
           </p>
         </div>
       );
     }
 
     return (
-      <div className="card p-5">
-        <p className="eyebrow mb-2">Evolução do património</p>
+      <div>
+        <h2 className="eyebrow mb-2">Evolução</h2>
         <p className="text-sm text-fg-muted">
           {points.length === 0
             ? captura === "sem-bens"
@@ -118,11 +122,8 @@ export function NetWorthChart({
                 ".",
               ]}
         </p>
-        <p className="mt-2 text-xs text-fg-faint">
-          O património de antes não se reconstrói: cada bem só sabe o que vale
-          hoje, ao contrário das despesas, que são movimentos datados. Guarda-se
-          uma por dia a partir de agora, e o gráfico aparece assim que houver
-          duas.
+        <p className="mt-2 text-sm text-fg-muted">
+          Guarda-se uma por dia, e o gráfico aparece assim que houver duas.
         </p>
       </div>
     );
@@ -226,12 +227,17 @@ export function NetWorthChart({
   const pct = variacao ? variacao.changePct : null;
   const subiu = (cents ?? 0) >= 0;
 
+  const escolhido = sobre ?? points.length - 1;
+  const p = points[escolhido]!;
+  const anterior = escolhido > 0 ? points[escolhido - 1]! : null;
+  const delta = anterior ? p.netCents - anterior.netCents : null;
+
   return (
-    <div className="card p-5">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <p className="eyebrow">Evolução do património</p>
+    <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="eyebrow">Evolução</h2>
         {cents !== null ? (
-          <p className={`font-mono text-xs tnum ${subiu ? "text-credit" : "text-debt"}`}>
+          <p className={`font-mono text-[0.8125rem] tnum ${subiu ? "text-credit" : "text-debt"}`}>
             {subiu ? "+" : ""}
             <span className="dinheiro">{formatCents(cents)}</span>
             {/* Só há percentagem quando se parte de um património positivo: de
@@ -239,12 +245,8 @@ export function NetWorthChart({
                 aconteceu. Sem ela, mostra-se a variação em euros e mais nada. */}
             {pct !== null ? ` (${pct >= 0 ? "+" : ""}${Math.round(pct)}%)` : ""}
             {usarMedido && series.medido ? (
-              <span className="ml-1 text-fg-faint">desde {series.medido.dePeriodo}</span>
+              <span className="ml-1 font-sans text-fg-muted">desde {series.medido.dePeriodo}</span>
             ) : null}
-          </p>
-        ) : usarMedido ? (
-          <p className="font-mono text-xs text-fg-faint">
-            variação por medir
           </p>
         ) : null}
       </div>
@@ -253,106 +255,53 @@ export function NetWorthChart({
         A leitura do ponto escolhido, num sítio fixo.
 
         Fica **por cima** do gráfico e não numa caixa flutuante: uma caixa que
-        segue o rato tapa a linha e não existe no telemóvel. Aqui o número
-        aparece sempre no mesmo lugar, o que também o torna comparável enquanto
-        se percorre a série.
-
-        Sem ponto escolhido mostra-se o último — assim a linha nunca está vazia
-        e não há salto de altura ao passar o rato.
+        segue o rato tapa a linha e não existe no telemóvel. Sem ponto escolhido
+        mostra-se o último, e assim não há salto de altura ao passar o rato.
       */}
-      {linhasPorTipo.length > 0 ? (
-        <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-fg-faint">
-          {linhasPorTipo.map((l) => (
-            <span key={l.id} className="flex items-center gap-1.5">
-              <span
-                aria-hidden
-                className={`inline-block h-0 w-4 border-t ${l.id === "investimento" ? "border-credit/60" : "border-fg/50"}`}
-              />
-              {l.label}
-            </span>
-          ))}
-          <span>dentro do total, e não somados a ele.</span>
-        </p>
-      ) : null}
-
-      {linhasIndice.length > 0 ? (
-        <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-fg-faint">
-          {linhasIndice.map((l, k) => (
-            <span key={l.id} className="flex items-center gap-1.5">
-              <span
-                aria-hidden
-                className={`inline-block h-0 w-4 border-t ${k === 0 ? "border-dashed border-fg/40" : "border-dotted border-fg/30"}`}
-              />
-              {l.label}
-            </span>
-          ))}
-          <span>
-            partindo do mesmo valor, e sem os teus reforços: é contexto, não é
-            comparação.
+      <p aria-live="polite" className="mb-2 mt-1 flex min-h-[1.5rem] flex-wrap items-baseline gap-x-2 text-[0.8125rem]">
+        <span className="text-fg-muted">{p.label}</span>
+        <span className="font-mono tnum text-fg"><span className="dinheiro">{formatCents(p.netCents)}</span></span>
+        {delta !== null ? (
+          <span className={`font-mono tnum ${delta >= 0 ? "text-credit" : "text-debt"}`}>
+            {delta >= 0 ? "+" : ""}
+            <span className="dinheiro">{formatCents(delta)}</span>
+            <span className="font-sans"> no mês</span>
           </span>
-        </p>
-      ) : null}
+        ) : null}
+        {p.estimado ? <span className="text-fg-muted">reconstruído</span> : null}
+        {sobre !== null
+          ? linhasPorTipo.map((l) => {
+              const v = l.valores[sobre];
+              return v === null || v === undefined ? null : (
+                <span key={l.id} className="text-fg-muted">
+                  {l.label} <span className="dinheiro font-mono tnum">{formatCents(v)}</span>
+                </span>
+              );
+            })
+          : null}
+      </p>
 
-      {(() => {
-        const i = sobre ?? points.length - 1;
-        const p = points[i];
-        if (!p) return null;
-        const anterior = i > 0 ? points[i - 1] : null;
-        const delta = anterior ? p.netCents - anterior.netCents : null;
-        return (
-          <p className="mb-2 flex flex-wrap items-baseline gap-x-2 text-xs">
-            <span className="font-mono uppercase tracking-[0.04em] text-fg-faint">
-              {p.label}
-            </span>
-            <span className="font-mono tnum text-fg"><span className="dinheiro">{formatCents(p.netCents)}</span></span>
-            {delta !== null ? (
-              <span className={`font-mono tnum ${delta >= 0 ? "text-credit" : "text-debt"}`}>
-                {delta >= 0 ? "+" : ""}
-                <span className="dinheiro">{formatCents(delta)}</span> no mês
-              </span>
-            ) : null}
-            {p.estimado ? <span className="text-fg-faint">reconstruído</span> : null}
-            {sobre === null ? (
-              <span className="text-fg-faint">(passa o rato pelo gráfico)</span>
-            ) : null}
-          </p>
-        );
-      })()}
-
+      <div className="relative">
       <svg
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
-        className="h-40 w-full overflow-visible"
+        className="h-44 w-full overflow-visible rounded-inner sm:h-56"
         role="img"
-        aria-label={`Património líquido de ${points[0]!.label} a ${points.at(-1)!.label}`}
+        aria-label={`Património líquido de ${points[0]!.label} a ${points.at(-1)!.label}. As setas percorrem os meses.`}
+        // Os valores mês a mês só se viam com o rato ou com o dedo.
+        tabIndex={0}
+        onKeyDown={(e) => {
+          const passo = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+          if (passo === 0) return;
+          e.preventDefault();
+          const fim = points.length - 1;
+          setSobre((i) => Math.min(fim, Math.max(0, (i ?? (passo > 0 ? -1 : fim)) + passo)));
+        }}
+        onBlur={() => setSobre(null)}
         onMouseLeave={() => setSobre(null)}
         onPointerLeave={() => setSobre(null)}
       >
-        <path d={area} className={subiu ? "fill-credit/10" : "fill-debt/10"} />
-        {temEstimado ? (
-          <path
-            d={tracoEstimado}
-            fill="none"
-            className="stroke-fg-faint"
-            strokeWidth={1.2}
-            strokeDasharray="3 2"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            vectorEffect="non-scaling-stroke"
-          />
-        ) : null}
-        {tracoMedido ? (
-          <path
-            d={tracoMedido}
-            fill="none"
-            className={subiu ? "stroke-credit" : "stroke-debt"}
-            strokeWidth={1.2}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            vectorEffect="non-scaling-stroke"
-          />
-        ) : null}
-
+        <path d={area} className="fill-marca-tinta/10" />
         {mostraZero ? (
           <line
             x1={0}
@@ -360,41 +309,13 @@ export function NetWorthChart({
             y1={zeroY}
             y2={zeroY}
             className="stroke-fg-faint"
-            strokeWidth={0.4}
-            strokeDasharray="2 1.5"
+            strokeWidth={1}
             vectorEffect="non-scaling-stroke"
           />
         ) : null}
 
-        {/*
-          As linhas por tipo de bem: investimentos e imóveis.
-
-          Vão a cheio e finas, e não a tracejado como os índices, porque isto é
-          medido e aquilo é contexto. Só aparecem onde há repartição gravada —
-          os pontos reconstruídos não a têm, porque a reconstrução sabe somar o
-          total e não sabe reparti-lo.
-        */}
-        {linhasPorTipo.map((l) => {
-          const d = tracarComBuracos(l.valores, x, y);
-          if (!d) return null;
-          return (
-            <path
-              key={l.id}
-              d={d}
-              fill="none"
-              className={l.id === "investimento" ? "stroke-credit/50" : "stroke-fg/40"}
-              strokeWidth={0.9}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-              vectorEffect="non-scaling-stroke"
-            />
-          );
-        })}
-
-        {/*
-          Os índices, a tracejado fino e por baixo da linha do património: são
-          contexto, não são a coisa que se veio ver.
-        */}
+        {/* Os índices, a tracejado fino e por baixo da linha do património: são
+            contexto, não são a coisa que se veio ver. */}
         {linhasIndice.map((l, k) => {
           const d = tracarComBuracos(l.valores, x, y);
           if (!d) return null;
@@ -403,49 +324,81 @@ export function NetWorthChart({
               key={l.id}
               d={d}
               fill="none"
-              className={k === 0 ? "stroke-fg/30" : "stroke-fg/20"}
-              strokeWidth={0.8}
-              strokeDasharray={k === 0 ? "2 2" : "1 2"}
+              className="stroke-fg-faint"
+              strokeWidth={1.25}
+              strokeDasharray={k === 0 ? "6 4" : "1.5 4"}
               vectorEffect="non-scaling-stroke"
             />
           );
         })}
 
+        {/* As linhas por tipo vão a cheio, porque isto é medido. Só aparecem
+            onde há repartição gravada: a reconstrução sabe somar o total e não
+            sabe reparti-lo. */}
+        {linhasPorTipo.map((l) => {
+          const d = tracarComBuracos(l.valores, x, y);
+          if (!d) return null;
+          return (
+            <path
+              key={l.id}
+              d={d}
+              fill="none"
+              stroke="currentColor"
+              className={l.cor}
+              strokeWidth={1.5}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          );
+        })}
+
+        {tracoEstimado ? (
+          <path
+            d={tracoEstimado}
+            fill="none"
+            className="stroke-marca-tinta/70"
+            strokeWidth={2}
+            strokeDasharray="5 5"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        ) : null}
+        {tracoMedido ? (
+          <path
+            d={tracoMedido}
+            fill="none"
+            className="stroke-marca-tinta"
+            strokeWidth={2}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        ) : null}
+
         {/* A guia vertical do ponto escolhido. Ajuda a ler a data em baixo. */}
-        {sobre !== null && points[sobre] ? (
+        {sobre !== null ? (
           <line
             x1={x(sobre)}
             x2={x(sobre)}
             y1={0}
             y2={H}
-            className="stroke-fg/25"
-            strokeWidth={0.5}
+            className="stroke-fg/30"
+            strokeWidth={1}
             vectorEffect="non-scaling-stroke"
           />
         ) : null}
-
-        {points.map((p, i) => (
-          <circle
-            key={p.onDate}
-            cx={x(i)}
-            cy={y(p.netCents)}
-            r={sobre === i ? 1.6 : p.estimado ? 0.6 : 0.9}
-            className={
-              sobre === i ? "fill-fg" : p.estimado ? "fill-fg/25" : "fill-fg/60"
-            }
-          />
-        ))}
 
         {/*
           As faixas de deteção, invisíveis e do topo ao fundo.
           São a última coisa desenhada para ficarem por cima de tudo, e por isso
           apanham o ponteiro em qualquer altura da coluna.
         */}
-        {points.map((p, i) => {
-          const largura = points.length > 1 ? W / (points.length - 1) : W;
+        {points.map((pt, i) => {
+          const largura = W / (points.length - 1);
           return (
             <rect
-              key={`hit-${p.onDate}`}
+              key={pt.onDate}
               x={Math.max(0, x(i) - largura / 2)}
               y={0}
               width={largura}
@@ -458,34 +411,69 @@ export function NetWorthChart({
           );
         })}
       </svg>
+        {/* O ponto é HTML: dentro do SVG, que estica, saía achatado. */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-marca-tinta ring-2 ring-panel"
+          style={{ left: `${(x(escolhido) / W) * 100}%`, top: `${(y(p.netCents) / H) * 100}%` }}
+        />
+      </div>
 
-      <div className="mt-2 flex justify-between font-mono text-[10px] uppercase tracking-[0.04em] text-fg-faint">
+      <div className="mt-2 flex justify-between text-xs text-fg-muted">
         <span>{points[0]!.label}</span>
-        {points.length > 2 ? <span>{points[Math.floor(points.length / 2)]!.label}</span> : null}
+        {points.length > 2 ? <span>{points[Math.floor((points.length - 1) / 2)]!.label}</span> : null}
         <span>{points.at(-1)!.label}</span>
       </div>
 
-      {temEstimado ? (
-        <p className="mt-2 text-[11px] leading-snug text-fg-faint">
-          <span className="mr-1 inline-block h-[2px] w-4 border-t-2 border-dashed border-fg-faint align-middle" />
-          A parte a tracejado é <span className="text-fg-muted">reconstruída</span>, não
-          medida: os investimentos saem dos teus movimentos e das cotações, o
-          crédito da própria amortização, e os imóveis com escritura datada
-          seguem o índice do concelho. As contas entram ao valor de hoje: um
-          saldo não guarda passado. Daí para a frente é o que foi mesmo
-          registado.{" "}
-          {series.medido
-            ? `Por isso a variação em cima conta a partir de ${series.medido.dePeriodo}, que é a primeira fotografia a sério: comparar hoje com a reconstrução mediria sobretudo a distância entre ela e a realidade.`
-            : "Ainda não há duas fotografias a sério para comparar, e por isso não se mostra variação nenhuma: a que sairia daqui seria contra a reconstrução."}
-        </p>
-      ) : null}
+      <ul className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-muted">
+        {temEstimado ? <Legenda traco="border-dashed border-marca-tinta/70">Reconstruído, não medido</Legenda> : null}
+        {linhasPorTipo.map((l) => (
+          <Legenda key={l.id} traco={`border-current ${l.cor}`}>
+            {l.label}
+          </Legenda>
+        ))}
+        {linhasIndice.map((l, k) => (
+          <Legenda key={l.id} traco={`border-fg-faint ${k === 0 ? "border-dashed" : "border-dotted"}`}>
+            {l.label}
+          </Legenda>
+        ))}
+        {mostraZero ? <Legenda traco="border-fg-faint">Zero: abaixo, deves mais do que tens</Legenda> : null}
+      </ul>
 
-      {mostraZero ? (
-        <p className="mt-2 text-[11px] leading-snug text-fg-faint">
-          O tracejado horizontal é o zero: abaixo dele, as dívidas ainda são mais
-          do que os bens.
-        </p>
+      {temEstimado || linhasIndice.length > 0 || linhasPorTipo.length > 0 ? (
+        <ComoSeCalcula titulo="Como ler este gráfico" className="mt-1">
+          {temEstimado ? (
+            <p>
+              A parte a tracejado é reconstruída: os investimentos saem dos teus
+              movimentos e das cotações, o crédito da própria amortização, e os
+              imóveis com escritura datada seguem o índice do concelho. As contas
+              entram ao valor de hoje, porque um saldo não guarda passado. Daí
+              para a frente é o que foi mesmo registado.{" "}
+              {series.medido
+                ? `A variação conta a partir de ${series.medido.dePeriodo}, a primeira fotografia a sério: comparar hoje com a reconstrução mediria sobretudo a distância entre ela e a realidade.`
+                : "Ainda não há duas fotografias a sério para comparar, e por isso não se mostra variação nenhuma."}
+            </p>
+          ) : null}
+          {linhasPorTipo.length > 0 ? (
+            <p>As linhas por tipo estão dentro do total, e não somadas a ele.</p>
+          ) : null}
+          {linhasIndice.length > 0 ? (
+            <p>
+              Os índices partem do mesmo valor e não levam os teus reforços: são
+              contexto, não são comparação.
+            </p>
+          ) : null}
+        </ComoSeCalcula>
       ) : null}
     </div>
+  );
+}
+
+function Legenda({ traco, children }: { traco: string; children: React.ReactNode }) {
+  return (
+    <li className="flex items-center gap-1.5">
+      <span aria-hidden className={`inline-block h-0 w-5 shrink-0 border-t-2 ${traco}`} />
+      <span className="text-fg-muted">{children}</span>
+    </li>
   );
 }

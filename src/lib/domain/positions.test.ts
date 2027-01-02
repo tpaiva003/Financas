@@ -531,3 +531,47 @@ describe("ficaVazio", () => {
     expect(ficaVazio({ quantity: null, unitCostCents: null }, [{}])).toBe(false);
   });
 });
+
+describe("fechar uma posição", () => {
+  const t = (id: string, date: string, kind: Trade["kind"], quantity: number | null, amountCents: number): Trade =>
+    ({ id, date, kind, quantity, amountCents });
+
+  it("frações que em binário não somam certo fecham na mesma", () => {
+    // 0,1 + 0,2 - 0,3 dá 0,00000000000000005 e a posição ficava aberta.
+    const p = buildPosition([
+      t("a", "2025-01-01", "compra", 0.1, 1_000),
+      t("b", "2025-02-01", "compra", 0.2, 2_000),
+      t("c", "2025-03-01", "venda", 0.3, 4_000),
+    ]);
+    expect(p).toMatchObject({ quantity: 0, costCents: 0, realizedGainCents: 1_000, oversold: false });
+  });
+
+  it("e não acusam uma venda a mais que não houve", () => {
+    // 0,7 + 0,1 dá 0,7999999999999999, menos do que os 0,8 vendidos.
+    const p = buildPosition([
+      t("a", "2025-01-01", "compra", 0.7, 7_000),
+      t("b", "2025-02-01", "compra", 0.1, 1_000),
+      t("c", "2025-03-01", "venda", 0.8, 9_000),
+    ]);
+    expect(p).toMatchObject({ quantity: 0, oversold: false });
+  });
+
+  it("uma sobra a sério continua a ser posição, por pequena que seja", () => {
+    const p = buildPosition([
+      t("a", "2025-01-01", "compra", 1, 5_000_000),
+      t("b", "2025-02-01", "venda", 0.9999, 5_000_000),
+    ]);
+    expect(p.quantity).toBeCloseTo(0.0001, 10);
+  });
+
+  it("a comissão da venda que fechou a posição desconta no ganho", () => {
+    const p = buildPosition([
+      t("a", "2025-01-01", "compra", 10, 100_000),
+      t("b", "2025-06-01", "venda", 10, 120_000),
+      t("c", "2025-06-01", "custo", null, 500),
+    ]);
+    // Entraram 1005 €, saíram 1200 €: ganharam-se 195 €, não 200 €.
+    expect(p.realizedGainCents).toBe(19_500);
+    expect(buildPositionReturn(p, 12_000, "2025-12-01").totalGainCents).toBe(19_500);
+  });
+});

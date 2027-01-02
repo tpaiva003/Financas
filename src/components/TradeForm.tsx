@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { addAssetTradeAction, type ActionState } from "@/app/(app)/actions";
+import { addAssetTradeAction } from "@/app/(app)/actions/movimentos";
+import type { ActionState } from "@/app/(app)/actions/_tipos";
+import { parseMoneyInput } from "@/lib/money-input";
 import {
   FX_CURRENCIES,
   TRADE_KIND_LABELS,
@@ -32,7 +34,16 @@ function parse(value: string): number | null {
  * euros que vai ficar gravado, para se conferir antes de gravar em vez de
  * descobrir depois.
  */
-export function TradeForm({ assetId, assetName }: { assetId: string; assetName: string }) {
+export function TradeForm({
+  assetId,
+  assetName,
+  aoGravar,
+}: {
+  assetId: string;
+  assetName: string;
+  /** Quem abriu o formulário fecha-o aqui, com a mensagem para mostrar. */
+  aoGravar?: (mensagem: string) => void;
+}) {
   const [state, action] = useFormState(addAssetTradeAction, empty);
   const [kind, setKind] = useState<TradeKind>("compra");
   const [currency, setCurrency] = useState<FxCurrency>("EUR");
@@ -42,9 +53,15 @@ export function TradeForm({ assetId, assetName }: { assetId: string; assetName: 
   const [rateNote, setRateNote] = useState<string | null>(null);
   const [fetching, setFetching] = useState(false);
 
+  const avisar = useRef(aoGravar);
+  avisar.current = aoGravar;
+  useEffect(() => {
+    if (state.ok) avisar.current?.(state.message ?? "Movimento registado.");
+  }, [state]);
+
   const hasUnits = kind === "compra" || kind === "venda";
   const foreign = currency !== "EUR";
-  const amountValue = parse(amount);
+  const amountValue = parseMoneyInput(amount);
   const rateValue = parse(rate);
   const eurPreview =
     foreign && amountValue !== null && rateValue !== null && rateValue > 0
@@ -75,10 +92,7 @@ export function TradeForm({ assetId, assetName }: { assetId: string; assetName: 
   }
 
   return (
-    <details className="card p-5">
-      <summary className="cursor-pointer text-sm font-medium text-fg">Registar movimento</summary>
-
-      <form action={action} className="mt-4 space-y-4">
+      <form action={action} className="space-y-4">
         <input type="hidden" name="assetId" value={assetId} />
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -150,7 +164,7 @@ export function TradeForm({ assetId, assetName }: { assetId: string; assetName: 
         {foreign ? (
           <div className="painel">
             <p className="label mb-1">Câmbio</p>
-            <p className="mb-3 text-xs text-fg-faint">
+            <p className="mb-3 text-[0.8125rem] text-fg-muted">
               Quantos {currency} por euro. Podes ir buscar a taxa de referência do
               dia, ou escrever a que a corretora te aplicou, que é a que saiu
               mesmo da conta e costuma trazer spread.
@@ -175,12 +189,12 @@ export function TradeForm({ assetId, assetName }: { assetId: string; assetName: 
                 type="button"
                 onClick={fetchRate}
                 disabled={fetching}
-                className="btn-ghost h-11 shrink-0 px-3 text-xs"
+                className="btn-secondary shrink-0"
               >
                 {fetching ? "A buscar…" : "Taxa do dia"}
               </button>
             </div>
-            {rateNote ? <p className="mt-2 text-xs text-fg-muted">{rateNote}</p> : null}
+            {rateNote ? <p className="mt-2 text-[0.8125rem] text-fg-muted">{rateNote}</p> : null}
             {eurPreview !== null ? (
               <p className="mt-2 text-sm text-fg">
                 Fica gravado como <span className="tnum"><span className="dinheiro">{formatCents(eurPreview)}</span></span>.
@@ -195,7 +209,7 @@ export function TradeForm({ assetId, assetName }: { assetId: string; assetName: 
         </div>
 
         {state.error ? (
-          <p role="alert" className="rounded-xl border border-debt/30 bg-debt/10 px-4 py-3 text-sm text-debt">
+          <p role="alert" className="rounded-inner bg-debt/10 px-4 py-3 text-sm text-debt">
             {state.error}
           </p>
         ) : null}
@@ -203,7 +217,6 @@ export function TradeForm({ assetId, assetName }: { assetId: string; assetName: 
 
         <SaveButton name={assetName} />
       </form>
-    </details>
   );
 }
 

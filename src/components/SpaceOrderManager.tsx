@@ -1,6 +1,7 @@
 "use client";
 
-import { moveSpaceAction } from "@/app/(app)/actions";
+import { moveSpaceAction } from "@/app/(app)/actions/ambientes";
+import { Icone } from "./ui/Icones";
 
 /**
  * Ordem dos ambientes. Setas em vez de arrastar: funciona bem no telemóvel e
@@ -16,28 +17,28 @@ export function SpaceOrderManager({
   if (spaces.length < 2) return null;
 
   return (
-    <ul className="divide-y divide-hair2 rounded-xl border border-hair">
-      {spaces.map((s, i) => (
-        <li key={s.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-          <span className={`truncate text-sm ${s.id === currentId ? "text-fg" : "text-fg-muted"}`}>
-            {s.name}
-            {s.id === currentId ? (
-              <span className="ml-2 chip border-hair text-fg-faint">atual</span>
-            ) : null}
-          </span>
-          <span className="flex shrink-0 items-center gap-1">
-            <MoveButton spaceId={s.id} dir="up" disabled={i === 0} label="Subir" glyph="↑" />
-            <MoveButton
-              spaceId={s.id}
-              dir="down"
-              disabled={i === spaces.length - 1}
-              label="Descer"
-              glyph="↓"
-            />
-          </span>
-        </li>
-      ))}
-    </ul>
+    <div>
+      <p className="mb-3 text-sm text-fg-muted">É por esta ordem que aparecem quando trocas de ambiente.</p>
+      <ol className="divide-y divide-hair2">
+        {spaces.map((s, i) => (
+          <li key={s.id} className="flex items-center justify-between gap-3 py-1.5">
+            <span className="min-w-0 break-words text-sm text-fg">
+              {s.name}
+              {s.id === currentId ? <span className="ml-2 text-[0.8125rem] text-fg-muted">este</span> : null}
+            </span>
+            <span className="flex shrink-0 items-center">
+              <MoveButton spaceId={s.id} dir="up" disabled={i === 0} rotulo={`Subir ${s.name}`} />
+              <MoveButton
+                spaceId={s.id}
+                dir="down"
+                disabled={i === spaces.length - 1}
+                rotulo={`Descer ${s.name}`}
+              />
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -45,14 +46,12 @@ function MoveButton({
   spaceId,
   dir,
   disabled,
-  label,
-  glyph,
+  rotulo,
 }: {
   spaceId: string;
   dir: "up" | "down";
   disabled: boolean;
-  label: string;
-  glyph: string;
+  rotulo: string;
 }) {
   return (
     <form action={moveSpaceAction}>
@@ -61,11 +60,10 @@ function MoveButton({
       <button
         type="submit"
         disabled={disabled}
-        aria-label={`${label} ${spaceId}`}
-        title={label}
-        className="btn-ghost px-2 text-xs disabled:opacity-30"
+        aria-label={rotulo}
+        className="grid h-11 w-11 place-items-center rounded-full text-fg-muted transition-colors hover:bg-panel2 hover:text-fg disabled:opacity-30"
       >
-        {glyph}
+        <Icone nome="baixo" tamanho={18} className={dir === "up" ? "rotate-180" : undefined} />
       </button>
     </form>
   );

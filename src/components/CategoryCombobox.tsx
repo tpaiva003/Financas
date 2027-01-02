@@ -11,26 +11,30 @@ interface Cat {
 /**
  * Campo de categoria pesquisável: o utilizador começa a escrever e o browser
  * sugere/filtra (datalist nativo). O id da categoria correspondente vai num
- * input escondido; texto sem correspondência = sem categoria.
+ * input escondido; texto sem correspondência = sem categoria, e isso diz-se.
  */
 export function CategoryCombobox({
   categories,
   name = "categoryId",
   initialId = "",
   inputId = "categoryId",
+  aoMudar,
 }: {
   categories: Cat[];
   name?: string;
   initialId?: string;
   inputId?: string;
+  /** O id da categoria reconhecida, ou "" quando não há nenhuma. */
+  aoMudar?: (id: string) => void;
 }) {
   const listId = useId();
-  const initial = categories.find((c) => c.id === initialId);
-  const [text, setText] = useState(initial?.name ?? "");
+  const avisoId = useId();
+  const [text, setText] = useState(categories.find((c) => c.id === initialId)?.name ?? "");
 
-  const match = categories.find(
-    (c) => c.name.trim().toLowerCase() === text.trim().toLowerCase(),
-  );
+  const reconhecer = (t: string) =>
+    categories.find((c) => c.name.trim().toLowerCase() === t.trim().toLowerCase())?.id ?? "";
+  const id = reconhecer(text);
+  const perdida = text.trim() !== "" && !id;
 
   return (
     <>
@@ -38,9 +42,13 @@ export function CategoryCombobox({
         id={inputId}
         list={listId}
         value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder="Sem categoria, escreve para procurar"
+        onChange={(e) => {
+          setText(e.target.value);
+          aoMudar?.(reconhecer(e.target.value));
+        }}
+        placeholder="Escreve para procurar"
         autoComplete="off"
+        aria-describedby={perdida ? avisoId : undefined}
         className="input"
       />
       <datalist id={listId}>
@@ -50,7 +58,12 @@ export function CategoryCombobox({
           </option>
         ))}
       </datalist>
-      <input type="hidden" name={name} value={match?.id ?? ""} />
+      <input type="hidden" name={name} value={id} />
+      {perdida ? (
+        <p id={avisoId} className="mt-1.5 text-xs text-fg-muted">
+          Nenhuma categoria com esse nome. Assim fica sem categoria.
+        </p>
+      ) : null}
     </>
   );
 }

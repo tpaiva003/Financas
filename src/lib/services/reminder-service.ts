@@ -9,7 +9,7 @@
 
 import { getRepository } from "@/lib/data";
 import { lerImportacoes } from "@/lib/data/leituras";
-import { reminderStatus, sortByUrgency, type ReminderStatus } from "@/lib/domain";
+import { diaEmPortugal, hojeEmPortugal, reminderStatus, sortByUrgency, type ReminderStatus } from "@/lib/domain";
 import { IMPORT_SOURCES } from "@/lib/import/types";
 
 export interface SpaceReminders {
@@ -28,7 +28,7 @@ export function sourceLabel(id: string): string {
 export async function getSpaceReminders(
   spaceId: string,
   spaceName: string,
-  today = new Date().toISOString().slice(0, 10),
+  today = hojeEmPortugal(),
 ): Promise<SpaceReminders> {
   const repo = getRepository();
   const [configured, batches] = await Promise.all([
@@ -59,7 +59,7 @@ export async function getSpaceReminders(
             source: r.source,
             label: r.label || sourceLabel(r.source),
             frequency: r.frequency,
-            lastImportAt: last?.createdAt ?? null,
+            lastImportAt: last ? diaEmPortugal(last.createdAt) : null,
             lastTransactionDate: last?.lastTransactionDate ?? null,
           },
           today,
@@ -70,7 +70,7 @@ export async function getSpaceReminders(
   const known = new Set(configured.map((r) => r.source));
   const unconfigured = [...latest.entries()]
     .filter(([source]) => !known.has(source))
-    .map(([source, v]) => ({ source, label: sourceLabel(source), lastImportAt: v.createdAt }))
+    .map(([source, v]) => ({ source, label: sourceLabel(source), lastImportAt: diaEmPortugal(v.createdAt) }))
     .sort((a, b) => (a.lastImportAt < b.lastImportAt ? 1 : -1));
 
   return { spaceId, spaceName, reminders, unconfigured };
@@ -79,7 +79,7 @@ export async function getSpaceReminders(
 /** Lembretes de todos os ambientes, para o aviso visual global. */
 export async function getAllReminders(
   spaces: { id: string; name: string }[],
-  today = new Date().toISOString().slice(0, 10),
+  today = hojeEmPortugal(),
 ): Promise<SpaceReminders[]> {
   return Promise.all(spaces.map((s) => getSpaceReminders(s.id, s.name, today)));
 }

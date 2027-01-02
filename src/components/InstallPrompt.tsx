@@ -73,27 +73,19 @@ export function InstallPrompt() {
   };
 
   return (
-    <div className="card flex flex-wrap items-center justify-between gap-4 p-4">
-      <div className="flex min-w-0 items-center gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-panel2 text-fg">
-          ↓
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm font-medium">Instala a Rachar no telemóvel</p>
-          <p className="mt-0.5 text-xs text-fg-muted">
-            {isIos ? (
-              <>
-                No Safari: <span className="text-fg">Partilhar</span> e depois{" "}
-                <span className="text-fg">Adicionar ao ecrã principal</span>.
-              </>
-            ) : (
-              "Abre como uma app, sem barra de endereço, e chega-se mais depressa."
-            )}
-          </p>
-        </div>
-      </div>
-
-      <div className="flex shrink-0 items-center gap-2">
+    <div className="card p-5">
+      <p className="text-sm font-medium">Instala a Rachar no telemóvel</p>
+      <p className="mt-0.5 text-[0.8125rem] leading-snug text-fg-muted">
+        {isIos ? (
+          <>
+            No Safari: <span className="text-fg">Partilhar</span> e depois{" "}
+            <span className="text-fg">Adicionar ao ecrã principal</span>.
+          </>
+        ) : (
+          "Abre como uma app, sem barra de endereço, e chega-se mais depressa."
+        )}
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         {event ? (
           <button
             type="button"
@@ -103,12 +95,12 @@ export function InstallPrompt() {
               if (choice.outcome === "accepted") setHidden(true);
               setEvent(null);
             }}
-            className="btn-primary px-4 py-2 text-sm"
+            className="btn-secondary"
           >
             Instalar
           </button>
         ) : null}
-        <button type="button" onClick={dismiss} className="btn-ghost px-3 text-xs">
+        <button type="button" onClick={dismiss} className={`btn-ghost ${event ? "" : "-ml-5"}`}>
           Agora não
         </button>
       </div>

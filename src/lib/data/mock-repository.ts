@@ -6,6 +6,7 @@
  * suas pessoais, mais as que o dono tornou visíveis.
  */
 
+import type { AlcunhaGuardada } from "@/lib/domain";
 import { randomUUID } from "node:crypto";
 import { stableUid, ticketAberto } from "@/lib/domain";
 import type { Expense, Settlement, ClassificationRule, Split, TicketStatus, EtapaAvaliacao } from "@/lib/domain";
@@ -22,11 +23,14 @@ import type {
   CreateExpenseInput,
   CreateSettlementInput,
   CreateSpaceInput,
+  CreateExpensesResult,
   CreateImportBatchInput,
+  UpdateImportBatchInput,
   ImportBatch,
   ImportTemplate,
   ImportReminder,
   SpendingGoal,
+  MerchantAlias,
   Asset,
   AssetTrade,
   StoredQuote,
@@ -93,6 +97,7 @@ interface Store {
   importTemplates: ImportTemplate[];
   importReminders: ImportReminder[];
   spendingGoals: SpendingGoal[];
+  merchantAliases: MerchantAlias[];
   assets: Asset[];
   assetTrades: AssetTrade[];
   netWorthSnapshots: NetWorthSnapshotRow[];
@@ -141,6 +146,7 @@ function getStore(): Store {
       importTemplates: [],
       importReminders: [],
       spendingGoals: [],
+      merchantAliases: [],
       // Semeados: sem eles, metade dos ecrãs abre vazia e não há capturas para
       // a landing. As coleções que ficam a zero são as que ainda não têm
       // exemplo escrito.
@@ -162,6 +168,51 @@ function getStore(): Store {
     };
   }
   return globalForStore.__financasStore;
+}
+
+/** A despesa tal como fica guardada. */
+function novaDespesa(input: CreateExpenseInput): Expense {
+  const now = new Date().toISOString();
+  // O import passa o UID calculado a partir da transação do extrato; nos
+  // restantes casos derivamos dos campos da despesa.
+  const uid =
+    input.uid ??
+    stableUid({
+      source: input.origin,
+      description: input.description,
+      amountCents: input.amountCents,
+      currency: input.currency,
+      transactionDate: input.transactionDate,
+      account: null,
+    });
+  return {
+    id: randomUUID(),
+    spaceId: input.spaceId,
+    uid,
+    description: input.description,
+    amountCents: input.amountCents,
+    currency: input.currency,
+    transactionDate: input.transactionDate,
+    postedDate: input.postedDate ?? null,
+    categoryId: input.categoryId ?? null,
+    payerId: input.payerId,
+    kind: input.kind,
+    split: input.split,
+    origin: input.origin,
+    status: input.status ?? "confirmed",
+    ownerId: input.ownerId,
+    visibleToPartner: input.visibleToPartner ?? false,
+    createdBy: input.createdBy,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+    settledAt: null,
+    recurringId: input.recurringId ?? null,
+    importBatchId: input.importBatchId ?? null,
+    approvalStatus: input.approvalStatus ?? null,
+    approverId: input.approverId ?? null,
+    submittedBy: input.submittedBy ?? null,
+  };
 }
 
 /** Pode o viewer ver esta despesa? (privacidade das pessoais) */
@@ -279,6 +330,22 @@ export class MockRepository implements Repository {
     return exp + set;
   }
 
+  async hasHiddenPersonalExpenses(
+    memberId: string,
+    spaceId: string,
+    exceptUserId: string | null,
+  ): Promise<boolean> {
+    return getStore().expenses.some(
+      (e) =>
+        e.spaceId === spaceId &&
+        !e.deletedAt &&
+        e.kind !== "shared" &&
+        e.ownerId === memberId &&
+        e.visibleToPartner !== true &&
+        (exceptUserId === null || e.createdBy !== exceptUserId),
+    );
+  }
+
   async listExpenses(filters: ExpenseFilters): Promise<Expense[]> {
     const store = getStore();
     return store.expenses
@@ -303,49 +370,28 @@ export class MockRepository implements Repository {
   }
 
   async createExpense(input: CreateExpenseInput): Promise<Expense> {
-    const now = new Date().toISOString();
-    // O import passa o UID calculado a partir da transação do extrato; nos
-    // restantes casos derivamos dos campos da despesa.
-    const uid =
-      input.uid ??
-      stableUid({
-        source: input.origin,
-        description: input.description,
-        amountCents: input.amountCents,
-        currency: input.currency,
-        transactionDate: input.transactionDate,
-        account: null,
-      });
-    const expense: Expense = {
-      id: randomUUID(),
-      spaceId: input.spaceId,
-      uid,
-      description: input.description,
-      amountCents: input.amountCents,
-      currency: input.currency,
-      transactionDate: input.transactionDate,
-      postedDate: input.postedDate ?? null,
-      categoryId: input.categoryId ?? null,
-      payerId: input.payerId,
-      kind: input.kind,
-      split: input.split,
-      origin: input.origin,
-      status: input.status ?? "confirmed",
-      ownerId: input.ownerId,
-      visibleToPartner: input.visibleToPartner ?? false,
-      createdBy: input.createdBy,
-      createdAt: now,
-      updatedAt: now,
-      deletedAt: null,
-      settledAt: null,
-      recurringId: input.recurringId ?? null,
-      importBatchId: input.importBatchId ?? null,
-      approvalStatus: input.approvalStatus ?? null,
-      approverId: input.approverId ?? null,
-      submittedBy: input.submittedBy ?? null,
-    };
+    const expense = novaDespesa(input);
     getStore().expenses.unshift(expense);
     return expense;
+  }
+
+  async createExpenses(
+    spaceId: string,
+    inputs: Omit<CreateExpenseInput, "spaceId">[],
+  ): Promise<CreateExpensesResult> {
+    const store = getStore();
+    // O índice único da base de dados (0023), aqui à mão: por ambiente, e só
+    // entre as não eliminadas.
+    const jaLa = new Set((await this.listExpenseUids(spaceId)).map((e) => e.uid));
+    const criadas: string[] = [];
+    for (const input of inputs) {
+      const expense = novaDespesa({ ...input, spaceId });
+      if (jaLa.has(expense.uid)) continue;
+      jaLa.add(expense.uid);
+      store.expenses.unshift(expense);
+      criadas.push(expense.uid);
+    }
+    return { criadas, repetidas: inputs.length - criadas.length };
   }
 
   async updateExpense(
@@ -436,6 +482,7 @@ export class MockRepository implements Repository {
       valueType: input.valueType,
       frequency: input.frequency,
       nextDate: input.nextDate,
+      anchorDay: input.anchorDay ?? null,
       endDate: input.endDate ?? null,
       status: "active",
       createdBy: input.createdBy ?? null,
@@ -456,6 +503,7 @@ export class MockRepository implements Repository {
     if (patch.valueType !== undefined) r.valueType = patch.valueType;
     if (patch.frequency !== undefined) r.frequency = patch.frequency;
     if (patch.nextDate !== undefined) r.nextDate = patch.nextDate;
+    if (patch.anchorDay !== undefined) r.anchorDay = patch.anchorDay;
     if (patch.endDate !== undefined) r.endDate = patch.endDate;
     if (patch.status !== undefined) r.status = patch.status;
   }
@@ -881,6 +929,43 @@ export class MockRepository implements Repository {
     );
   }
 
+  async listMerchantAliases(spaceId: string): Promise<MerchantAlias[]> {
+    return getStore()
+      .merchantAliases.filter((a) => a.spaceId === spaceId)
+      .map((a) => ({ ...a }));
+  }
+
+  async upsertMerchantAliases(
+    spaceId: string,
+    rows: AlcunhaGuardada[],
+    createdBy: string | null,
+  ): Promise<void> {
+    const store = getStore();
+    for (const { originKey, targetKey, targetName } of rows) {
+      const cur = store.merchantAliases.find(
+        (a) => a.spaceId === spaceId && a.originKey === originKey,
+      );
+      if (cur) Object.assign(cur, { targetKey, targetName, createdBy });
+      else {
+        store.merchantAliases.push({
+          spaceId,
+          originKey,
+          targetKey,
+          targetName,
+          createdBy,
+          createdAt: new Date().toISOString(),
+        });
+      }
+    }
+  }
+
+  async deleteMerchantAliases(spaceId: string, originKeys: string[]): Promise<void> {
+    const store = getStore();
+    store.merchantAliases = store.merchantAliases.filter(
+      (a) => !(a.spaceId === spaceId && originKeys.includes(a.originKey)),
+    );
+  }
+
   async listAssets(spaceId: string): Promise<Asset[]> {
     // A mesma regra do Supabase: a ordem escolhida à mão primeiro, e quem nunca
     // foi mexido fica por ordem de criação. Um mock mais permissivo do que a
@@ -1006,6 +1091,13 @@ export class MockRepository implements Repository {
     };
     getStore().assetTrades.push(trade);
     return trade;
+  }
+
+  async createAssetTrades(
+    spaceId: string,
+    inputs: Omit<CreateAssetTradeInput, "spaceId">[],
+  ): Promise<void> {
+    for (const input of inputs) await this.createAssetTrade({ ...input, spaceId });
   }
 
   async deleteAssetTrade(id: string, spaceId: string): Promise<void> {
@@ -1154,6 +1246,8 @@ export class MockRepository implements Repository {
     store.expenses = store.expenses.filter((e) => !soleSpaces.includes(e.spaceId ?? ""));
     store.members = store.members.filter((m) => !soleSpaces.includes(m.spaceId));
     store.spaces = store.spaces.filter((s) => !soleSpaces.includes(s.id));
+    // Na base de dados isto cai pelo "on delete cascade".
+    store.merchantAliases = store.merchantAliases.filter((a) => !soleSpaces.includes(a.spaceId));
     await this.unlinkUserFromMembers(userId);
     store.appUsers = store.appUsers.filter((u) => u.id !== userId);
   }
@@ -1171,7 +1265,11 @@ export class MockRepository implements Repository {
       (x) => x.tokenHash === tokenHash && !x.usedAt && x.expiresAt > new Date().toISOString(),
     );
     if (!t) return null;
-    t.usedAt = new Date().toISOString();
+    // Como na produção: usar uma ligação gasta as outras da mesma conta.
+    const agora = new Date().toISOString();
+    for (const x of getStore().resetTokens) {
+      if (x.userId === t.userId && !x.usedAt) x.usedAt = agora;
+    }
     return { userId: t.userId };
   }
 
@@ -1279,14 +1377,25 @@ export class MockRepository implements Repository {
     return batch;
   }
 
+  async updateImportBatch(
+    id: string,
+    spaceId: string,
+    patch: UpdateImportBatchInput,
+  ): Promise<void> {
+    const batch = getStore().importBatches.find((b) => b.id === id && b.spaceId === spaceId);
+    if (batch) Object.assign(batch, patch);
+  }
+
   async listImportBatches(spaceId: string): Promise<ImportBatch[]> {
     return getStore()
       .importBatches.filter((b) => b.spaceId === spaceId)
       .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
   }
 
-  async undoImportBatch(batchId: string, spaceId: string, _userId: string): Promise<number> {
+  async undoImportBatch(batchId: string, spaceId: string, userId: string): Promise<number> {
     const store = getStore();
+    const lote = store.importBatches.find((b) => b.id === batchId && b.spaceId === spaceId);
+    if (!lote?.createdBy || lote.createdBy !== userId) return 0;
     const now = new Date().toISOString();
     let removed = 0;
     for (const e of store.expenses) {
