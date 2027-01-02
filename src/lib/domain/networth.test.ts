@@ -97,6 +97,15 @@ describe("buildNetWorth", () => {
  * isto perigoso —, e depois mentem os dois no valor bruto, na prestação e no
  * plano do crédito.
  */
+describe("o custo que os movimentos dizem ao cêntimo", () => {
+  it("vale mais do que o custo médio arredondado vezes as unidades", () => {
+    const bem = { id: "a", name: "ETF", kind: "investimento" as const, quantity: 70, unitCostCents: 1_000, unitPriceCents: 1_100 };
+    expect(buildNetWorth([{ ...bem, custoTotalCents: 70_028 }]).investmentGainCents).toBe(6_972);
+    expect(buildNetWorth([{ ...bem, custoTotalCents: 70_028, ownershipPct: 50 }]).investmentCostCents).toBe(35_014);
+    expect(buildNetWorth([bem]).investmentGainCents).toBe(7_000);
+  });
+});
+
 describe("quota do ambiente no bem", () => {
   const casa: AssetInput = {
     id: "c",

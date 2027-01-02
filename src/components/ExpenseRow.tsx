@@ -98,36 +98,35 @@ export function ExpenseRow({
         </div>
 
         <div className="mt-1 flex items-start justify-between gap-3 text-[0.8125rem] text-fg-muted">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
-            {semData ? null : (
-              <>
-                <span className="whitespace-nowrap">
-                  {new Date(expense.transactionDate).toLocaleDateString("pt-PT", {
-                    day: "numeric",
-                    month: "short",
-                    timeZone: "UTC",
-                  })}
+          {/* Cada pedaço traz o ponto à sua esquerda, e o primeiro de cada linha
+              fica fora da caixa: ao quebrar, não sobra um ponto pendurado. */}
+          <div className="min-w-0 overflow-x-clip">
+            <div className="-ml-4 flex flex-wrap items-center gap-y-1">
+              {semData ? null : (
+                <Pedaco>
+                  <span className="whitespace-nowrap">
+                    {new Date(expense.transactionDate).toLocaleDateString("pt-PT", {
+                      day: "numeric",
+                      month: "short",
+                      timeZone: "UTC",
+                    })}
+                  </span>
+                </Pedaco>
+              )}
+              <Pedaco>{categoryName}</Pedaco>
+              <Pedaco>
+                <span className="inline-flex min-w-0 items-center gap-1">
+                  <Avatar
+                    id={expense.payerId}
+                    nome={payerName}
+                    className="h-[1.125rem] w-[1.125rem] text-[0.625rem]"
+                  />
+                  <span className="sr-only">{palavras.quemMoveu}: </span>
+                  {payerName}
                 </span>
-                <span aria-hidden>·</span>
-              </>
-            )}
-            <span className="min-w-0">{categoryName}</span>
-            <span aria-hidden>·</span>
-            <span className="inline-flex min-w-0 items-center gap-1">
-              <Avatar
-                id={expense.payerId}
-                nome={payerName}
-                className="h-[1.125rem] w-[1.125rem] text-[0.625rem]"
-              />
-              <span className="sr-only">{palavras.quemMoveu}: </span>
-              {payerName}
-            </span>
-            {divisao ? (
-              <>
-                <span aria-hidden>·</span>
-                <span>{divisao}</span>
-              </>
-            ) : null}
+              </Pedaco>
+              {divisao ? <Pedaco>{divisao}</Pedaco> : null}
+            </div>
           </div>
           {temParte ? (
             <span className="shrink-0 whitespace-nowrap">
@@ -178,5 +177,16 @@ export function ExpenseRow({
         </Link>
       )}
     </li>
+  );
+}
+
+function Pedaco({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-flex min-w-0 items-center">
+      <span aria-hidden className="w-4 shrink-0 text-center">
+        ·
+      </span>
+      <span className="min-w-0">{children}</span>
+    </span>
   );
 }

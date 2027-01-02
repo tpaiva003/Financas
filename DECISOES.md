@@ -3611,3 +3611,63 @@ tinham escorregado ficam como estão: não há como saber que dia era.
 totais em dinheiro e ao preço por m². Quantidades, taxas, câmbios e o preço por
 unidade de um investimento continuam em `normalizeAmount`, onde "1.085" é mesmo
 1,085. O ecrã e o servidor usam a mesma função.
+
+## Redesenho de todas as páginas, a pensar na clareza (2027-01-02)
+
+Pedido do Tiago: corrigir tudo o que a análise do layout encontrou, no telemóvel
+e no computador, e melhorar a clareza de utilização. Uma regra serviu de guia:
+**cada página começa pela resposta**, e o "como se calcula" fica a um toque.
+
+**Navegação.**
+- No computador há uma **barra lateral**, com as páginas da secção aberta à
+  vista. Só o meio rola: esconder valores e mudar o tema ficam sempre no ecrã.
+- No telemóvel e no tablet (até `lg`) fica a barra de baixo, com o **"+" ao
+  centro**. Acertos saiu de lá e vive dentro de Saldo. A regra que decidia onde
+  o botão flutuante aparecia (`quick-add-rules`) foi apagada com ele.
+- **Procurar** abre com Ctrl K ou pelo menu.
+
+**Cor.** O azul é a marca e a ação. Verde e vermelho ficam só para saldo, ganho e
+perda. Uma meta ultrapassada é âmbar: é um aviso, não uma perda.
+
+**Despesas e saldo.**
+- O total diz o que conta; o que está por confirmar diz-se ao lado, à parte.
+- **Editar mantém a divisão gravada** ("Como está agora"). Antes, abrir e gravar
+  podia reescrevê-la. Se a divisão é por valores fixos e o total mudou, pede-se
+  a divisão nova em vez de inventar uma.
+- "Recolhidas" passou a **"liquidadas"**, que é o que são.
+
+**Análise.** Categorias não tem seletor de período: compara o mês com o anterior
+**até ao mesmo dia**. "Sem categoria" é uma linha própria (`SEM_CATEGORIA`) e já
+não cai em "Outros"; não aceita meta, porque não é uma categoria.
+
+**Importar.** Enter não guarda, e cada passo confirma-se. O botão final diz
+quantas linhas vai gravar.
+
+**Recorrentes.** Pausar não pergunta, porque se desfaz com um toque. Só se
+pergunta o que tem consequências.
+
+**Património.**
+- `PatrimonioContent` (1881 linhas) partiu-se num ficheiro por vista, em
+  `components/patrimonio/`, com as leituras em `dados.ts`.
+- O detalhe de um bem abre num painel ao lado da lista, e o `<dialog>` é desenhado
+  fora da linha: um `<dialog>` que muda de sítio no documento deixa de ser modal.
+- Um investimento com movimentos já não troca de tipo no formulário.
+- Erros antigos corrigidos: editar uma dívida apagava o montante contratado;
+  editar um imóvel fixava a estimativa como valor escrito à mão; depois de mover
+  um bem a lista ordenava-se pela ordem antiga; o ganho de um investimento dava
+  cêntimos diferentes na lista e na ficha (o custo médio arredondado multiplicado
+  outra vez, agora `custoTotalCents`).
+- FIRE: o ano conta-se a partir de hoje. 5,4 anos em janeiro de 2027 é 2032 e
+  não 2033.
+
+**Página inicial.** De 19 ecrãs para 6. Pedir acesso grava na lista de espera. O
+anel de frases saiu, e o `npm run medir` passou a medir só a moldura que ficou.
+As capturas foram refeitas (`npm run shots`).
+
+**Caixas por cima.** O `cancel` de uma caixa de dentro subia e fechava a de fora.
+O `Modal` passou a ouvir só o seu.
+
+**Cabeçalhos de segurança** num sítio só (`lib/cabecalhos.mjs`): política de
+conteúdo e permissões do browser. O `unsafe-inline` nos scripts fica: o Next
+escreve scripts na página, e tirá-lo obrigava todas as páginas a deixar de ser
+estáticas. Uma origem externa nova (imagens, ligações) tem de entrar nessa lista.

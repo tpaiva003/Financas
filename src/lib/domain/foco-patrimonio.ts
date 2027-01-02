@@ -45,7 +45,7 @@ export const FOCOS: readonly Foco[] = [
     id: "investimento",
     label: "Investimentos",
     kinds: ["investimento"],
-    pergunta: "Como está a correr a parte investida, sem o resto a esmagar o desenho.",
+    pergunta: "Como está a correr a parte investida, sem contar com o resto.",
   },
   {
     id: "imovel",

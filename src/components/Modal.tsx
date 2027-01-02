@@ -77,6 +77,9 @@ export function Modal({
         lateral ? "sm:items-stretch sm:justify-end" : "p-4 backdrop-blur-sm sm:items-center"
       }`}
       onCancel={(e) => {
+        // Sobe do que está lá dentro: desistir de escolher um ficheiro, ou o
+        // Escape numa caixa aberta por cima, não fecha esta também.
+        if (e.target !== e.currentTarget) return;
         // Quem manda no aberto e fechado é o componente que a desenhou.
         e.preventDefault();
         aoFechar();

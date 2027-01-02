@@ -35,6 +35,14 @@ describe("buildFire", () => {
     expect(f.targetYear).toBeGreaterThan(new Date().getUTCFullYear());
   });
 
+  it("o ano conta-se a partir de hoje, sem arredondar para o seguinte", () => {
+    const janeiro = new Date("2027-01-02T00:00:00Z");
+    // Sem retorno: 54 mil a 10 mil por ano são 5,4 anos, ou seja meados de 2032.
+    const f = buildFire({ netWorthCents: 0, annualExpensesCents: 216_000, monthlySavingsCents: 1_000_000 / 12, realReturnPct: 0 }, janeiro);
+    expect(f.yearsToFire).toBeCloseTo(5.4, 1);
+    expect(f.targetYear).toBe(2032);
+  });
+
   it("diz que já lá está quando o património chega", () => {
     const f = buildFire({ ...base, netWorthCents: 60000000 });
     expect(f.remainingCents).toBe(0);

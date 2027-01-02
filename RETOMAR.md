@@ -3,12 +3,35 @@
 > **Lê isto primeiro.** É o ponto de situação da última sessão, verificado contra
 > o repositório, a base de dados e o GitHub — não de memória.
 >
-> Última atualização: 2026-12-26. **Começa pela secção 0-hoje.**
+> Última atualização: 2027-01-02. **Começa pela secção 0-agora.**
 >
-> A base em produção é o `main`. O trabalho de 26/12 está no **PR #60**, em
+> A base em produção é o `main`. O trabalho desde 26/12 está no **PR #60**, em
 > rascunho e **por rever**. Traz **duas migrações por aplicar, `0047` e `0048`**:
 > a app funciona sem elas. Sem a primeira, a fusão de comerciantes avisa ao
 > gravar; sem a segunda, uma recorrente de dia 31 continua a ficar no 28.
+
+---
+
+## 0-agora. Redesenho de todas as páginas (2027-01-02)
+
+Também no PR #60. O porquê está na última secção do `DECISOES.md`.
+
+- **Feito:** barra lateral no computador, "+" ao centro da barra de baixo, e
+  todas as páginas refeitas, públicas incluídas, nos dois temas.
+- **Verificado** em build de produção, com dados de demonstração: 27 páginas a
+  360, 390, 820 e 1440 px, sem nada a sair do ecrã nem erros na consola. Gravar
+  testado no telemóvel: importar da corretora, editar despesa, pausar e retomar
+  uma recorrente, remover um rendimento, definir uma meta, guardar uma avaliação.
+- **Por testar:** telemóveis reais e o Supabase real. No Património, enviar e
+  remover documentos, ler um contrato, sugerir símbolos, juntar duplicados,
+  desfazer desdobramentos e gravar um imóvel com valor estimado.
+- **Depois do deploy:** abrir um recibo e enviar um documento. A política de
+  conteúdo nova só deixa ligar à própria app e ao Supabase; se algo for
+  recusado, a consola diz qual foi a origem e acerta-se em `lib/cabecalhos.mjs`.
+- **Por decidir pelo Tiago:** que fase sugerir a uma empresa que vale mais do que
+  custa (hoje sugere-se arquivar); moeda nos estudos, que muda o modelo de dados;
+  e os Termos e a Privacidade, que falam de entrar com Google sem haver botão.
+- **Pequeno, por fazer:** `SplitManual.tsx` ainda tem o aspeto antigo.
 
 ---
 

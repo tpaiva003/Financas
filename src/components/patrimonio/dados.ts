@@ -165,7 +165,7 @@ export async function lerPatrimonio(view: PatrimonioView, focoBruto?: string) {
 
   const assets = stored.map((a) => {
     const d = derivePosition(a, tradesByAsset.get(a.id) ?? []);
-    const base = d.derived ? { ...a, quantity: d.quantity, unitCostCents: d.unitCostCents } : a;
+    const base = d.derived ? { ...a, quantity: d.quantity, unitCostCents: d.unitCostCents, custoTotalCents: d.position?.costCents } : a;
     const estimado = valorDeImovel.get(a.id);
     if (estimado && (a.valueCents ?? null) === null) {
       return { ...base, valueCents: estimado.valueCents };

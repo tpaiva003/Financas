@@ -31,6 +31,13 @@ export interface AssetInput {
   quantity?: number | null;
   /** Preço médio de compra por unidade, em cêntimos (só investimentos). */
   unitCostCents?: number | null;
+  /**
+   * O que custou ao todo, quando os movimentos o dizem ao cêntimo.
+   *
+   * O custo médio é arredondado a cêntimos por unidade: multiplicá-lo outra vez
+   * pelas unidades dava um ganho na lista e outro na ficha do mesmo ativo.
+   */
+  custoTotalCents?: number | null;
   /** Preço atual por unidade, em cêntimos (só investimentos). */
   unitPriceCents?: number | null;
   /** Valor atual, em cêntimos (tudo o que não é investimento). */
@@ -140,7 +147,8 @@ export function assetCostCents(a: AssetInput): number | null {
   if (a.kind !== "investimento") return null;
   // Também pela quota: senão uma carteira a meias mostrava um ganho sobre um
   // custo que não é o que saiu do bolso de ninguém.
-  return Math.round((a.quantity ?? 0) * (a.unitCostCents ?? 0) * ownershipShare(a));
+  const total = a.custoTotalCents ?? (a.quantity ?? 0) * (a.unitCostCents ?? 0);
+  return Math.round(total * ownershipShare(a));
 }
 
 export function buildNetWorth(input: AssetInput[]): NetWorth {

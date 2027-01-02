@@ -65,7 +65,7 @@ export function AnaliseSetores({
   // que dizem quantas unidades se tem e quanto custaram.
   const derivados = investimentos.map((a) => {
     const d = derivePosition(a, tradesByAsset.get(a.id) ?? []);
-    return d.derived ? { ...a, quantity: d.quantity, unitCostCents: d.unitCostCents } : a;
+    return d.derived ? { ...a, quantity: d.quantity, unitCostCents: d.unitCostCents, custoTotalCents: d.position?.costCents } : a;
   });
   const net = buildNetWorth(derivados);
   const vistaDe = new Map(net.assets.map((v) => [v.id, v]));

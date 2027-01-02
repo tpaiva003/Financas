@@ -135,7 +135,7 @@ export function comPosicaoDeHoje<
   return bens.map((a) => {
     const doBem = splits.filter((s) => s.assetId === a.id);
     const d = derivePosition(a, aplicarSplits(porBem.get(a.id) ?? [], doBem));
-    return d.derived ? { ...a, quantity: d.quantity, unitCostCents: d.unitCostCents } : a;
+    return d.derived ? { ...a, quantity: d.quantity, unitCostCents: d.unitCostCents, custoTotalCents: d.position?.costCents } : a;
   });
 }
 

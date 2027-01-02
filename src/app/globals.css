@@ -397,13 +397,6 @@
     box-shadow: var(--shadow-card), 0 0 0 1px var(--card-ring);
   }
 
-  /* O desfoque faz de cada cartão um plano próprio: sem isto, o menu aberto
-     numa linha ficava por baixo do cartão seguinte. */
-  :where(.card:has(.menu)) {
-    position: relative;
-    z-index: 10;
-  }
-
   /* Folha: sobe de baixo no telemóvel, entra da direita no computador. */
   .folha {
     @apply rounded-t-2xl bg-panel sm:rounded-none sm:rounded-l-2xl;
@@ -439,6 +432,13 @@
     @apply overflow-hidden rounded-xl bg-panel p-1;
     box-shadow: var(--shadow-card-hi), 0 0 0 1px var(--card-ring);
   }
+  /* O desfoque faz de cada cartão um plano próprio: sem isto, o menu aberto
+     numa linha ficava por baixo do cartão seguinte. */
+  :where(.card:has(.menu)) {
+    position: relative;
+    z-index: 10;
+  }
+
   /*
    * `rounded-inner` e não `rounded-lg`: o menu tem 14 px de raio e 4 px de
    * folga (`p-1`), e 14 − 4 = 10. É o único encaixe apertado da app, e é o

@@ -1,4 +1,5 @@
 import { ACTIONS_BODY_LIMIT } from "./src/lib/limites-envio.mjs";
+import { cabecalhosDeSeguranca } from "./src/lib/cabecalhos.mjs";
 import { SOURCE_NOINDEX } from "./src/lib/paginas-indexaveis.mjs";
 
 /** @type {import('next').NextConfig} */
@@ -16,11 +17,7 @@ const nextConfig = {
     return [
       {
         source: "/:path*",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-        ],
+        headers: cabecalhosDeSeguranca({ dev: process.env.NODE_ENV === "development" }),
       },
       {
         source: SOURCE_NOINDEX,
