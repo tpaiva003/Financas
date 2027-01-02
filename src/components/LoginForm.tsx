@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 
@@ -47,7 +48,11 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
         {loading ? "A entrar…" : "Entrar"}
       </button>
       <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-fg-faint">
-        Primeira vez? A palavra-chave que escreveres fica a ser a tua.
+        Primeira vez?{" "}
+        <Link href="/recuperar" className="underline underline-offset-2 hover:text-fg-muted">
+          Pede aqui a ligação
+        </Link>{" "}
+        para escolheres a tua palavra-chave.
       </p>
     </form>
   );

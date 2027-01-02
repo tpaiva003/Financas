@@ -72,6 +72,14 @@ describe("entrada com credenciais", () => {
   });
 });
 
+describe("o ecrã de entrada", () => {
+  it("manda quem entra pela primeira vez pedir a ligação, e não inventar uma palavra-chave", () => {
+    const ecra = readFileSync("src/components/LoginForm.tsx", "utf8");
+    expect(ecra).not.toContain("fica a ser a tua");
+    expect(ecra).toContain('href="/recuperar"');
+  });
+});
+
 describe("o convite", () => {
   const acoes = readFileSync("src/app/(app)/actions.ts", "utf8");
   const email = readFileSync("src/lib/email/send.ts", "utf8");
