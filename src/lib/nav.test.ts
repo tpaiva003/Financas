@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SECTIONS, isSectionActive, moreLinks, sectionOf } from "./nav";
+import { SECTIONS, isPageActive, isSectionActive, moreLinks, sectionOf } from "./nav";
 
 describe("estrutura do menu", () => {
   it("tem quatro secções no topo, e só quatro", () => {
@@ -239,12 +239,18 @@ describe("moreLinks", () => {
  * funcionava e era a marcação que mentia.
  */
 describe("separador raiz de uma secção", () => {
-  /** A mesma regra que o `SectionNav` aplica. */
+  /** A regra a sério, a que a faixa e a barra lateral usam. */
   function ativo(childHref: string, sectionHref: string, pathname: string): boolean {
-    return childHref === sectionHref
-      ? pathname === childHref
-      : pathname === childHref || pathname.startsWith(`${childHref}/`);
+    const seccao = SECTIONS.find((s) => s.href === sectionHref)!;
+    return isPageActive(seccao, seccao.children!.find((c) => c.href === childHref)!, pathname);
   }
+
+  it("a conta por extenso e o estudo de uma empresa não deixam o menu apagado", () => {
+    expect(sectionOf("/saldo")?.label).toBe("Saldo");
+    expect(ativo("/dashboard", "/dashboard", "/saldo")).toBe(true);
+    expect(ativo("/patrimonio/dcf", "/patrimonio", "/patrimonio/avaliacao")).toBe(true);
+    expect(ativo("/patrimonio/avaliacoes", "/patrimonio", "/patrimonio/avaliacao")).toBe(false);
+  });
 
   it("o Resumo só está aceso na raiz", () => {
     expect(ativo("/patrimonio", "/patrimonio", "/patrimonio")).toBe(true);

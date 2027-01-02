@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { SECTIONS, isSectionActive, moreLinks } from "@/lib/nav";
+import { moreLinks } from "@/lib/nav";
 import { quantos } from "@/lib/texto";
 import { usePainelSuspenso } from "./usePainelSuspenso";
 import { abrirProcura } from "./Procura";
@@ -11,12 +10,12 @@ import { ThemeToggle } from "./ThemeToggle";
 import { Icone } from "./ui/Icones";
 
 /**
- * Topo da app no telemóvel e no tablet: as quatro secções (quando cabem) e um
- * menu "Mais" para o resto. No computador é a `BarraLateral` que faz isto.
+ * O que não é secção nenhuma, no cabeçalho do telemóvel e do tablet.
  *
- * A regra é o topo não crescer com as funcionalidades. Tudo o que é ocasional
- * (acertos, ambiente) ou administrativo (mensagens, consola) fica no menu, e as
- * páginas de cada secção aparecem por dentro dela, não aqui.
+ * As quatro secções estavam aqui também, entre o telemóvel e o computador, e a
+ * 640 px ficavam por cima do nome da app. Até haver largura para a barra
+ * lateral, quem navega é a barra de baixo; aqui fica só o "Mais", com o que é
+ * ocasional (ambiente, ajuda) ou administrativo.
  */
 export function AppNav({
   userName,
@@ -31,7 +30,6 @@ export function AppNav({
   unreadMessages?: number;
   pendingApprovals?: number;
 }) {
-  const pathname = usePathname();
   const { aberto: open, setAberto: setOpen, caixa, botao, aoPerderFoco } = usePainelSuspenso();
 
   // Submitters só submetem despesas: não têm secções nem menu.
@@ -64,27 +62,6 @@ export function AppNav({
           ✓ {pendingApprovals}
         </Link>
       ) : null}
-
-      {/* No tablet não há barra de baixo nem barra lateral: é aqui que se adiciona. */}
-      <Link href="/despesas/nova" className="btn-primary hidden px-3.5 py-1.5 sm:inline-flex">
-        <Icone nome="mais" tamanho={16} />
-        Despesa
-      </Link>
-
-      <nav aria-label="Secções" className="mr-1 hidden items-center gap-1 sm:flex">
-        {SECTIONS.map((s) => (
-          <Link
-            key={s.href}
-            href={s.href}
-            aria-current={isSectionActive(s, pathname) ? "page" : undefined}
-            className={`rounded-full px-3.5 py-1.5 text-sm transition-colors ${
-              isSectionActive(s, pathname) ? "bg-marca/15 font-medium text-marca-tinta" : "text-fg-muted hover:text-fg"
-            }`}
-          >
-            {s.label}
-          </Link>
-        ))}
-      </nav>
 
       {/* Mais: o que não merece um lugar fixo no topo. */}
       <div ref={caixa} className="relative" onBlur={aoPerderFoco}>

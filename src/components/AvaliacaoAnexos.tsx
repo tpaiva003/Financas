@@ -14,7 +14,7 @@
  * por ação passava a depender de um modelo a ler um PDF.
  */
 
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import {
   apagarAnexoAvaliacaoAction,
@@ -24,6 +24,7 @@ import {
 } from "@/app/(app)/actions/anexos";
 import type { ActionState } from "@/app/(app)/actions/_tipos";
 import { FUSO, ANEXO_MAX_BYTES, ANEXO_TIPOS } from "@/lib/domain";
+import { Modal } from "./Modal";
 
 export interface AnexoAvaliacaoView {
   id: string;
@@ -42,7 +43,7 @@ function tamanho(bytes: number): string {
 function BotaoResumir({ jaHa }: { jaHa: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn-secondary text-xs" disabled={pending}>
+    <button type="submit" className="btn-secondary" disabled={pending}>
       {pending ? "A ler…" : jaHa ? "Voltar a resumir" : "Resumir com IA"}
     </button>
   );
@@ -64,6 +65,8 @@ export function AvaliacaoAnexos({
   const campo = useRef<HTMLInputElement>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aEnviar, setAEnviar] = useState(false);
+  const [aRemover, setARemover] = useState<AnexoAvaliacaoView | null>(null);
+  const [pendente, comecar] = useTransition();
   const [estadoResumo, resumir] = useFormState(resumirAnexosAction, vazio);
 
   async function enviar(file: File) {
@@ -105,30 +108,32 @@ export function AvaliacaoAnexos({
   }
 
   return (
-    <div className="space-y-3 border-t border-hair2 pt-3">
-      <p className="text-xs font-medium text-fg-muted">Documentos</p>
+    <div className="space-y-3 border-t border-hair2 pt-5">
+      <h3 className="text-sm font-medium text-fg">Documentos</h3>
 
       {anexos.length > 0 ? (
-        <ul className="divide-y divide-hair2 rounded-lg border border-hair">
+        <ul className="divide-y divide-hair2 rounded-inner border border-hair">
           {anexos.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2">
-              <span className="min-w-0 flex-1 truncate text-xs text-fg" title={a.fileName}>
+              <span className="min-w-0 flex-1 text-sm text-fg [overflow-wrap:anywhere]">
                 {a.fileName}
               </span>
-              <span className="font-mono text-[0.6875rem] text-fg-faint">{tamanho(a.sizeBytes)}</span>
-              <form action={apagarAnexoAvaliacaoAction}>
-                <input type="hidden" name="id" value={a.id} />
-                <button type="submit" className="btn-ghost px-1.5 text-[0.6875rem] text-debt">
-                  Remover
-                </button>
-              </form>
+              <span className="font-mono text-xs text-fg-faint">{tamanho(a.sizeBytes)}</span>
+              <button
+                type="button"
+                onClick={() => setARemover(a)}
+                aria-label={`Remover ${a.fileName}`}
+                className="btn-ghost min-h-[2.5rem] px-2 text-xs"
+              >
+                Remover
+              </button>
             </li>
           ))}
         </ul>
       ) : null}
 
       <div>
-        <label className="sr-only" htmlFor={`anx-${avaliacaoId}`}>
+        <label className="label" htmlFor={`anx-${avaliacaoId}`}>
           Juntar documento
         </label>
         <input
@@ -141,9 +146,9 @@ export function AvaliacaoAnexos({
             const f = e.target.files?.[0];
             if (f) void enviar(f);
           }}
-          className="input text-xs file:mr-2 file:rounded-full file:border-0 file:bg-panel2 file:px-2.5 file:py-1 file:text-[0.6875rem] file:text-fg-muted"
+          className="input text-xs file:mr-2 file:rounded-full file:border-0 file:bg-panel2 file:px-2.5 file:py-1 file:text-xs file:text-fg-muted"
         />
-        <p className="mt-1 text-[0.6875rem] text-fg-faint">
+        <p className="mt-1 text-xs text-fg-faint">
           Relatórios, apresentações, notas. Até {tamanho(ANEXO_MAX_BYTES)} por ficheiro.
         </p>
         {aEnviar ? <p className="mt-1 text-xs text-fg-muted">A enviar…</p> : null}
@@ -159,11 +164,11 @@ export function AvaliacaoAnexos({
           <input type="hidden" name="id" value={avaliacaoId} />
           <BotaoResumir jaHa={Boolean(resumo)} />
           {estadoResumo.error ? (
-            <span role="alert" className="text-[0.6875rem] leading-snug text-debt">
+            <span role="alert" className="text-xs leading-snug text-debt">
               {estadoResumo.error}
             </span>
           ) : (
-            <span className="text-[0.6875rem] leading-snug text-fg-faint">
+            <span className="text-xs leading-snug text-fg-faint">
               Lê os documentos e escreve o que percebeu. Não tira números para o
               cálculo: esses continuas a ser tu a pô-los.
             </span>
@@ -172,16 +177,44 @@ export function AvaliacaoAnexos({
       ) : null}
 
       {resumo ? (
-        <div className="rounded-lg border border-hair bg-panel2/40 p-3">
-          <p className="mb-1.5 text-[0.6875rem] text-fg-faint">
+        <div className="rounded-inner border border-hair bg-panel2/40 p-3">
+          <p className="mb-1.5 text-xs text-fg-faint">
             Resumo dos documentos
             {resumoEm ? (
               <> · {new Date(resumoEm).toLocaleDateString("pt-PT", { timeZone: FUSO })}</>
             ) : null}
             . Escrito por IA a partir do que está nos anexos: confere antes de decidir.
           </p>
-          <div className="whitespace-pre-line text-xs leading-relaxed text-fg-muted">{resumo}</div>
+          <div className="whitespace-pre-line text-sm leading-relaxed text-fg-muted">{resumo}</div>
         </div>
+      ) : null}
+
+      {aRemover ? (
+        <Modal titulo="Remover este documento?" aoFechar={() => setARemover(null)}>
+          <p className="mt-2 text-sm leading-relaxed text-fg-muted [overflow-wrap:anywhere]">
+            {aRemover.fileName} é apagado de vez. O estudo e as notas ficam.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <button type="button" className="btn-ghost" onClick={() => setARemover(null)}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="btn-secondary text-debt"
+              disabled={pendente}
+              onClick={() => {
+                const fd = new FormData();
+                fd.set("id", aRemover.id);
+                comecar(async () => {
+                  await apagarAnexoAvaliacaoAction(fd);
+                  setARemover(null);
+                });
+              }}
+            >
+              {pendente ? "A remover…" : "Remover"}
+            </button>
+          </div>
+        </Modal>
       ) : null}
     </div>
   );

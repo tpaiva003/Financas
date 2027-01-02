@@ -1,18 +1,18 @@
 "use client";
 
 /**
- * A calculadora de avaliação: três cenários, probabilidades e um veredicto.
+ * A calculadora de avaliação: pressupostos de um lado, conclusão do outro.
  *
- * **Calcula no browser e não grava nada.** É uma folha de rascunho: mexe-se num
- * pressuposto e tudo muda à frente de quem mexe, que é a única forma de
- * perceber o quanto o resultado depende do que se assumiu. Uma ida ao servidor
- * por tecla mataria isso.
+ * **Calcula no browser e não grava nada até se guardar.** Mexe-se num
+ * pressuposto e o resultado muda à frente de quem mexe, que é a única forma de
+ * perceber o quanto depende do que se assumiu. Por isso os dois estão sempre à
+ * vista: no computador em duas colunas, no telemóvel com o resultado numa barra
+ * por cima da navegação. Com o resultado no fim da página, mexia-se às cegas.
  *
- * **A ordem do ecrã é a ordem da decisão**, e é a mesma da folha de cálculo que
- * isto substitui: os dados da empresa, os parâmetros, os três futuros com o
- * peso que se lhes dá, e só no fim o veredicto. Pôr o veredicto em cima fazia
- * dele a conclusão de que se anda à procura, em vez do resultado do que se
- * escreveu.
+ * **Os campos agrupam-se pela pergunta a que respondem** e cada termo de bolsa
+ * traz por baixo o que quer dizer. O que quase ninguém mexe está recolhido, mas
+ * com o valor à vista no título: um pressuposto escondido tem de se saber que
+ * existe.
  */
 
 import { useMemo, useState } from "react";
@@ -22,10 +22,16 @@ import {
   cenariosDoHistorico,
   formatCents,
   moedasBatem,
+  type AvaliacaoPonderada,
   type CenarioDcf,
   type CenarioId,
+  type EtapaAvaliacao,
   type Fundamentais,
 } from "@/lib/domain";
+import { lerNumero as num, pctTxt, resumirAvaliacao, type Veredicto } from "@/lib/avaliacao-ecra";
+import { ComoSeCalcula } from "./ui/ComoSeCalcula";
+import { Folha } from "./ui/Folha";
+import { Icone } from "./ui/Icones";
 import { PreencherAtivoDoDcf } from "./PreencherAtivoDoDcf";
 import { GuardarAvaliacao } from "./GuardarAvaliacao";
 import { BuscarFundamentais } from "./BuscarFundamentais";
@@ -35,13 +41,8 @@ import { CompararComSetor, type EstudoAnterior } from "./CompararComSetor";
 
 /** Em milhares de milhões, que é como estes números vêm num relatório. */
 function bilioesParaCents(v: string): number {
-  const n = Number(v.replace(",", "."));
+  const n = num(v);
   return Number.isFinite(n) ? Math.round(n * 1_000_000_000 * 100) : Number.NaN;
-}
-
-function num(v: string): number {
-  const n = Number(v.replace(",", "."));
-  return Number.isFinite(n) ? n : Number.NaN;
 }
 
 /**
@@ -56,6 +57,8 @@ function num(v: string): number {
 export interface VindoDoFunil {
   /** A linha do funil a preencher, quando isto veio de lá. */
   id: string | null;
+  /** A fase em que a empresa está, para não a tirar de "Comprada" sem querer. */
+  etapa?: EtapaAvaliacao | null;
   nome: string;
   simbolo: string;
   /**
@@ -125,8 +128,8 @@ export function DcfCalculadora({
   const [contas, setContas] = useState<Fundamentais | null>(null);
   const [cenariosDaFonte, setCenariosDaFonte] = useState(false);
 
-  const mexer = (id: CenarioId, campo: keyof CenarioDcf, valor: string) =>
-    setCenarios((cs) => cs.map((c) => (c.id === id ? { ...c, [campo]: num(valor) } : c)));
+  const mexer = (id: CenarioId, campo: keyof CenarioDcf, valor: number) =>
+    setCenarios((cs) => cs.map((c) => (c.id === id ? { ...c, [campo]: valor } : c)));
 
   /**
    * A dívida líquida é derivada, e não escrita.
@@ -159,386 +162,577 @@ export function DcfCalculadora({
   }, [fcf, acoes, perpetuo, desconto, anos, dividaLiquidaCents, preco, cenarios, margem]);
 
   const ok = avaliacao && "ok" in avaliacao ? avaliacao.ok : null;
+  const erro = avaliacao && "erro" in avaliacao ? avaliacao.erro : null;
+  const precoCents = preco.trim() && Number.isFinite(num(preco)) ? Math.round(num(preco) * 100) : null;
+  const resumo = ok ? resumirAvaliacao(ok, precoCents) : null;
+
   const somaProb = cenarios.reduce((s, c) => s + (Number.isFinite(c.probabilidadePct) ? c.probabilidadePct : 0), 0);
+  const somaErrada = Math.abs(somaProb - 100) > 0.5;
+  const meio = Math.ceil(num(anos) / 2) || 5;
+
+  const emFalta = [
+    ...(fcf.trim() ? [] : ["o fluxo de caixa livre"]),
+    ...(acoes.trim() ? [] : ["as ações em circulação"]),
+  ];
+  const falta = `${emFalta.length === 1 && fcf.trim() === "" ? "falta" : "faltam"} ${emFalta.join(" e ")}.`;
+
+  function receber(d: Fundamentais) {
+    setContas(d);
+    if (d.nome) setNome(d.nome);
+    if (d.fcfBilioes !== null) setFcf(txt(d.fcfBilioes));
+    if (d.acoesBilioes !== null) setAcoes(txt(d.acoesBilioes));
+    if (d.dividaBilioes !== null) setDivida(txt(d.dividaBilioes));
+    if (d.caixaBilioes !== null) setCaixa(txt(d.caixaBilioes));
+    if (d.precoUnidade !== null) setPreco(txt(d.precoUnidade));
+
+    // Os cenários partem do que a empresa fez, e não de três números que a app
+    // escolheu. Continuam todos editáveis e o ecrã diz de onde vieram — um
+    // pressuposto sem origem visível é uma opinião da app com ar de conta.
+    const sugeridos = cenariosDoHistorico(d.medias);
+    if (sugeridos) {
+      setCenarios((cs) =>
+        cs.map((c) => {
+          const [primeira, segunda] = sugeridos[c.id];
+          return { ...c, crescimentoPct: primeira, crescimentoTardioPct: segunda };
+        }),
+      );
+      setCenariosDaFonte(true);
+    }
+  }
 
   return (
-    <div className="space-y-5">
-      <section className="card space-y-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <p className="eyebrow">Dados da empresa</p>
-          <BuscarFundamentais
-            simbolo={simbolo}
-            aoReceber={(d) => {
-              setContas(d);
-              if (d.nome) setNome(d.nome);
-              if (d.fcfBilioes !== null) setFcf(String(d.fcfBilioes).replace(".", ","));
-              if (d.acoesBilioes !== null) setAcoes(String(d.acoesBilioes).replace(".", ","));
-              if (d.dividaBilioes !== null) setDivida(String(d.dividaBilioes).replace(".", ","));
-              if (d.caixaBilioes !== null) setCaixa(String(d.caixaBilioes).replace(".", ","));
-              if (d.precoUnidade !== null) setPreco(String(d.precoUnidade).replace(".", ","));
-
-              // Os cenários partem do que a empresa fez, e não de três números
-              // que a app escolheu. Continuam todos editáveis e o ecrã diz de
-              // onde vieram — um pressuposto sem origem visível é uma opinião
-              // da app com ar de conta.
-              const sugeridos = cenariosDoHistorico(d.medias);
-              if (sugeridos) {
-                setCenarios((cs) =>
-                  cs.map((c) => {
-                    const [primeira, segunda] = sugeridos[c.id];
-                    return { ...c, crescimentoPct: primeira, crescimentoTardioPct: segunda };
-                  }),
-                );
-                setCenariosDaFonte(true);
-              }
-            }}
-          />
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Campo label="Empresa" valor={nome} onChange={setNome} placeholder="Alphabet" />
-          <Campo label="Símbolo" valor={simbolo} onChange={setSimbolo} placeholder="googl.us" mono />
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Campo label="Fluxo de caixa livre (mM)" valor={fcf} onChange={setFcf} placeholder="5,564" />
-          <Campo label="Ações em circulação (mM)" valor={acoes} onChange={setAcoes} placeholder="0,283" />
-          <Campo label="Preço por ação" valor={preco} onChange={setPreco} placeholder="409,75" />
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Campo label="Dívida de longo prazo (mM)" valor={divida} onChange={setDivida} placeholder="9,987" />
-          <Campo label="Caixa e equivalentes (mM)" valor={caixa} onChange={setCaixa} placeholder="10,422" />
-          <div className="flex h-full flex-col">
-            <p className="label">Dívida líquida (mM)</p>
-            {/*
-              A nota desceu para debaixo da grelha, e não é arrumação.
-
-              Os outros dois campos encostam-se ao fundo da coluna com
-              `mt-auto`; esta tinha uma legenda POR BAIXO da caixa, e era ela
-              que ficava encostada ao fundo — a caixa da dívida líquida subia
-              uma linha inteira e ficava desalinhada das outras duas, na única
-              linha do formulário onde os três valores se leem em conjunto.
-            */}
-            <p className="input mt-auto flex items-center font-mono text-sm text-fg-muted">
-              {divida.trim() || caixa.trim()
-                ? (dividaLiquidaCents / 100 / 1_000_000_000).toFixed(3).replace(".", ",")
-                : "-"}
+    <div className="duas-colunas">
+      <div className="min-w-0">
+        <div className="card divide-y divide-hair2">
+          <Grupo titulo="Empresa" pergunta="Que empresa é, quanto dinheiro gera e a quanto está?">
+            <BuscarFundamentais simbolo={simbolo} aoMudar={setSimbolo} aoReceber={receber} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Campo id="dcf-nome" label="Nome" valor={nome} onChange={setNome} placeholder="Alphabet" texto />
+              <Campo
+                id="dcf-preco"
+                label="Cotação"
+                valor={preco}
+                onChange={setPreco}
+                placeholder="409,75"
+                ajuda="O preço de uma ação hoje na bolsa."
+              />
+              <Campo
+                id="dcf-fcf"
+                label="Fluxo de caixa livre"
+                unidade="mM"
+                valor={fcf}
+                onChange={setFcf}
+                placeholder="5,564"
+                ajuda="O dinheiro que sobra num ano, depois de pagar as contas e os investimentos."
+              />
+              <Campo
+                id="dcf-acoes"
+                label="Ações em circulação"
+                unidade="mM"
+                valor={acoes}
+                onChange={setAcoes}
+                placeholder="0,283"
+                ajuda="Em quantas partes se divide a empresa."
+              />
+            </div>
+            <p className="text-xs text-fg-faint">
+              mM são milhares de milhões: 283 milhões de ações escrevem-se 0,283.
             </p>
-          </div>
-        </div>
-        <p className="-mt-1 text-xs text-fg-faint">
-          A dívida líquida é calculada, não escrita: dívida menos caixa.
-        </p>
+            {contas && !moedasBatem(contas) ? (
+              <p
+                role="alert"
+                className="rounded-inner border border-warn/40 bg-warn/10 px-4 py-3 text-[0.8125rem] leading-snug text-fg-muted"
+              >
+                Esta empresa apresenta contas em{" "}
+                <strong className="font-medium text-fg">{contas.moedaRelato}</strong> e cota em{" "}
+                <strong className="font-medium text-fg">{contas.moedaCotacao}</strong>. O preço
+                justo sai numa moeda e a cotação está noutra, e a comparação fica errada pelo
+                câmbio. Converte um dos dois antes de decidir.
+              </p>
+            ) : null}
+          </Grupo>
 
-        {contas && !moedasBatem(contas) ? (
-          <p
-            role="alert"
-            className="rounded-xl border border-debt/30 bg-debt/10 px-4 py-3 text-xs leading-snug text-fg-muted"
-          >
-            Esta empresa relata as contas em{" "}
-            <strong className="font-medium text-fg">{contas.moedaRelato}</strong> e cota em{" "}
-            <strong className="font-medium text-fg">{contas.moedaCotacao}</strong>. O valor por
-            ação vai sair na moeda das contas e o preço está na da bolsa: a conta corre sem
-            erro nenhum e o veredicto fica errado pela diferença cambial. Converte um dos dois
-            antes de decidir.
-          </p>
-        ) : null}
-      </section>
-
-      <section className="card space-y-4 p-5">
-        <p className="eyebrow">Parâmetros</p>
-        <div className="grid gap-3 sm:grid-cols-4">
-          <Campo label="Margem de segurança (%)" valor={margem} onChange={setMargem} />
-          <Campo label="Taxa de desconto (%)" valor={desconto} onChange={setDesconto} />
-          <Campo label="Crescimento perpétuo (%)" valor={perpetuo} onChange={setPerpetuo} />
-          <Campo label="Anos de projeção" valor={anos} onChange={setAnos} />
-        </div>
-        <p className="text-xs leading-snug text-fg-faint">
-          A margem de segurança desconta-se ao valor <strong className="font-medium text-fg-muted">antes</strong> de
-          o comparar com o preço. É a diferença entre &ldquo;vale 492 e custa 410,
-          está barata&rdquo; e &ldquo;só compro abaixo de 344, e custa 410, logo não&rdquo;.
-        </p>
-      </section>
-
-      <section className="card space-y-3 p-5">
-        <p className="eyebrow">Os três futuros</p>
-        <p className="text-xs leading-snug text-fg-faint">
-          Duas fases porque uma empresa que cresce 15% não cresce 15% durante dez
-          anos: a concorrência chega e a base fica grande. Projetar a taxa dos
-          primeiros anos até ao fim inflaciona o valor terminal, que já é a maior
-          parte do resultado.
-        </p>
-
-        <div className="scroll-x">
-          <table className="w-full min-w-[26rem] text-sm">
-            <thead>
-              <tr className="text-left text-xs text-fg-muted">
-                <th className="pb-2 font-normal">Cenário</th>
-                <th className="pb-2 font-normal">Anos 1-{Math.ceil(num(anos) / 2) || 5}</th>
-                <th className="pb-2 font-normal">Seguintes</th>
-                <th className="pb-2 font-normal">Probabilidade</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Grupo titulo="Crescimento" pergunta="Quanto vai crescer esse dinheiro, por ano?">
+            <div className="grid grid-cols-3 items-end gap-x-2 gap-y-2 sm:grid-cols-[6rem_repeat(3,minmax(0,1fr))] sm:items-center sm:gap-x-3">
+              <span aria-hidden className="hidden sm:block" />
+              <span aria-hidden className="text-xs text-fg-muted">Anos 1 a {meio}</span>
+              <span aria-hidden className="text-xs text-fg-muted">Depois</span>
+              <span aria-hidden className="text-xs text-fg-muted [overflow-wrap:anywhere]">Probabilidade</span>
               {cenarios.map((c) => (
-                <tr key={c.id}>
-                  <td className="py-1 pr-3 text-fg">{LABEL[c.id]}</td>
-                  <td className="py-1 pr-2">
-                    <CampoTabela nome={`${LABEL[c.id]}: crescimento nos primeiros anos, em %`} valor={c.crescimentoPct} onChange={(v) => mexer(c.id, "crescimentoPct", v)} />
-                  </td>
-                  <td className="py-1 pr-2">
-                    <CampoTabela
-                      nome={`${LABEL[c.id]}: crescimento nos anos seguintes, em %`}
-                      valor={c.crescimentoTardioPct}
-                      onChange={(v) => mexer(c.id, "crescimentoTardioPct", v)}
-                    />
-                  </td>
-                  <td className="py-1">
-                    <CampoTabela
-                      nome={`${LABEL[c.id]}: probabilidade, em %`}
-                      valor={c.probabilidadePct}
-                      onChange={(v) => mexer(c.id, "probabilidadePct", v)}
-                    />
-                  </td>
-                </tr>
+                <div key={c.id} role="group" aria-label={LABEL[c.id]} className="contents">
+                  <span className="col-span-3 mt-1.5 text-sm text-fg sm:col-span-1 sm:mt-0">{LABEL[c.id]}</span>
+                  <CampoTabela
+                    nome={`${LABEL[c.id]}: crescimento nos primeiros anos, em %`}
+                    valor={c.crescimentoPct}
+                    onChange={(v) => mexer(c.id, "crescimentoPct", v)}
+                  />
+                  <CampoTabela
+                    nome={`${LABEL[c.id]}: crescimento nos anos seguintes, em %`}
+                    valor={c.crescimentoTardioPct}
+                    onChange={(v) => mexer(c.id, "crescimentoTardioPct", v)}
+                  />
+                  <CampoTabela
+                    nome={`${LABEL[c.id]}: probabilidade, em %`}
+                    valor={c.probabilidadePct}
+                    onChange={(v) => mexer(c.id, "probabilidadePct", v)}
+                  />
+                </div>
               ))}
-            </tbody>
-          </table>
+            </div>
+
+            {somaErrada ? (
+              <p role="alert" className="text-[0.8125rem] text-debt">
+                As probabilidades somam {pctTxt(somaProb)} e têm de somar 100%.
+              </p>
+            ) : (
+              <p className="text-xs leading-snug text-fg-faint">
+                Três futuros possíveis, e quanto acreditas em cada um. As probabilidades somam 100%.
+              </p>
+            )}
+
+            {cenariosDaFonte && contas ? (
+              <p className="text-[0.8125rem] leading-snug text-fg-muted">
+                Estas taxas partem do que a empresa fez:{" "}
+                {contas.medias.crescimentoFcfPct !== null ? (
+                  <>
+                    o fluxo de caixa livre cresceu{" "}
+                    <span className="text-fg">{pctTxt(contas.medias.crescimentoFcfPct)} ao ano</span>{" "}
+                    nos últimos {contas.medias.anos} exercícios
+                  </>
+                ) : (
+                  <>
+                    as vendas cresceram{" "}
+                    <span className="text-fg">{pctTxt(contas.medias.crescimentoReceitaPct ?? 0)} ao ano</span>
+                  </>
+                )}
+                . O passado não é o futuro: muda-as se souberes melhor.
+                {contas.estimativas.crescimento5aPct !== null ? (
+                  <>
+                    {" "}
+                    Os analistas apontam{" "}
+                    <span className="text-fg">{pctTxt(contas.estimativas.crescimento5aPct)} a cinco anos</span>.
+                  </>
+                ) : null}
+              </p>
+            ) : null}
+
+            <Avancados resumo={`${anos.trim() || "?"} anos, depois ${perpetuo.trim() || "?"}% para sempre`}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Campo
+                  id="dcf-anos"
+                  label="Anos de projeção"
+                  valor={anos}
+                  onChange={setAnos}
+                  ajuda="Quantos anos se estimam um a um. Entre 1 e 20."
+                />
+                <Campo
+                  id="dcf-perpetuo"
+                  label="Crescimento perpétuo"
+                  unidade="%"
+                  valor={perpetuo}
+                  onChange={setPerpetuo}
+                  ajuda="Quanto cresce para sempre, depois desses anos. Perto da inflação é o habitual."
+                />
+              </div>
+            </Avancados>
+            <ComoSeCalcula titulo="Porquê duas fases">
+              <p>
+                Uma empresa que cresce 15% não cresce 15% durante dez anos: a concorrência chega e a
+                base fica grande. Manter a taxa dos primeiros anos até ao fim inflaciona o valor do
+                que vem depois, que já é a maior parte do resultado.
+              </p>
+            </ComoSeCalcula>
+          </Grupo>
+
+          <Grupo titulo="Risco" pergunta="Quanto exiges para arriscares o teu dinheiro?">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Campo
+                id="dcf-desconto"
+                label="Taxa de desconto"
+                unidade="%"
+                valor={desconto}
+                onChange={setDesconto}
+                ajuda="Quanto queres ganhar por ano com esta empresa. Mais alta, preço justo mais baixo."
+              />
+              <Campo
+                id="dcf-margem"
+                label="Margem de segurança"
+                unidade="%"
+                valor={margem}
+                onChange={setMargem}
+                ajuda="O desconto que pedes sobre o preço justo, para o caso de estares a errar."
+              />
+            </div>
+          </Grupo>
+
+          <Grupo titulo="Balanço" pergunta="Quanto deve e quanto tem em caixa?">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Campo
+                id="dcf-divida"
+                label="Dívida"
+                unidade="mM"
+                valor={divida}
+                onChange={setDivida}
+                placeholder="9,987"
+                ajuda="O que deve a bancos e a quem lhe emprestou."
+              />
+              <Campo
+                id="dcf-caixa"
+                label="Caixa e equivalentes"
+                unidade="mM"
+                valor={caixa}
+                onChange={setCaixa}
+                placeholder="10,422"
+                ajuda="O dinheiro que tem disponível já."
+              />
+            </div>
+            <p className="text-[0.8125rem] leading-snug text-fg-muted">
+              {divida.trim() || caixa.trim() ? (
+                <>
+                  Dívida líquida:{" "}
+                  <span className="font-mono tnum text-fg">
+                    {(dividaLiquidaCents / 100 / 1_000_000_000).toFixed(3).replace(".", ",").replace("-", "−")} mM
+                  </span>
+                  , a dívida menos a caixa. É o que se tira ao valor da empresa.
+                </>
+              ) : (
+                "Em branco, a conta assume que não deve nada nem tem nada em caixa."
+              )}
+            </p>
+          </Grupo>
         </div>
 
-        <p className={`text-xs ${Math.abs(somaProb - 100) > 0.5 ? "text-debt" : "text-fg-faint"}`}>
-          As probabilidades somam {Math.round(somaProb * 10) / 10}%
-          {Math.abs(somaProb - 100) > 0.5 ? " e têm de somar 100%." : "."}
-        </p>
+        {/*
+          O resultado no telemóvel e no tablet, por cima da barra de navegação.
+          É o último filho desta coluna de propósito: quando se chega ao
+          resultado a sério, pára ali e deixa de tapar o resto.
+        */}
+        <a
+          href="#resultado"
+          className="card sticky bottom-[calc(min(5rem,84px)+env(safe-area-inset-bottom))] z-10 mt-4 flex items-center justify-between gap-3 !bg-panel px-4 py-2.5 lg:bottom-4 xl:hidden"
+        >
+          {resumo && ok ? (
+            <>
+              <span className="min-w-0">
+                <span className="block text-xs text-fg-muted">Preço justo</span>
+                <span className="block font-display text-lg font-semibold leading-tight tnum">
+                  {resumo.veredicto === "sem-valor" ? (
+                    "Nenhum"
+                  ) : (
+                    <span className="dinheiro">{formatCents(resumo.justoCents)}</span>
+                  )}
+                </span>
+              </span>
+              <span className="ml-auto min-w-0 text-right text-[0.8125rem] leading-snug text-fg-muted">
+                <span className="block text-fg">{VEREDICTO[resumo.veredicto]}</span>
+                {resumo.diferencaPct !== null && resumo.veredicto !== "sem-valor" ? (
+                  <Diferenca pct={resumo.diferencaPct} />
+                ) : null}
+              </span>
+            </>
+          ) : (
+            <span className="min-w-0 text-[0.8125rem] leading-snug text-fg-muted">
+              <span className="block text-fg">{erro ? "Ainda não dá para calcular" : "Preço justo"}</span>
+              {erro ? primeiraFrase(erro) : `Ainda ${falta}`}
+            </span>
+          )}
+          <Icone nome="baixo" tamanho={16} className="shrink-0 text-fg-muted" />
+        </a>
+      </div>
 
-        {cenariosDaFonte && contas ? (
-          <p className="text-xs leading-snug text-fg-faint">
-            Estas taxas partem do historial:{" "}
-            {contas.medias.crescimentoFcfPct !== null ? (
+      {/* Ocupa a altura das duas linhas para o painel de dentro poder colar. */}
+      <div className="min-w-0 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:self-stretch">
+        <section
+          id="resultado"
+          aria-labelledby="resultado-titulo"
+          className="card scroll-mt-20 p-5 xl:sticky xl:top-6"
+        >
+          {resumo && ok ? (
+            <>
+              <Resultado resumo={resumo} ok={ok} precoCents={precoCents} moeda={moedaEstranha(contas)} />
+              <div className="mt-5 space-y-1 border-t border-hair2 pt-4">
+                <GuardarAvaliacao
+                  nome={nome}
+                  simbolo={simbolo}
+                  racios={
+                    contas
+                      ? {
+                          setor: contas.setor,
+                          rocePct: contas.medias.rocePct,
+                          margemOperacionalPct: contas.medias.margemOperacionalPct,
+                          margemFcfPct: contas.medias.margemFcfPct,
+                          crescimentoFcfPct: contas.medias.crescimentoFcfPct,
+                        }
+                      : null
+                  }
+                  fcfCents={bilioesParaCents(fcf)}
+                  acoes={num(acoes) * 1_000_000_000}
+                  dividaLiquidaCents={dividaLiquidaCents}
+                  descontoPct={num(desconto)}
+                  perpetuoPct={num(perpetuo)}
+                  anos={num(anos)}
+                  margemPct={num(margem)}
+                  precoCents={precoCents}
+                  cenarios={cenarios}
+                  notas={notas}
+                  aoMudarNotas={setNotas}
+                  atrativo={ok.atrativo}
+                  etapaAtual={doFunil?.etapa ?? null}
+                  valuationId={doFunil?.id ?? null}
+                />
+                {nome.trim() ? (
+                  <Folha
+                    botao="Já decidi comprar"
+                    titulo="Criar no património"
+                    classeDoBotao="btn-ghost w-full"
+                  >
+                    <PreencherAtivoDoDcf nome={nome} simbolo={simbolo} precoCents={precoCents} />
+                  </Folha>
+                ) : null}
+              </div>
+            </>
+          ) : erro ? (
+            <>
+              <h2 id="resultado-titulo" className="eyebrow">Preço justo por ação</h2>
+              <p className="mt-2 font-display text-lg font-semibold tracking-tight">Ainda não dá para calcular</p>
+              <p role="alert" className="mt-1.5 text-sm leading-relaxed text-fg-muted">{erro}</p>
+            </>
+          ) : (
+            <>
+              <h2 id="resultado-titulo" className="font-display text-lg font-semibold tracking-tight">
+                O preço justo aparece aqui
+              </h2>
+              <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-fg-muted marker:text-fg-faint">
+                <li>Escreve o símbolo da empresa e carrega em Buscar contas.</li>
+                <li>Se a busca não a encontrar, copia os números do relatório anual.</li>
+                <li>Ajusta o crescimento e o risco ao que achas razoável.</li>
+              </ol>
+              <p className="mt-4 border-t border-hair2 pt-3 text-[0.8125rem] text-fg-muted">
+                Para já {falta}
+              </p>
+            </>
+          )}
+        </section>
+      </div>
+
+      {ok || contas ? (
+        <div className="min-w-0 space-y-5">
+          {ok ? <Detalhe ok={ok} /> : null}
+          {contas && contas.historico.length > 0 ? <Historial contas={contas} /> : null}
+
+          {/* O historial responde a "o que é que esta empresa fez"; as séries
+              respondem a "para onde é que cada indicador está a ir". */}
+          {contas && (contas.historico.length >= 2 || contas.trimestral.length >= 2) ? (
+            <SeriesFundamentais anual={contas.historico} trimestral={contas.trimestral} />
+          ) : null}
+
+          {/* Desenha-se sozinha só quando há com quem comparar. */}
+          {contas ? (
+            <CompararComSetor contas={contas} anteriores={anteriores} valuationId={doFunil?.id ?? null} />
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+const VEREDICTO: Record<Veredicto, string> = {
+  dentro: "Dentro do teu preço",
+  "sem-folga": "Barata, mas sem a tua margem",
+  cara: "Cara para o que vale",
+  "sem-preco": "Falta a cotação",
+  "sem-valor": "A dívida vale mais do que a empresa",
+};
+
+/** A primeira frase de uma explicação, para onde só cabe uma linha. */
+function primeiraFrase(t: string): string {
+  return `${t.split(/[.:](?:\s|$)/)[0]}.`;
+}
+
+/**
+ * A moeda da fonte, quando não é o euro.
+ *
+ * O estudo não guarda a moeda e a app escreve tudo com "€". Sem o dizer, um
+ * preço em dólares lia-se como euros.
+ */
+function moedaEstranha(contas: Fundamentais | null): string | null {
+  const m = contas ? (contas.moedaCotacao ?? contas.moedaRelato) : null;
+  return m && m !== "EUR" ? m : null;
+}
+
+function Diferenca({ pct }: { pct: number }) {
+  if (pct === 0) return <>igual à cotação</>;
+  return (
+    <>
+      <span className={`font-mono tnum ${pct > 0 ? "text-credit" : "text-debt"}`}>{pctTxt(Math.abs(pct))}</span>{" "}
+      {pct > 0 ? "acima" : "abaixo"} da cotação
+    </>
+  );
+}
+
+/** A conclusão: quanto vale, a quanto está, e o que isso quer dizer. */
+function Resultado({
+  resumo: r,
+  ok,
+  precoCents,
+  moeda,
+}: {
+  resumo: ReturnType<typeof resumirAvaliacao>;
+  ok: AvaliacaoPonderada;
+  precoCents: number | null;
+  moeda: string | null;
+}) {
+  const compra = <strong className="dinheiro font-medium text-fg">{formatCents(ok.precoPonderadoCents)}</strong>;
+  const margem = `margem de ${pctTxt(ok.margemPct)}`;
+
+  return (
+    <>
+      <h2 id="resultado-titulo" className="eyebrow">Preço justo por ação</h2>
+      {r.veredicto === "sem-valor" ? (
+        <p className="mt-1 font-display text-2xl font-semibold tracking-tight">Nenhum</p>
+      ) : (
+        <>
+          <p className="mt-1 font-display text-4xl font-semibold tracking-tight tnum">
+            <span className="dinheiro">{formatCents(r.justoCents)}</span>
+          </p>
+          <p className="mt-1 text-[0.8125rem] leading-snug text-fg-muted">
+            {r.diferencaPct !== null ? (
               <>
-                o fluxo livre cresceu{" "}
-                <span className="text-fg-muted">
-                  {String(contas.medias.crescimentoFcfPct).replace(".", ",")}% ao ano
-                </span>{" "}
-                nos últimos {contas.medias.anos} exercícios
-              </>
-            ) : (
-              <>
-                a receita cresceu{" "}
-                <span className="text-fg-muted">
-                  {String(contas.medias.crescimentoReceitaPct).replace(".", ",")}% ao ano
-                </span>
-              </>
-            )}
-            . O passado não é o futuro: muda-as se souberes melhor.
-            {contas.estimativas.crescimento5aPct !== null ? (
-              <>
-                {" "}
-                Os analistas apontam{" "}
-                <span className="text-fg-muted">
-                  {String(contas.estimativas.crescimento5aPct).replace(".", ",")}% a cinco anos
-                </span>
-                .
+                <Diferenca pct={r.diferencaPct} />
+                {precoCents !== null ? (
+                  <> de <span className="dinheiro">{formatCents(precoCents)}</span></>
+                ) : null}
+                .{" "}
               </>
             ) : null}
+            Entre <span className="dinheiro">{formatCents(r.menorCents)}</span> e{" "}
+            <span className="dinheiro">{formatCents(r.maiorCents)}</span>, conforme o cenário.
           </p>
-        ) : null}
-      </section>
+        </>
+      )}
 
-      {contas && contas.historico.length > 0 ? <Historial contas={contas} /> : null}
+      <div className="mt-4 rounded-inner bg-marca/10 px-4 py-3">
+        <p className="font-medium text-fg">{VEREDICTO[r.veredicto]}</p>
+        <p className="mt-1 text-sm leading-relaxed text-fg-muted">
+          {r.veredicto === "sem-valor" ? (
+            <>Com estes números, paga a dívida, não sobra nada para quem tem ações. Confirma a dívida e a caixa.</>
+          ) : r.veredicto === "sem-preco" ? (
+            <>
+              Com a tua {margem}, compravas até {compra}. Escreve a cotação para saberes se está cara
+              ou barata.
+            </>
+          ) : r.veredicto === "dentro" ? (
+            <>
+              Com a tua {margem}, compras até {compra}, e hoje custa menos do que isso. Só é verdade se
+              os pressupostos o forem.
+            </>
+          ) : (
+            <>
+              Com a tua {margem}, compras até {compra}.
+              {r.faltaDescerPct !== null ? (
+                <>
+                  {" "}
+                  A cotação tem de descer{" "}
+                  <strong className="font-medium text-fg">{pctTxt(r.faltaDescerPct)}</strong> para lá
+                  chegar.
+                </>
+              ) : null}
+            </>
+          )}
+        </p>
+      </div>
 
-      {/* As séries por tema, a seguir ao historial. O historial responde a "o
-          que é que esta empresa fez"; isto responde a "para onde é que cada
-          indicador está a ir", que é uma pergunta diferente e precisa de ver a
-          série inteira de cada um em vez de uma métrica de cada vez. */}
-      {contas && (contas.historico.length >= 2 || contas.trimestral.length >= 2) ? (
-        <SeriesFundamentais anual={contas.historico} trimestral={contas.trimestral} />
-      ) : null}
-
-      {/* A comparação com o que já se estudou no mesmo setor. Desenha-se
-          sozinha só quando há com quem comparar — ver `CompararComSetor`. */}
-      {contas ? (
-        <CompararComSetor
-          contas={contas}
-          anteriores={anteriores}
-          valuationId={doFunil?.id ?? null}
-        />
-      ) : null}
-
-      {avaliacao && "erro" in avaliacao ? (
-        <p role="alert" className="rounded-xl border border-debt/30 bg-debt/10 px-4 py-3 text-sm leading-snug text-fg-muted">
-          {avaliacao.erro}
+      {moeda ? (
+        <p className="mt-3 text-xs leading-snug text-warn">
+          Estes valores vieram em {moeda} e não foram convertidos. O símbolo € é só o que a app
+          escreve.
         </p>
       ) : null}
+      <p className="mt-3 text-xs leading-snug text-fg-faint">
+        Não é aconselhamento financeiro. Um ponto a mais na taxa de desconto muda este valor em
+        dezenas de por cento.
+      </p>
+    </>
+  );
+}
 
-      {ok ? (
+/** A conta por trás: cada cenário, e o central ano a ano para se conferir. */
+function Detalhe({ ok }: { ok: AvaliacaoPonderada }) {
+  const central = ok.cenarios.find((c) => c.id === "medio");
+  const mM = (cents: number) => (cents / 100 / 1_000_000_000).toFixed(3).replace(".", ",");
+  return (
+    <section className="card p-5">
+      <h2 className="font-display text-lg font-semibold tracking-tight">De onde vem o preço justo</h2>
+      <p className="mt-1 text-[0.8125rem] leading-snug text-fg-muted">
+        É a média dos três cenários, com o peso que deste a cada um.
+      </p>
+      <ul className="mt-2 divide-y divide-hair2">
+        {ok.cenarios.map((c) => (
+          <li key={c.id} className="flex items-baseline justify-between gap-3 py-2.5">
+            <span className="min-w-0">
+              <span className="block text-sm text-fg">{c.label}</span>
+              <span className="block text-xs text-fg-faint">{pctTxt(c.probabilidadePct)} de probabilidade</span>
+            </span>
+            <span className="shrink-0 text-right">
+              <span className="block font-mono text-sm tnum text-fg">
+                <span className="dinheiro">{formatCents(c.valorPorAcaoCents)}</span>
+              </span>
+              <span className="block text-xs text-fg-muted">
+                com margem, <span className="dinheiro font-mono tnum">{formatCents(c.comMargemCents)}</span>
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      {central ? (
         <>
-          <section className="card p-5">
-            <p className="eyebrow mb-3">Resultado</p>
+          <p
+            className={`mt-2 text-[0.8125rem] leading-snug ${
+              central.resultado.pesoDoTerminalPct >= 75 ? "text-warn" : "text-fg-muted"
+            }`}
+          >
+            {central.resultado.pesoDoTerminalPct}% do valor vem do que acontece depois dos anos
+            projetados.
+            {central.resultado.pesoDoTerminalPct >= 75
+              ? " Acima de três quartos, o resultado depende sobretudo do crescimento perpétuo que assumiste."
+              : ""}
+          </p>
+          <ComoSeCalcula titulo="Ver o cenário central ano a ano" className="mt-1">
+            <p>
+              Cada fluxo vale menos hoje do que no ano em que chega, e é a taxa de desconto que diz
+              quanto. Valores em milhares de milhões.
+            </p>
             <div className="scroll-x">
-              <table className="w-full min-w-[26rem] text-sm">
+              <table className="w-full text-[0.8125rem]">
                 <thead>
-                  <tr className="text-right text-xs text-fg-muted">
-                    <th className="pb-2 text-left font-normal" />
-                    {ok.cenarios.map((c) => (
-                      <th key={c.id} className="pb-2 font-normal">
-                        {c.label}
-                      </th>
-                    ))}
+                  <tr className="text-right text-xs">
+                    <th className="pb-1.5 text-left font-normal">Ano</th>
+                    <th className="pb-1.5 pl-2 font-normal">Cresce</th>
+                    <th className="pb-1.5 pl-2 font-normal">Fluxo</th>
+                    <th className="pb-1.5 pl-2 font-normal">Vale hoje</th>
                   </tr>
                 </thead>
                 <tbody className="font-mono tnum">
-                  <Linha titulo="Valor intrínseco" dinheiro valores={ok.cenarios.map((c) => formatCents(c.valorPorAcaoCents))} />
-                  <Linha
-                    titulo={`Com margem de ${ok.margemPct}%`}
-                    dinheiro
-                    valores={ok.cenarios.map((c) => formatCents(c.comMargemCents))}
-                    destaque
-                  />
-                  <Linha
-                    titulo="Face ao preço"
-                    valores={ok.cenarios.map((c) => (c.upsidePct === null ? "-" : `${c.upsidePct > 0 ? "+" : ""}${c.upsidePct}%`))}
-                    cores={ok.cenarios.map((c) => (c.upsidePct === null ? null : c.upsidePct >= 0))}
-                  />
+                  {central.resultado.anos.map((a) => (
+                    <tr key={a.ano}>
+                      <td className="py-0.5 text-left">{a.ano}</td>
+                      <td className="py-0.5 pl-2 text-right">{pctTxt(a.crescimentoPct)}</td>
+                      <td className="py-0.5 pl-2 text-right"><span className="dinheiro">{mM(a.fcfCents)}</span></td>
+                      <td className="py-0.5 pl-2 text-right text-fg"><span className="dinheiro">{mM(a.presenteCents)}</span></td>
+                    </tr>
+                  ))}
+                  <tr className="border-t border-hair2">
+                    <td className="py-1 text-left font-sans" colSpan={3}>Tudo o que vem depois</td>
+                    <td className="py-1 pl-2 text-right text-fg"><span className="dinheiro">{mM(central.resultado.terminalCents)}</span></td>
+                  </tr>
                 </tbody>
               </table>
             </div>
-          </section>
-
-          <section className="card p-5">
-            <p className="eyebrow mb-1">Preço ponderado</p>
-            <p className="font-display text-3xl font-semibold tracking-tight tnum">
-              <span className="dinheiro">{formatCents(ok.precoPonderadoCents)}</span>
-            </p>
-            {ok.upsidePonderadoPct !== null ? (
-              <p className="mt-1 text-sm">
-                <span className={ok.upsidePonderadoPct >= 0 ? "text-credit" : "text-debt"}>
-                  {ok.upsidePonderadoPct > 0 ? "+" : ""}
-                  {ok.upsidePonderadoPct}%
-                </span>{" "}
-                <span className="text-fg-muted">
-                  face aos <span className="dinheiro">{formatCents(Math.round(num(preco) * 100))}</span> de mercado.
-                </span>
-              </p>
-            ) : null}
-
-            {ok.atrativo !== null ? (
-              <p
-                className={`mt-3 inline-block rounded-full border px-3 py-1 text-sm ${
-                  ok.atrativo ? "border-credit/40 text-credit" : "border-debt/40 text-debt"
-                }`}
-              >
-                {ok.atrativo ? "Atrativa aos pressupostos que escreveste" : "Não atrativa aos pressupostos que escreveste"}
-              </p>
-            ) : (
-              <p className="mt-3 text-xs text-fg-faint">
-                Sem preço de mercado não há veredicto: não há nada com que
-                comparar, e um veredicto sem termo de comparação é uma opinião
-                com ar de conta.
-              </p>
-            )}
-          </section>
-
-          {/* O quadro ano a ano do cenário central: é o que se confere. */}
-          {ok.cenarios
-            .filter((c) => c.id === "medio")
-            .map((c) => (
-              <section key={c.id} className="card p-5">
-                <p className="eyebrow mb-3">Fluxos do cenário central</p>
-                <div className="scroll-x">
-                  <table className="w-full min-w-[22rem] text-sm">
-                    <thead>
-                      <tr className="text-right text-xs text-fg-muted">
-                        <th className="pb-2 text-left font-normal">Ano</th>
-                        <th className="pb-2 font-normal">Crescimento</th>
-                        <th className="pb-2 font-normal">Fluxo</th>
-                        <th className="pb-2 font-normal">A valor de hoje</th>
-                      </tr>
-                    </thead>
-                    <tbody className="font-mono tnum text-fg-muted">
-                      {c.resultado.anos.map((a) => (
-                        <tr key={a.ano}>
-                          <td className="py-0.5 text-left">{a.ano}</td>
-                          <td className="py-0.5 text-right">{String(a.crescimentoPct).replace(".", ",")}%</td>
-                          <td className="py-0.5 text-right"><span className="dinheiro">{formatCents(a.fcfCents)}</span></td>
-                          <td className="py-0.5 text-right text-fg"><span className="dinheiro">{formatCents(a.presenteCents)}</span></td>
-                        </tr>
-                      ))}
-                      <tr className="border-t border-hair2">
-                        <td className="py-1 text-left" colSpan={3}>
-                          Valor terminal
-                        </td>
-                        <td className="py-1 text-right text-fg"><span className="dinheiro">{formatCents(c.resultado.terminalCents)}</span></td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-                <p className="mt-3 text-xs leading-snug text-fg-faint">
-                  {c.resultado.pesoDoTerminalPct}% do valor vem do valor terminal:
-                  do que acontece <strong className="font-medium text-fg-muted">depois</strong> destes
-                  anos.
-                  {c.resultado.pesoDoTerminalPct >= 75
-                    ? " Acima de três quartos, este cálculo está a falar sobretudo do crescimento perpétuo que assumiste."
-                    : ""}
-                </p>
-              </section>
-            ))}
-
-          <section className="card p-5">
-            <label className="label" htmlFor="dcf-notas">
-              Notas
-            </label>
-            <textarea
-              id="dcf-notas"
-              value={notas}
-              onChange={(e) => setNotas(e.target.value)}
-              rows={3}
-              placeholder="O que te levou a estes pressupostos, e o que rever na próxima apresentação de resultados."
-              className="input min-h-[4.5rem] resize-y"
-            />
-            <p className="mt-1 text-xs text-fg-faint">
-              Vão com o estudo quando o guardares. São elas que respondem, daqui
-              a seis meses, à pergunta de porque é que este número era este.
-            </p>
-          </section>
-
-          <GuardarAvaliacao
-            nome={nome}
-            simbolo={simbolo}
-            racios={
-              contas
-                ? {
-                    setor: contas.setor,
-                    rocePct: contas.medias.rocePct,
-                    margemOperacionalPct: contas.medias.margemOperacionalPct,
-                    margemFcfPct: contas.medias.margemFcfPct,
-                    crescimentoFcfPct: contas.medias.crescimentoFcfPct,
-                  }
-                : null
-            }
-            fcfCents={bilioesParaCents(fcf)}
-            acoes={num(acoes) * 1_000_000_000}
-            dividaLiquidaCents={dividaLiquidaCents}
-            descontoPct={num(desconto)}
-            perpetuoPct={num(perpetuo)}
-            anos={num(anos)}
-            margemPct={num(margem)}
-            precoCents={preco.trim() ? Math.round(num(preco) * 100) : null}
-            cenarios={cenarios}
-            notas={notas}
-            atrativo={ok.atrativo}
-            valuationId={doFunil?.id ?? null}
-          />
-
-          <PreencherAtivoDoDcf
-            nome={nome}
-            simbolo={simbolo}
-            precoCents={preco.trim() ? Math.round(num(preco) * 100) : null}
-          />
+          </ComoSeCalcula>
         </>
       ) : null}
-    </div>
+    </section>
   );
 }
 
@@ -603,17 +797,15 @@ function Historial({ contas }: { contas: Fundamentais }) {
 
   return (
     <section className="card p-5">
-      <p className="eyebrow mb-1">Historial</p>
-      <p className="mb-3 text-xs leading-snug text-fg-faint">
-        O que a empresa fez, para se poder julgar o que se assumiu que ela vai
-        fazer. Olha para a linha inteira: uma margem de 32% depois de 22 e 26 não
-        é a mesma coisa que 32% depois de 40 e 36.
+      <h2 className="font-display text-lg font-semibold tracking-tight">O que a empresa fez até aqui</h2>
+      <p className="mb-3 mt-1 text-[0.8125rem] leading-snug text-fg-muted">
+        Serve para julgar o crescimento que assumiste. Olha para o caminho, não só para o último ano.
       </p>
 
       <HistoricoGrafico historico={h} />
 
-      <details className="mt-4 group">
-        <summary className="cursor-pointer text-xs text-fg-faint hover:text-fg-muted">
+      <details className="mt-3">
+        <summary className="cursor-pointer py-1.5 text-[0.8125rem] text-fg-muted hover:text-fg">
           Ver os números todos
         </summary>
         <div className="scroll-x mt-3">
@@ -652,7 +844,7 @@ function Historial({ contas }: { contas: Fundamentais }) {
 
       {contas.emFalta.length > 0 ? (
         <p className="mt-3 text-xs leading-snug text-fg-faint">
-          A fonte não trouxe {contas.emFalta.join(", ")}. Onde está &ldquo;: &rdquo; não há
+          A fonte não trouxe {contas.emFalta.join(", ")}. Onde está um traço não há
           dado, não é zero.
         </p>
       ) : null}
@@ -700,42 +892,47 @@ const LABEL: Record<CenarioId, string> = {
   alto: "Otimista",
 };
 
-function Linha({
+function Grupo({
   titulo,
-  valores,
-  destaque,
-  cores,
-  /** Os valores são montantes em euros? Se sim, o modo privacidade tapa-os. */
-  dinheiro,
+  pergunta,
+  children,
 }: {
   titulo: string;
-  valores: string[];
-  destaque?: boolean;
-  cores?: (boolean | null)[];
-  dinheiro?: boolean;
+  pergunta: string;
+  children: React.ReactNode;
 }) {
   return (
-    <tr>
-      <td className={`py-1 pr-3 font-sans text-left text-xs ${destaque ? "text-fg" : "text-fg-muted"}`}>
-        {titulo}
-      </td>
-      {valores.map((v, i) => {
-        const cor = cores?.[i];
-        return (
-          <td
-            key={i}
-            className={`py-1 text-right ${
-              cor === undefined || cor === null ? (destaque ? "text-fg" : "text-fg-muted") : cor ? "text-credit" : "text-debt"
-            }`}
-          >
-            {dinheiro ? <span className="dinheiro">{v}</span> : v}
-          </td>
-        );
-      })}
-    </tr>
+    <section className="space-y-4 p-5" aria-label={titulo}>
+      <div>
+        <h2 className="font-display text-lg font-semibold tracking-tight">{titulo}</h2>
+        <p className="text-[0.8125rem] text-fg-muted">{pergunta}</p>
+      </div>
+      {children}
+    </section>
   );
 }
 
+/** O que quase ninguém mexe, recolhido mas com os valores à vista. */
+function Avancados({ resumo, children }: { resumo: string; children: React.ReactNode }) {
+  return (
+    <details className="group/av">
+      <summary className="flex min-h-[2.5rem] cursor-pointer list-none flex-wrap items-center gap-x-1.5 text-[0.8125rem] text-fg-muted hover:text-fg">
+        <Icone nome="seta" tamanho={14} className="shrink-0 transition-transform group-open/av:rotate-90" />
+        Ajustes avançados
+        <span className="text-fg-faint">({resumo})</span>
+      </summary>
+      <div className="pt-2">{children}</div>
+    </details>
+  );
+}
+
+/**
+ * Um número numa grelha.
+ *
+ * O que se está a escrever fica guardado como texto: convertido a cada tecla,
+ * "7," voltava a ser "7" e "-" desaparecia, e não se conseguia escrever 7,5 nem
+ * um crescimento negativo.
+ */
 function CampoTabela({
   nome,
   valor,
@@ -744,54 +941,78 @@ function CampoTabela({
   /** Linha e coluna, por palavras: numa grelha de campos o olho vê, o leitor não. */
   nome: string;
   valor: number;
-  onChange: (v: string) => void;
+  onChange: (v: number) => void;
 }) {
+  const [escrito, setEscrito] = useState(() => txt(valor));
+  // Mudou por fora (a busca preencheu): o texto antigo já não conta.
+  const emDia = Object.is(num(escrito), valor);
   return (
-    <input
-      aria-label={nome}
-      inputMode="decimal"
-      value={Number.isFinite(valor) ? String(valor).replace(".", ",") : ""}
-      onChange={(e) => onChange(e.target.value)}
-      className="input h-9 w-20 text-sm"
-    />
+    <span className="relative block min-w-0">
+      <input
+        aria-label={nome}
+        inputMode="text"
+        value={emDia ? escrito : txt(valor)}
+        onChange={(e) => {
+          setEscrito(e.target.value);
+          onChange(num(e.target.value));
+        }}
+        className="input pr-7"
+      />
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-fg-faint">
+        %
+      </span>
+    </span>
   );
 }
 
 function Campo({
+  id,
   label,
   valor,
   onChange,
   placeholder,
-  mono,
+  unidade,
+  ajuda,
+  texto,
 }: {
+  id: string;
   label: string;
   valor: string;
   onChange: (v: string) => void;
   placeholder?: string;
-  mono?: boolean;
+  unidade?: string;
+  /** O que o termo quer dizer, em linguagem comum. */
+  ajuda?: string;
+  /** É um nome e não um número. */
+  texto?: boolean;
 }) {
-  const id = `dcf-${label.replace(/[^a-z]/gi, "").toLowerCase()}`;
-  /**
-   * O rótulo em cima e o campo encostado ao fundo.
-   *
-   * "Fluxo de caixa livre (mM)" ocupa duas linhas onde "Preço por ação" ocupa
-   * uma, e numa grelha isso empurrava cada caixa para uma altura diferente. Com
-   * a coluna a esticar e o `mt-auto`, os campos ficam todos alinhados por baixo
-   * seja qual for o tamanho do rótulo.
-   */
   return (
-    <div className="flex h-full flex-col">
+    <div className="min-w-0">
       <label className="label" htmlFor={id}>
         {label}
+        {unidade ? <span className="sr-only"> ({unidade === "mM" ? "em milhares de milhões" : unidade})</span> : null}
       </label>
-      <input
-        id={id}
-        value={valor}
-        inputMode={mono ? undefined : "decimal"}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className={`input mt-auto ${mono ? "font-mono" : ""}`}
-      />
+      <span className="relative block">
+        <input
+          id={id}
+          value={valor}
+          inputMode={texto ? undefined : "decimal"}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          aria-describedby={ajuda ? `${id}-ajuda` : undefined}
+          className={`input ${unidade ? "pr-12" : ""}`}
+        />
+        {unidade ? (
+          <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-fg-faint">
+            {unidade}
+          </span>
+        ) : null}
+      </span>
+      {ajuda ? (
+        <p id={`${id}-ajuda`} className="mt-1.5 text-xs leading-snug text-fg-faint">
+          {ajuda}
+        </p>
+      ) : null}
     </div>
   );
 }

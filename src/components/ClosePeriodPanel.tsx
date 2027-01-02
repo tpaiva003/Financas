@@ -1,13 +1,22 @@
 "use client";
 
-import type * as React from "react";
+/**
+ * Fechar o período: recolher as despesas já tratadas, com ou sem pagamento.
+ *
+ * É arrumação e faz-se de mês a mês, por isso é um botão secundário. As duas
+ * maneiras de fechar só se distinguem pelo que acontece ao saldo, e é dentro da
+ * caixa de confirmação que isso se explica, ao lado do botão que o faz.
+ */
 
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import {
   settleAndPayAction,
   carryBalanceAction,
   reopenPeriodAction,
 } from "@/app/(app)/actions/acertos";
+import { quantos } from "@/lib/texto";
+import { Modal } from "./Modal";
 
 export function ClosePeriodPanel({
   hasBalance,
@@ -20,97 +29,87 @@ export function ClosePeriodPanel({
   openCount: number;
   settledCount: number;
 }) {
+  const [caixa, setCaixa] = useState<"fechar" | "reabrir" | null>(null);
+  const sair = () => setCaixa(null);
   if (openCount === 0 && settledCount === 0) return null;
 
   return (
-    <section className="card space-y-4 p-6">
-      <div>
-        <h2 className="label">Fechar período</h2>
-        <p className="mt-1 text-sm text-fg-muted">
-          Fecha as despesas abertas para reduzir o ruído visual. O saldo
-          continua explicável e podes reabrir a qualquer momento.
-        </p>
+    <section>
+      <h3 className="text-[0.9375rem] font-medium">Fechar o período</h3>
+      <p className="mt-0.5 text-[0.8125rem] leading-snug text-fg-muted">
+        {openCount > 0
+          ? `Marca ${quantos(openCount, "despesa aberta", "despesas abertas")} como ${openCount === 1 ? "liquidada" : "liquidadas"}, para começar contas novas. Nada se apaga.`
+          : "Não há despesas abertas para fechar."}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {openCount > 0 ? (
+          <button type="button" onClick={() => setCaixa("fechar")} className="btn-secondary">
+            Fechar período
+          </button>
+        ) : null}
+        {settledCount > 0 ? (
+          <button
+            type="button"
+            onClick={() => setCaixa("reabrir")}
+            className={openCount > 0 ? "btn-ghost" : "btn-secondary"}
+          >
+            Reabrir as fechadas
+          </button>
+        ) : null}
       </div>
 
-      {openCount > 0 ? (
-        <div className="grid gap-2 sm:grid-cols-2">
-          <ConfirmForm
-            action={settleAndPayAction}
-            confirm={`Registar o pagamento sugerido (${balanceLabel}) e colapsar ${openCount} despesa(s)?`}
-            disabled={!hasBalance}
-            variant="primary"
-            label="Registar pagamento e fechar"
-            hint={hasBalance ? <span className="dinheiro">{balanceLabel}</span> : "Nada a pagar"}
-          />
-          <ConfirmForm
-            action={carryBalanceAction}
-            confirm={`Transitar o saldo para o próximo período e colapsar ${openCount} despesa(s)? Não regista pagamento.`}
-            variant="secondary"
-            label="Transitar saldo"
-            hint="Sem pagamento, o saldo segue"
-          />
-        </div>
-      ) : (
-        <p className="text-sm text-fg-muted">Não há despesas abertas para fechar.</p>
-      )}
+      {caixa === "fechar" ? (
+        <Modal titulo="Fechar o período?" aoFechar={sair}>
+          <p className="mt-2 text-sm leading-relaxed text-fg-muted">
+            {openCount === 1 ? "A despesa aberta fica marcada como liquidada" : `As ${openCount} despesas abertas ficam marcadas como liquidadas`}{" "}
+            em Despesas. O saldo continua explicável e podes reabrir quando quiseres.
+          </p>
+          {hasBalance ? (
+            <>
+              <form action={settleAndPayAction} className="mt-5">
+                <p className="mb-2 text-sm text-fg">
+                  Já pagaram os <span className="dinheiro font-medium">{balanceLabel}</span> em falta?
+                </p>
+                <Enviar className="btn-primary w-full">Registar pagamento e fechar</Enviar>
+              </form>
+              <form action={carryBalanceAction} className="mt-4">
+                <p className="mb-2 text-sm text-fg">Ainda não? O saldo passa para o período seguinte.</p>
+                <Enviar className="btn-secondary w-full">Fechar sem pagamento</Enviar>
+              </form>
+              <button type="button" onClick={sair} className="btn-ghost mt-2 w-full">Cancelar</button>
+            </>
+          ) : (
+            <form action={carryBalanceAction} className="mt-5 flex flex-wrap gap-2">
+              <Enviar className="btn-primary">Fechar período</Enviar>
+              <button type="button" onClick={sair} className="btn-ghost">Cancelar</button>
+            </form>
+          )}
+        </Modal>
+      ) : null}
 
-      {settledCount > 0 ? (
-        <ConfirmForm
-          action={reopenPeriodAction}
-          confirm={`Reabrir as ${settledCount} despesa(s) liquidadas deste ambiente?`}
-          variant="ghost"
-          label={`Reabrir período (${settledCount} liquidada${settledCount === 1 ? "" : "s"})`}
-        />
+      {caixa === "reabrir" ? (
+        <Modal titulo="Reabrir as despesas fechadas?" aoFechar={sair}>
+          <p className="mt-2 text-sm leading-relaxed text-fg-muted">
+            {settledCount === 1
+              ? "A despesa liquidada volta à lista das abertas."
+              : `As ${settledCount} despesas liquidadas voltam à lista das abertas.`}{" "}
+            Os pagamentos já registados ficam como estão.
+          </p>
+          <form action={reopenPeriodAction} className="mt-5 flex flex-wrap gap-2">
+            <Enviar className="btn-primary">Reabrir</Enviar>
+            <button type="button" onClick={sair} className="btn-ghost">Cancelar</button>
+          </form>
+        </Modal>
       ) : null}
     </section>
   );
 }
 
-function ConfirmForm({
-  action,
-  confirm,
-  label,
-  hint,
-  variant,
-  disabled,
-}: {
-  action: () => Promise<void>;
-  confirm: string;
-  label: string;
-  hint?: React.ReactNode;
-  variant: "primary" | "secondary" | "ghost";
-  disabled?: boolean;
-}) {
-  return (
-    <form
-      action={action}
-      onSubmit={(e) => {
-        if (!window.confirm(confirm)) e.preventDefault();
-      }}
-    >
-      <SubmitBtn variant={variant} label={label} hint={hint} disabled={disabled} />
-    </form>
-  );
-}
-
-function SubmitBtn({
-  variant,
-  label,
-  hint,
-  disabled,
-}: {
-  variant: "primary" | "secondary" | "ghost";
-  label: string;
-  hint?: React.ReactNode;
-  disabled?: boolean;
-}) {
+function Enviar({ className, children }: { className: string; children: React.ReactNode }) {
   const { pending } = useFormStatus();
-  const cls =
-    variant === "primary" ? "btn-primary" : variant === "secondary" ? "btn-secondary" : "btn-ghost";
   return (
-    <button type="submit" disabled={disabled || pending} className={`${cls} w-full flex-col py-3`}>
-      <span>{pending ? "A processar…" : label}</span>
-      {hint ? <span className="mt-0.5 text-[0.8125rem] opacity-70">{hint}</span> : null}
+    <button type="submit" disabled={pending} className={className}>
+      {pending ? "A processar…" : children}
     </button>
   );
 }

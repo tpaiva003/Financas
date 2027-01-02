@@ -1,20 +1,22 @@
 import Link from "next/link";
 import { ehEntrada, formatCents, palavrasDoMontante, type Expense } from "@/lib/domain";
+import { Avatar } from "@/components/ui/Avatar";
+import { Icone } from "@/components/ui/Icones";
 
-function splitLabel(e: Expense): string {
+/** Só o que foge às partes iguais, que é o caso de quase todas as linhas. */
+function divisaoDiferente(e: Expense): string | null {
+  if (e.kind !== "shared") return null;
   switch (e.split.type) {
-    case "EQUAL":
-      return "50/50";
     case "PERCENT": {
       const vals = Object.values(e.split.weights ?? {});
-      return vals.length ? vals.map((v) => `${v}%`).join("/") : "%";
+      return vals.length ? vals.map((v) => `${v}%`).join("/") : null;
     }
     case "SHARES":
-      return "quotas";
+      return "por quotas";
     case "FIXED":
-      return "fixo";
+      return "valores fixos";
     default:
-      return "";
+      return null;
   }
 }
 
@@ -40,12 +42,21 @@ export function ExpenseRow({
   categoryName,
   categoryIcon,
   payerName,
+  semData = false,
+  parteCents,
+  soLer = false,
 }: {
   expense: Expense;
   categoryName: string;
   /** Ícone guardado na categoria. Ganha à lista fixa. */
   categoryIcon?: string | null;
   payerName: string;
+  /** Nas listas agrupadas por dia, a data já está no título. */
+  semData?: boolean;
+  /** A parte de quem está a ver, tal como o saldo a conta. */
+  parteCents?: number | null;
+  /** Quem só submete não pode editar: a linha não leva a lado nenhum. */
+  soLer?: boolean;
 }) {
   /**
    * Dinheiro que entrou leva etiqueta, e não só uma cor.
@@ -57,63 +68,115 @@ export function ExpenseRow({
    */
   const entrada = ehEntrada(expense.amountCents);
   const palavras = palavrasDoMontante(expense.amountCents);
-  const date = new Date(expense.transactionDate).toLocaleDateString("pt-PT", {
-    day: "2-digit",
-    month: "short",
-  });
+  const liquidada = Boolean(expense.settledAt);
   const emoji =
     categoryIcon || (expense.categoryId ? (CATEGORY_EMOJI[expense.categoryId] ?? "•") : "•");
+  const temParte = parteCents !== undefined && parteCents !== null;
+  const divisao = temParte ? null : divisaoDiferente(expense);
 
-  return (
-    <li>
-      <Link
-        href={`/despesas/${expense.id}/editar`}
-        // Sem prefetch: uma lista de 300 despesas disparava 300 renders de
-        // fundo do formulário de edição.
-        prefetch={false}
-        className="row group hover:border-hair apertado:flex-wrap"
+  const conteudo = (
+    <>
+      <span
+        aria-hidden
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-hair bg-panel2/50 text-base"
       >
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-hair bg-panel2/50 text-base">
-          {emoji}
-        </span>
+        {emoji}
+      </span>
 
-        {/* Com a letra muito aumentada, o nome da despesa ficava em quatro
-            letras e reticências: passa para uma linha só dele, inteiro. */}
-        <div className="min-w-0 flex-1 apertado:order-last apertado:basis-full">
-          <div className="flex items-center gap-2 apertado:flex-wrap">
-            <p className="truncate apertado:whitespace-normal text-[0.9375rem] font-medium text-fg">{expense.description}</p>
-            {entrada ? (
-              <span className="chip shrink-0 border-credit/30 text-credit">{palavras.substantivo}</span>
-            ) : null}
-            {expense.kind === "personal" ? <span className="chip shrink-0">Pessoal</span> : null}
-            {expense.status === "pending" ? (
-              <span className="chip shrink-0 border-debt/30 text-debt">Pendente</span>
-            ) : null}
-            {expense.approvalStatus === "pending" ? (
-              <span className="chip shrink-0 border-debt/30 text-debt">Por aprovar</span>
-            ) : null}
-            {expense.approvalStatus === "rejected" ? (
-              <span className="chip shrink-0 border-hair text-fg-faint">Rejeitada</span>
-            ) : null}
-            {expense.receiptPath ? (
-              <span className="shrink-0 text-fg-faint" title="Tem recibo" aria-label="Tem recibo">📎</span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-3">
+          <p className="line-clamp-2 min-w-0 text-[0.9375rem] font-medium leading-snug text-fg apertado:line-clamp-none">
+            {expense.description}
+          </p>
+          <span
+            className={`shrink-0 whitespace-nowrap font-mono text-[0.9375rem] leading-snug tnum ${
+              entrada ? "text-credit" : liquidada ? "text-fg-muted" : "text-fg"
+            }`}
+          >
+            <span className="dinheiro">{formatCents(expense.amountCents, expense.currency)}</span>
+          </span>
+        </div>
+
+        <div className="mt-1 flex items-start justify-between gap-3 text-[0.8125rem] text-fg-muted">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+            {semData ? null : (
+              <>
+                <span className="whitespace-nowrap">
+                  {new Date(expense.transactionDate).toLocaleDateString("pt-PT", {
+                    day: "numeric",
+                    month: "short",
+                    timeZone: "UTC",
+                  })}
+                </span>
+                <span aria-hidden>·</span>
+              </>
+            )}
+            <span className="min-w-0">{categoryName}</span>
+            <span aria-hidden>·</span>
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <Avatar
+                id={expense.payerId}
+                nome={payerName}
+                className="h-[1.125rem] w-[1.125rem] text-[0.625rem]"
+              />
+              <span className="sr-only">{palavras.quemMoveu}: </span>
+              {payerName}
+            </span>
+            {divisao ? (
+              <>
+                <span aria-hidden>·</span>
+                <span>{divisao}</span>
+              </>
             ) : null}
           </div>
-          <p className="mt-0.5 truncate apertado:whitespace-normal text-[0.8125rem] text-fg-faint">
-            {date} · {categoryName} · {payerName}
-            {expense.kind === "shared" ? ` · ${splitLabel(expense)}` : ""}
-          </p>
+          {temParte ? (
+            <span className="shrink-0 whitespace-nowrap">
+              tua parte{" "}
+              <span className="dinheiro font-mono tnum">{formatCents(parteCents, expense.currency)}</span>
+            </span>
+          ) : null}
         </div>
 
-        <div
-          className={`shrink-0 font-mono text-[0.9375rem] tnum ${entrada ? "text-credit" : "text-fg"}`}
-        >
-          <span className="dinheiro">{formatCents(expense.amountCents, expense.currency)}</span>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] text-fg-muted empty:hidden">
+          {entrada ? <span className="chip border-credit/30 text-credit">{palavras.substantivo}</span> : null}
+          {expense.kind === "personal" ? <span className="chip">Pessoal</span> : null}
+          {expense.status === "pending" ? (
+            <span className="chip border-warn/40 text-warn">Por confirmar</span>
+          ) : null}
+          {expense.approvalStatus === "pending" ? (
+            <span className="chip border-warn/40 text-warn">Por aprovar</span>
+          ) : null}
+          {expense.approvalStatus === "rejected" ? <span className="chip">Rejeitada</span> : null}
+          {liquidada ? (
+            <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
+              <Icone nome="certo" tamanho={13} />
+              Liquidada
+            </span>
+          ) : null}
+          {expense.receiptPath ? (
+            <span role="img" title="Tem recibo" aria-label="Tem recibo">📎</span>
+          ) : null}
         </div>
-        <span className="ml-1 shrink-0 text-fg-faint opacity-0 transition group-hover:opacity-100" aria-hidden>
-          ›
-        </span>
-      </Link>
+      </div>
+    </>
+  );
+
+  const classe = "row items-start gap-3 py-3 apertado:flex-wrap";
+  return (
+    <li>
+      {soLer ? (
+        <div className={classe}>{conteudo}</div>
+      ) : (
+        <Link
+          href={`/despesas/${expense.id}/editar`}
+          // Sem prefetch: uma lista de 300 despesas disparava 300 renders de
+          // fundo do formulário de edição.
+          prefetch={false}
+          className={classe}
+        >
+          {conteudo}
+        </Link>
+      )}
     </li>
   );
 }

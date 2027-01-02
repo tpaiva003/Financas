@@ -8,9 +8,8 @@
  * feito um DCF completo — quando o que se faz primeiro é o oposto, apontar um
  * nome ouvido numa conversa e voltar a ele daqui a duas semanas.
  *
- * **Fechado por omissão.** Um formulário sempre aberto no topo empurra o funil
- * para baixo e faz de escrever a acção principal, quando a principal é olhar
- * para o que já lá está.
+ * **Numa folha, e não aberto na página.** Um formulário sempre aberto no topo
+ * empurra o funil para baixo, quando o que se vem fazer é olhar para ele.
  */
 
 import { useEffect, useState } from "react";
@@ -18,13 +17,14 @@ import { useFormState, useFormStatus } from "react-dom";
 import { criarAvaliacaoAction } from "@/app/(app)/actions/avaliacoes";
 import type { ActionState } from "@/app/(app)/actions/_tipos";
 import { ETAPAS, ETAPA_LABEL } from "@/lib/domain";
+import { Modal } from "./Modal";
 
 const vazio: ActionState = {};
 
 function Botao() {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn-primary text-sm" disabled={pending}>
+    <button type="submit" className="btn-primary" disabled={pending}>
       {pending ? "A guardar…" : "Guardar no funil"}
     </button>
   );
@@ -34,98 +34,107 @@ export function NovaAvaliacao({ hoje }: { hoje: string }) {
   const [state, criar] = useFormState(criarAvaliacaoAction, vazio);
   const [aberto, setAberto] = useState(false);
 
-  /**
-   * Gravou: o formulário fecha-se, e a confirmação fica onde ele estava.
-   *
-   * **Sem isto, apontar uma empresa não parecia fazer nada.** O formulário
-   * ficava aberto com o nome ainda escrito, a confirmação só existe no estado
-   * fechado — nunca chegava a ser desenhada — e o cartão novo nasce por baixo
-   * do formulário, que num portátil já é fora do que cabe no ecrã. A empresa
-   * entrava no funil e nada mudava onde a pessoa estava a olhar. O gesto
-   * seguinte é carregar outra vez, e ficar com ela duas vezes.
-   */
+  // Gravou: a folha fecha-se e a confirmação fica ao lado do botão. Com ela
+  // aberta e o nome ainda escrito, parecia que nada tinha acontecido, e o gesto
+  // seguinte era carregar outra vez e ficar com a empresa duas vezes.
   useEffect(() => {
     if (state.ok) setAberto(false);
   }, [state]);
 
+  const botao = (
+    <button type="button" onClick={() => setAberto(true)} className="btn-primary">
+      Apontar uma empresa
+    </button>
+  );
+
+  // A mesma forma nos dois estados (mensagem, botão, folha), para o botão ser
+  // sempre o mesmo elemento e receber o foco de volta quando a folha fecha.
   if (!aberto) {
     return (
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => setAberto(true)} className="btn-secondary text-sm">
-          Apontar uma empresa
-        </button>
+      <>
         {state.ok ? (
-          <span role="status" className="text-xs text-credit">
+          <span role="status" className="text-[0.8125rem] text-fg-muted">
             {state.message}
           </span>
-        ) : (
-          <span className="text-xs text-fg-faint">
-            Sem estudo nenhum: só o nome, a data e o que te chamou a atenção.
-          </span>
-        )}
-      </div>
+        ) : null}
+        {botao}
+      </>
     );
   }
 
   return (
-    <form action={criar} className="card space-y-4 p-5">
-      <p className="eyebrow">Apontar uma empresa</p>
+    <>
+      {null}
+      {botao}
+      <Modal lateral titulo="Apontar uma empresa" aoFechar={() => setAberto(false)}>
+        <form action={criar} className="space-y-4 text-left">
+          <p className="text-sm leading-relaxed text-fg-muted">
+            Basta o nome. O estudo fica para quando tiveres tempo.
+          </p>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Campo id="na-nome" nome="name" label="Empresa" obrigatorio placeholder="Alphabet" />
-        <Campo id="na-simbolo" nome="symbol" label="Símbolo (opcional)" mono placeholder="googl.us" />
-      </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Campo id="na-nome" nome="name" label="Empresa" obrigatorio placeholder="Alphabet" />
+            <Campo
+              id="na-simbolo"
+              nome="symbol"
+              label="Símbolo na bolsa (opcional)"
+              mono
+              placeholder="googl.us"
+            />
+          </div>
 
-      {/* O logo já não se pede: descobre-se sozinho a partir do nome, como
+          {/* O logo já não se pede: descobre-se sozinho a partir do nome, como
           nos investimentos. Sem marca reconhecível ficam as iniciais. */}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Campo
-          id="na-data"
-          nome="studyDate"
-          label="Data"
-          tipo="date"
-          valorInicial={hoje}
-          ajuda="O dia em que a apontaste. Manda na ordem do funil."
-        />
-        <div>
-          <label className="label" htmlFor="na-etapa">
-            Etapa
-          </label>
-          <select id="na-etapa" name="stage" defaultValue="radar" className="input">
-            {ETAPAS.map((e) => (
-              <option key={e} value={e}>
-                {ETAPA_LABEL[e]}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Campo
+              id="na-data"
+              nome="studyDate"
+              label="Data"
+              tipo="date"
+              valorInicial={hoje}
+              ajuda="O dia em que a apontaste."
+            />
+            <div>
+              <label className="label" htmlFor="na-etapa">
+                Fase
+              </label>
+              <select id="na-etapa" name="stage" defaultValue="radar" className="select">
+                {ETAPAS.map((e) => (
+                  <option key={e} value={e}>
+                    {ETAPA_LABEL[e]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
 
-      <div>
-        <label className="label" htmlFor="na-notas">
-          Notas
-        </label>
-        <textarea
-          id="na-notas"
-          name="notes"
-          rows={3}
-          placeholder="O que te chamou a atenção, e o que queres confirmar quando a fores estudar."
-          className="input min-h-[4.5rem] resize-y"
-        />
-      </div>
+          <div>
+            <label className="label" htmlFor="na-notas">
+              Notas
+            </label>
+            <textarea
+              id="na-notas"
+              name="notes"
+              rows={3}
+              placeholder="O que te chamou a atenção, e o que queres confirmar."
+              className="input min-h-[4.5rem] resize-y"
+            />
+          </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Botao />
-        <button type="button" onClick={() => setAberto(false)} className="text-xs text-fg-faint hover:text-fg">
-          Cancelar
-        </button>
-        {state.error ? (
-          <span role="alert" className="text-xs text-debt">
-            {state.error}
-          </span>
-        ) : null}
-      </div>
-    </form>
+          <div className="flex flex-wrap items-center gap-2">
+            <Botao />
+            <button type="button" onClick={() => setAberto(false)} className="btn-ghost">
+              Cancelar
+            </button>
+            {state.error ? (
+              <span role="alert" className="text-[0.8125rem] text-debt">
+                {state.error}
+              </span>
+            ) : null}
+          </div>
+        </form>
+      </Modal>
+    </>
   );
 }
 

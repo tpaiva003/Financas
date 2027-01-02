@@ -11,6 +11,7 @@
  *  - a classificação é só uma SUGESTÃO, sempre sobreponível na pré-visualização.
  */
 
+import { quantos } from "@/lib/texto";
 import { getRepository } from "@/lib/data";
 import { classify, recusaPorLimite, stableUid, suggestReconciliation } from "@/lib/domain";
 import type { Split, NormalizedTransaction } from "@/lib/domain";
@@ -569,7 +570,7 @@ export function descreverImportacao(r: ImportResult): string {
 
   if (!r.falhou) {
     if (r.imported === 0) return `Nada de novo para importar.${jaLa}`;
-    return `${r.imported} despesa(s) importada(s): ${detalhe}.${jaLa}${semCategoria}`;
+    return `${quantos(r.imported, "despesa importada", "despesas importadas")}: ${detalhe}.${jaLa}${semCategoria}`;
   }
 
   const partes = [

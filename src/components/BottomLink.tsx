@@ -46,7 +46,7 @@ export function BottomLink({
           para quem não distingue bem os tons. */}
       <span
         aria-hidden
-        className={`grid h-7 w-12 place-items-center rounded-full transition-colors duration-200 ${
+        className={`grid h-[min(1.75rem,28px)] w-[min(3rem,13vw)] place-items-center rounded-full transition-colors duration-200 ${
           active ? "bg-marca/20" : ""
         }`}
       >

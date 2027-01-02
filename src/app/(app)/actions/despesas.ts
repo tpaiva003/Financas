@@ -305,7 +305,14 @@ export async function updateExpenseAction(
   if (semCategoria) return { error: semCategoria };
 
   const amountCents = toCents(data.amount);
-  const built = buildSplit(data, memberIds, amountCents);
+  // "Como está": quotas, valores fixos ou percentagens que este formulário não
+  // sabe escrever. Corrigir uma gralha no nome não pode mudar quem deve o quê.
+  const manter = formData.get("manterDivisao") === "1" && data.kind === "shared" && existente.kind === "shared";
+  const fixos = existente.split.type === "FIXED" && existente.amountCents !== amountCents;
+  if (manter && fixos) {
+    return { error: "Esta despesa divide-se por valores certos, e deixaram de somar o total. Escolhe outra forma de dividir." };
+  }
+  const built = manter ? { split: existente.split } : buildSplit(data, memberIds, amountCents);
   if ("error" in built) return { error: built.error };
   const split = built.split;
 

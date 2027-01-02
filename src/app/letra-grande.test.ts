@@ -18,10 +18,7 @@ const CSS = readFileSync(join(RAIZ, "app", "globals.css"), "utf8");
  * Ficam por converter: estavam a ser mexidos noutra frente quando a regra
  * nasceu. A lista só pode encolher.
  */
-const POR_CONVERTER = [
-  "app/(app)/importar/page.tsx",
-  "components/ImportWizard.tsx",
-  "components/ReportsContent.tsx",
+const POR_CONVERTER: string[] = [
 ];
 
 describe("letra aumentada", () => {

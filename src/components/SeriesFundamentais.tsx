@@ -238,11 +238,7 @@ export function SeriesFundamentais({
                 type="button"
                 onClick={() => setVista(v)}
                 aria-pressed={vista === v}
-                className={`rounded-full border px-2.5 py-1 text-[0.6875rem] transition-colors ${
-                  vista === v
-                    ? "border-fg/30 bg-panel2 text-fg"
-                    : "border-hair text-fg-faint hover:text-fg-muted"
-                }`}
+                className={`pastilha min-h-[2.5rem] ${vista === v ? "pastilha-ativa" : ""}`}
               >
                 {v === "anual" ? "Anual" : "Trimestral"}
               </button>
@@ -251,7 +247,7 @@ export function SeriesFundamentais({
         ) : null}
       </div>
 
-      <p className="mb-3 text-xs leading-snug text-fg-faint">
+      <p className="mb-3 text-xs leading-snug text-fg-muted">
         {periodos.length} {periodos.length === 1 ? "período" : "períodos"}, de{" "}
         {periodos[0]!.rotulo} a {periodos[periodos.length - 1]!.rotulo}. Abre um
         tema para ver a direcção de cada indicador com os números ao lado.
@@ -289,7 +285,7 @@ export function SeriesFundamentais({
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
                 <span className="text-sm font-medium text-fg">{tema.titulo}</span>
-                <span className="text-[0.8125rem] text-fg-faint">
+                <span className="text-[0.8125rem] text-fg-muted">
                   {uteis.length} {uteis.length === 1 ? "indicador" : "indicadores"}
                   <span className="ml-2 inline-block transition-transform group-open:rotate-90">
                     ›
@@ -297,12 +293,12 @@ export function SeriesFundamentais({
                 </span>
               </summary>
 
-              <p className="mt-1.5 text-xs text-fg-faint">{tema.pergunta}</p>
+              <p className="mt-1.5 text-xs text-fg-muted">{tema.pergunta}</p>
 
               <div className="scroll-x mt-3">
                 <table className="w-full min-w-[34rem] text-sm">
                   <thead>
-                    <tr className="text-right text-[0.6875rem] text-fg-muted">
+                    <tr className="text-right text-xs text-fg-muted">
                       <th className="pb-2 text-left font-normal">Indicador</th>
                       <th className="pb-2 font-normal" />
                       {periodos.map((p) => (
@@ -339,7 +335,7 @@ export function SeriesFundamentais({
                           ))}
                           <td
                             className={`py-1.5 pl-3 text-right font-mono tnum text-xs ${
-                              t === null ? "text-fg-faint" : bom ? "text-credit" : "text-debt"
+                              t === null ? "text-fg-muted" : bom ? "text-credit" : "text-debt"
                             }`}
                           >
                             {/*
@@ -363,7 +359,7 @@ export function SeriesFundamentais({
 
               <ul className="mt-3 space-y-1 border-t border-hair2 pt-2.5">
                 {uteis.map((ind) => (
-                  <li key={ind.id} className="text-[0.6875rem] leading-snug text-fg-faint">
+                  <li key={ind.id} className="text-xs leading-snug text-fg-muted">
                     <span className="text-fg-muted">{ind.label}:</span> {ind.nota}
                   </li>
                 ))}
@@ -373,7 +369,7 @@ export function SeriesFundamentais({
         })}
       </div>
 
-      <p className="mt-3 text-[0.6875rem] leading-snug text-fg-faint">
+      <p className="mt-3 text-xs leading-snug text-fg-muted">
         Os valores em milhares de milhões são da moeda em que a empresa relata as
         contas, que nem sempre é a moeda em que a ação cota. Um período em branco
         é um dado que a fonte não trouxe, não é um zero.

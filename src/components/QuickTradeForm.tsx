@@ -37,7 +37,7 @@ function parse(value: string): number | null {
 function Submit({ vender }: { vender: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn-primary h-9 w-full text-xs" disabled={pending}>
+    <button type="submit" className="btn-primary w-full" disabled={pending}>
       {pending ? "A gravar…" : vender ? "Registar venda" : "Registar compra"}
     </button>
   );
@@ -91,7 +91,7 @@ export function QuickTradeForm({
   const vendeAMais = vender && qtd !== null && qtd > maxQuantity;
 
   return (
-    <form ref={ref} action={action} className="space-y-2.5">
+    <form ref={ref} action={action} className="space-y-4">
       <input type="hidden" name="assetId" value={assetId} />
       <input type="hidden" name="kind" value={vender ? "venda" : "compra"} />
       <input type="hidden" name="currency" value="EUR" />
@@ -106,11 +106,7 @@ export function QuickTradeForm({
             type="button"
             onClick={() => setVender(o.v)}
             aria-pressed={vender === o.v}
-            className={`h-8 flex-1 rounded-full border text-xs transition ${
-              vender === o.v
-                ? "border-fg bg-fg text-bg"
-                : "border-hair bg-transparent text-fg-muted hover:border-fg/30"
-            }`}
+            className={`pastilha min-h-[2.75rem] flex-1 justify-center ${vender === o.v ? "pastilha-ativa" : ""}`}
           >
             {o.label}
           </button>
@@ -125,7 +121,7 @@ export function QuickTradeForm({
           type="date"
           required
           defaultValue={hojeEmPortugal()}
-          className="input h-9 text-xs"
+          className="input"
         />
       </div>
 
@@ -140,7 +136,7 @@ export function QuickTradeForm({
             value={quantidade}
             onChange={(e) => setQuantidade(e.target.value)}
             placeholder="10"
-            className="input h-9 text-xs"
+            className="input"
           />
         </div>
         <div>
@@ -152,7 +148,7 @@ export function QuickTradeForm({
             value={valor}
             onChange={(e) => setValor(e.target.value)}
             placeholder={sugestao !== null ? (sugestao / 100).toFixed(2).replace(".", ",") : "0,00"}
-            className="input h-9 text-xs"
+            className="input"
           />
         </div>
       </div>
@@ -161,14 +157,14 @@ export function QuickTradeForm({
         <button
           type="button"
           onClick={() => setValor((sugestao / 100).toFixed(2).replace(".", ","))}
-          className="text-[0.6875rem] text-fg-muted underline underline-offset-2 hover:text-fg"
+          className="text-[0.8125rem] text-fg-muted underline underline-offset-2 hover:text-fg"
         >
           Usar <span className="dinheiro">{formatCents(sugestao)}</span>, à cotação de hoje
         </button>
       ) : null}
 
       {vendeAMais ? (
-        <p className="text-[0.6875rem] leading-snug text-debt">
+        <p className="text-[0.8125rem] leading-snug text-debt">
           <span className="so-aberto">Só há {maxQuantity} unidades registadas.</span>
           <span className="so-privado">Estás a vender mais do que está registado.</span>{" "}
           Se vendeste mais, falta uma compra por lançar, e sem ela a mais-valia
@@ -177,12 +173,12 @@ export function QuickTradeForm({
       ) : null}
 
       {state.error ? (
-        <p role="alert" className="text-[0.6875rem] leading-snug text-debt">{state.error}</p>
+        <p role="alert" className="text-[0.8125rem] leading-snug text-debt">{state.error}</p>
       ) : null}
 
       <Submit vender={vender} />
 
-      <p className="text-[0.6875rem] leading-snug text-fg-faint">
+      <p className="text-[0.8125rem] leading-relaxed text-fg-muted">
         Dividendos, comissões e moeda estrangeira ficam no investimento, que é
         onde se pode conferir o câmbio.
       </p>

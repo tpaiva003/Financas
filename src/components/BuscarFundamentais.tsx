@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * O botão que vai buscar as contas da empresa ao símbolo.
+ * O símbolo da empresa e o botão que vai buscar as contas dela.
  *
  * **Preenche, não decide.** Todos os campos que isto escreve continuam
  * editáveis, e é de propósito: o fluxo de caixa livre dos últimos doze meses de
@@ -24,17 +24,19 @@ const inicial: FundamentaisState = {};
 function Botao({ desativado }: { desativado: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn-secondary text-xs" disabled={pending || desativado}>
-      {pending ? "A buscar…" : "Buscar dados financeiros"}
+    <button type="submit" className="btn-secondary shrink-0" disabled={pending || desativado}>
+      {pending ? "A buscar…" : "Buscar contas"}
     </button>
   );
 }
 
 export function BuscarFundamentais({
   simbolo,
+  aoMudar,
   aoReceber,
 }: {
   simbolo: string;
+  aoMudar: (v: string) => void;
   aoReceber: (dados: Fundamentais) => void;
 }) {
   const [state, buscar] = useFormState(buscarFundamentaisAction, inicial);
@@ -53,37 +55,45 @@ export function BuscarFundamentais({
     receber.current(d);
   }, [state.dados]);
 
-  const semSimbolo = !simbolo.trim();
-
-  /**
-   * `contents` e não uma caixa: assim o botão e a mensagem são filhos directos
-   * da linha do cabeçalho, e a mensagem cai numa linha inteira (`basis-full`)
-   * em vez de esticar a linha do botão e desalinhar o título ao lado.
-   */
   return (
-    <div className="contents">
-      <form action={buscar} className="flex flex-wrap items-center gap-2">
-        <input type="hidden" name="symbol" value={simbolo} />
-        <Botao desativado={semSimbolo} />
-        {semSimbolo ? (
-          <span className="text-[0.6875rem] text-fg-faint">Escreve o símbolo para poder buscar.</span>
-        ) : null}
-      </form>
+    <form action={buscar}>
+      <label className="label" htmlFor="dcf-simbolo">
+        Símbolo na bolsa
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <input
+          id="dcf-simbolo"
+          name="symbol"
+          value={simbolo}
+          onChange={(e) => aoMudar(e.target.value)}
+          placeholder="googl.us"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-describedby="dcf-simbolo-ajuda"
+          className="input min-w-0 flex-1 basis-[9rem] font-mono"
+        />
+        <Botao desativado={!simbolo.trim()} />
+      </div>
+      <p id="dcf-simbolo-ajuda" className="mt-1.5 text-xs leading-snug text-fg-faint">
+        Começa por aqui: o código da empresa e o país. A busca preenche os campos, e podes corrigir
+        todos.
+      </p>
 
       {state.error ? (
-        <p role="alert" className="basis-full text-xs leading-snug text-debt">
+        <p role="alert" className="mt-2 text-[0.8125rem] leading-snug text-debt">
           {state.error} Os campos ficam para escrever à mão.
         </p>
       ) : null}
 
       {state.ok && state.message ? (
-        <p className="basis-full text-xs leading-snug text-fg-faint">
+        <p role="status" className="mt-2 text-[0.8125rem] leading-snug text-fg-muted">
           {state.message}
           {state.simbolo && state.simbolo !== simbolo.trim().toLowerCase() ? (
-            <> Encontrei-a como <span className="font-mono text-fg-muted">{state.simbolo}</span>.</>
+            <> Encontrei-a como <span className="font-mono text-fg">{state.simbolo}</span>.</>
           ) : null}
         </p>
       ) : null}
-    </div>
+    </form>
   );
 }

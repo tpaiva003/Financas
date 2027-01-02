@@ -13,8 +13,10 @@
  * permite encontrar o erro nos registos sem expor nada.
  */
 
-import { useEffect } from "react";
+import { useEffect, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { PaginaSimples } from "@/components/PaginaSimples";
 
 export default function AppError({
   error,
@@ -23,32 +25,40 @@ export default function AppError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const router = useRouter();
+  const [aRepetir, startTransition] = useTransition();
+
   useEffect(() => {
     console.error(error);
   }, [error]);
 
-  return (
-    <main className="mx-auto flex min-h-[60vh] max-w-lg flex-col justify-center px-5 py-16">
-      <h1 className="text-2xl font-semibold tracking-tight">Alguma coisa correu mal</h1>
-      <p className="mt-3 text-sm text-fg-muted">
-        Não conseguimos desenhar esta página. Os teus dados estão como estavam:
-        nada foi gravado nem apagado por causa disto.
-      </p>
+  // O `reset` sozinho volta a desenhar o que já falhou. Com o `refresh`, a
+  // página é pedida outra vez ao servidor, que é onde quase tudo falha.
+  const repetir = () =>
+    startTransition(() => {
+      router.refresh();
+      reset();
+    });
 
-      <div className="mt-6 flex flex-wrap gap-3">
-        <button type="button" onClick={reset} className="btn-primary">
-          Tentar outra vez
+  return (
+    <PaginaSimples
+      titulo="Não conseguimos abrir esta página"
+      frase="A falha foi nossa, não tua. O que já estava guardado continua guardado. Se estavas a gravar alguma coisa, confirma se ficou antes de repetir."
+    >
+      <div className="flex flex-wrap gap-3">
+        <button type="button" onClick={repetir} disabled={aRepetir} className="btn-primary">
+          {aRepetir ? "A tentar…" : "Tentar outra vez"}
         </button>
-        <Link href="/dashboard" className="btn-secondary">
-          Voltar ao início
-        </Link>
+        <Link href="/dashboard" className="btn-secondary">Ir para o Saldo</Link>
       </div>
 
       {error.digest ? (
-        <p className="mt-6 font-mono text-[0.6875rem] text-fg-muted">
-          Referência: {error.digest}
+        <p className="mt-6 text-[0.8125rem] leading-relaxed text-fg-muted">
+          Se continuar, escreve para{" "}
+          <a href="mailto:ola@rachar.pt" className="underline underline-offset-4">ola@rachar.pt</a> com
+          esta referência: <span className="font-mono">{error.digest}</span>
         </p>
       ) : null}
-    </main>
+    </PaginaSimples>
   );
 }

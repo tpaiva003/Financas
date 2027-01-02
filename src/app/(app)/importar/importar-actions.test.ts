@@ -95,7 +95,7 @@ describe("commitImportAction", () => {
     expect(repetiu).toEqual({
       ok: true,
       message:
-        "60 despesa(s) importada(s): 60 em Casa. 60 já estavam registadas e não entraram outra vez.",
+        "60 despesas importadas: 60 em Casa. 60 já estavam registadas e não entraram outra vez.",
     });
   });
 
@@ -144,8 +144,8 @@ describe("commitBrokerAction", () => {
       .mockRejectedValueOnce(new Error("ligação perdida"));
 
     const falhou = await commitBrokerAction({}, pedido(payload));
-    expect(falhou.error).toContain("Até aqui: 2 movimento(s)");
-    expect(falhou.error).toContain("Por entrar: 1 movimento(s) e 1 posição(ões).");
+    expect(falhou.error).toContain("Até aqui: 2 movimentos");
+    expect(falhou.error).toContain("Por entrar: 1 movimento e 1 posição.");
     expect(falhou.error).toContain("Podes importar outra vez");
 
     vi.restoreAllMocks();
@@ -172,7 +172,7 @@ describe("commitBrokerAction", () => {
       {},
       pedido({ groups: [], holdings: [{ name: "Outra de teste", quantity: 1 }] }),
     );
-    expect(r.error).toContain("0 de 1 posição(ões)");
+    expect(r.error).toContain("0 de 1 posição");
   });
 });
 

@@ -66,7 +66,10 @@ export function BarraLateral({
 
       {isSubmitter ? null : <AbrirProcura />}
 
-      <nav aria-label="Secções" className="mt-4 space-y-0.5">
+      {/* Só o meio rola. Nas secções compridas, num portátil baixo, era o fundo
+          que ficava fora do ecrã, com a privacidade e o tema lá dentro. */}
+      <div className="-mx-3 mt-4 flex min-h-[12rem] flex-1 flex-col overflow-y-auto px-3">
+      <nav aria-label="Secções" className="space-y-0.5">
         {isSubmitter ? (
           <Entrada href="/despesas" icone="movimentos" ativa>
             Despesas
@@ -142,11 +145,12 @@ export function BarraLateral({
           <Icone nome="sair" tamanho={18} />
           Sair
         </button>
-        <div className="flex items-center gap-2 px-3 pt-3">
-          <span className="min-w-0 flex-1 truncate text-sm text-fg-muted">{userName}</span>
-          <PrivacyToggle />
-          <ThemeToggle />
-        </div>
+      </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-2 px-3 pt-3">
+        <span className="min-w-0 flex-1 truncate text-sm text-fg-muted">{userName}</span>
+        <PrivacyToggle />
+        <ThemeToggle />
       </div>
     </aside>
   );

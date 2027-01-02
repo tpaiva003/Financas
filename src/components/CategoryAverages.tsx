@@ -1,12 +1,8 @@
 import { saveSpendingGoalAction } from "@/app/(app)/actions/categorias";
-import { formatCents, type AverageRow, type AveragesResult, type GoalState } from "@/lib/domain";
-
-const GOAL_STYLE: Record<GoalState, string> = {
-  over: "text-debt",
-  near: "text-fg",
-  under: "text-credit",
-  none: "text-fg-faint",
-};
+import { Icone } from "@/components/ui/Icones";
+import { Barra } from "@/components/relatorios/Barra";
+import { formatCents, SEM_CATEGORIA, type AverageRow, type AveragesResult } from "@/lib/domain";
+import { mediaComparavel, mesPorExtenso, variacao } from "@/lib/domain/frase-relatorio";
 
 /** Valor em euros para pré-preencher o campo da meta (formato europeu). */
 function euros(cents: number | null): string {
@@ -14,281 +10,234 @@ function euros(cents: number | null): string {
   return (cents / 100).toFixed(2).replace(".", ",");
 }
 
-function dayLabel(ym: string, day: number): string {
-  const [, m] = ym.split("-");
-  return `${day}/${Number(m)}`;
-}
+const ateDia = (a: AveragesResult) => (a.partial ? ` até dia ${a.throughDay}` : "");
 
 /**
- * Gasto do período por categoria, com a média e o período homólogo marcados na
- * própria barra (REQ-REL).
+ * Cada categoria (ou comerciante) numa linha: o valor do mês, a barra e a
+ * distância à média, que é o traço por cima dela.
  *
- * O ponto que faz isto valer a pena: quando o mês ainda vai a meio, o homólogo
- * é cortado no MESMO dia. "5 € a 5 de agosto" só diz alguma coisa contra "50 €
- * a 5 de agosto do ano passado", contra o mês inteiro do ano passado não diz
- * nada.
+ * O que se consulta de vez em quando (o mesmo mês do ano passado, a meta) abre
+ * ao tocar na linha. Estava tudo à vista, e cada linha tinha cinco números.
+ *
+ * Com o mês a meio, a média e o ano passado são cortados no mesmo dia: 5 € a 5
+ * de agosto contra um mês inteiro lia-se como poupança.
  */
 export function CategoryAverages({
   averages,
-  monthLabel,
+  rows,
   editable,
 }: {
   averages: AveragesResult;
-  monthLabel: string;
+  rows: AverageRow[];
+  /** Só as categorias têm meta. */
   editable: boolean;
 }) {
-  const rows = averages.rows.filter(
-    (r) =>
-      r.currentCents !== 0 ||
-      r.averageCents !== 0 ||
-      (r.yoyCents ?? 0) !== 0 ||
-      r.goalCents !== null,
-  );
-
-  if (!averages.currentMonth || (rows.length === 0 && !averages.total)) {
-    return (
-      <p className="card p-6 text-center text-sm text-fg-muted">
-        Ainda não há meses suficientes para calcular médias.
-      </p>
-    );
-  }
-
-  const cut = dayLabel(averages.currentMonth, averages.throughDay);
-
   // Uma escala só para todas as linhas: assim as barras também se comparam
-  // entre si ("gasto mais no supermercado do que em transportes"). O total tem
-  // escala própria, é sempre muito maior e esmagaria o resto.
-  const scale = Math.max(
+  // entre si ("gasto mais no supermercado do que em transportes").
+  const max = Math.max(
     1,
-    ...rows.map((r) =>
-      Math.max(Math.abs(r.currentCents), r.averageCents, r.yoyCents ?? 0, r.goalCents ?? 0),
-    ),
+    ...rows.map((r) => Math.max(Math.abs(r.currentCents), mediaComparavel(r, averages.partial))),
   );
-
-  // Sem meses anteriores e sem homólogo não há nada com que comparar: mostra-se
-  // o gasto, sem marcas nem números vazios a fingir contexto.
-  const hasReference = averages.monthsCounted > 0 || rows.some((r) => r.yoyCents !== null);
+  const temMedia = averages.monthsCounted > 0;
 
   return (
-    <div className="card divide-y divide-hair2 p-0">
-      <div className="space-y-2 p-5">
-        <p className="text-xs text-fg-muted">
-          {!hasReference ? (
-            <>
-              Só há um mês de dados ({monthLabel}). A partir do segundo mês aparece aqui a média;
-              a partir do segundo ano, o período homólogo.
-            </>
-          ) : averages.partial ? (
-            <>
-              {monthLabel} vai em <span className="text-fg">{cut}</span>. O homólogo está cortado
-              no mesmo dia, para a comparação ser justa. A média mostra o mês inteiro, para se
-              ver onde isto costuma ir dar.
-            </>
-          ) : (
-            <>Mês completo ({monthLabel}), comparado com o mesmo período do ano anterior.</>
-          )}
-        </p>
-        {/* Legenda das marcas da barra. */}
-        {hasReference ? (
-          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.8125rem] text-fg-faint">
-            <span className="flex items-center gap-1.5">
-              <span className="inline-block h-2 w-4 rounded-sm bg-fg/60" /> este período
-            </span>
-            {averages.monthsCounted > 0 ? (
-              <span className="flex items-center gap-1.5">
-                <span className="inline-block h-3 w-0 border-l-2 border-dashed border-fg-faint" />{" "}
-                média de {averages.monthsCounted}{" "}
-                {averages.monthsCounted === 1 ? "mês" : "meses"}
-              </span>
-            ) : null}
-            <span className="flex items-center gap-1.5">
-              <span className="inline-block h-3 w-0 border-l-2 border-credit" /> homólogo
-              {averages.partial ? ` até ${cut}` : ""}
-            </span>
-          </p>
-        ) : null}
-      </div>
-
-      {averages.total ? (
-        <BarRow
-          row={averages.total}
-          averages={averages}
-          editable={editable}
-          hasReference={hasReference}
-          emphasis
-        />
-      ) : null}
-
-      {rows.map((r) => (
-        <BarRow
-          key={r.key}
-          row={r}
-          averages={averages}
-          editable={editable}
-          hasReference={hasReference}
-          scale={scale}
-        />
-      ))}
-    </div>
+    <ul className="divide-y divide-hair2">
+      {rows.map((r) => {
+        const media = mediaComparavel(r, averages.partial);
+        const v = variacao(r.currentCents, media);
+        return (
+          <li key={r.key}>
+            <details className="group/linha">
+              <summary className="cursor-pointer list-none rounded-inner px-5 py-3.5 transition-colors hover:bg-panel2/40 [&::-webkit-details-marker]:hidden">
+                <span className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="min-w-0 text-fg">
+                    <span className="block first-letter:uppercase">{r.label}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2 font-mono tnum text-fg">
+                    <span className="dinheiro">{formatCents(r.currentCents)}</span>
+                    <Icone
+                      nome="seta"
+                      tamanho={14}
+                      className="shrink-0 text-fg-faint transition-transform duration-150 group-open/linha:rotate-90"
+                    />
+                  </span>
+                </span>
+                <span className="my-2 block">
+                  <Barra valor={r.currentCents} max={max} marca={temMedia ? media : null} />
+                </span>
+                {temMedia ? (
+                  <span className="flex items-baseline justify-between gap-3 text-xs text-fg-muted">
+                    <span>
+                      média <span className="dinheiro tnum">{formatCents(media)}</span>
+                    </span>
+                    <span className="pr-[1.375rem]">
+                      <span className="sr-only">{v.porExtenso}{v.seta ? " do que a média" : ""}</span>
+                      <span aria-hidden className="tnum">{v.seta} {v.texto}</span>
+                    </span>
+                  </span>
+                ) : null}
+                <EstadoDaMeta row={r} />
+              </summary>
+              <div className="space-y-3 px-5 pb-5 pt-1">
+                <Comparacoes row={r} averages={averages} />
+                {/* A meta grava-se numa categoria; "Sem categoria" não é nenhuma. */}
+                {editable && r.key !== SEM_CATEGORIA ? <Meta row={r} /> : null}
+              </div>
+            </details>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
-function BarRow({
+/** O mês todo num cartão: as mesmas comparações das linhas, e a meta geral. */
+export function TotalDoMes({ averages }: { averages: AveragesResult }) {
+  const row = averages.total;
+  if (!row || !averages.currentMonth) return null;
+  const media = mediaComparavel(row, averages.partial);
+  return (
+    <section className="card space-y-3 p-5">
+      <div>
+        <h2 className="eyebrow">
+          Total de {mesPorExtenso(averages.currentMonth)}
+          {ateDia(averages)}
+        </h2>
+        <p className="mt-1 font-display text-2xl font-semibold tracking-tight">
+          <span className="dinheiro">{formatCents(row.currentCents)}</span>
+        </p>
+      </div>
+      <Barra
+        valor={row.currentCents}
+        max={Math.max(Math.abs(row.currentCents), media)}
+        marca={averages.monthsCounted > 0 ? media : null}
+      />
+      <EstadoDaMeta row={row} />
+      <Comparacoes row={row} averages={averages} comMedia />
+      <Meta row={row} />
+    </section>
+  );
+}
+
+function Comparacoes({
   row,
   averages,
-  editable,
-  hasReference,
-  scale: sharedScale,
-  emphasis = false,
+  comMedia = false,
 }: {
   row: AverageRow;
   averages: AveragesResult;
-  editable: boolean;
-  hasReference: boolean;
-  /** Escala partilhada pelo painel; o total usa a sua. */
-  scale?: number;
-  emphasis?: boolean;
+  /** Nas linhas a média comparável já está à vista; aqui só se repete no total. */
+  comMedia?: boolean;
 }) {
-  // A escala inclui os valores de mês COMPLETO: assim uma barra curta a meio do
-  // mês lê-se logo como "ainda vou a meio do costume", e não como "gastei pouco".
-  const scale =
-    sharedScale ??
-    Math.max(Math.abs(row.currentCents), row.averageCents, row.yoyCents ?? 0, row.goalCents ?? 0, 1);
-  const at = (cents: number) => `${Math.min(100, Math.max(0, (cents / scale) * 100))}%`;
-
+  const { partial, monthsCounted, yoyMonth } = averages;
+  const nomeDaMedia = `Média de ${monthsCounted} ${monthsCounted === 1 ? "mês" : "meses"}`;
+  const linhas: { nome: string; cents: number; base?: boolean }[] = [];
+  if (monthsCounted > 0) {
+    if (comMedia) {
+      linhas.push({ nome: `${nomeDaMedia}${ateDia(averages)}`, cents: mediaComparavel(row, partial), base: true });
+    }
+    // O mês inteiro mostra onde isto costuma ir dar.
+    if (partial) linhas.push({ nome: `${nomeDaMedia}, mês inteiro`, cents: row.averageCents });
+  }
+  if (row.yoyToDayCents !== null && yoyMonth) {
+    const mes = mesPorExtenso(yoyMonth);
+    linhas.push({ nome: `${mes}${ateDia(averages)}`, cents: row.yoyToDayCents, base: true });
+    if (partial) linhas.push({ nome: `${mes}, mês inteiro`, cents: row.yoyCents ?? 0 });
+  }
+  if (linhas.length === 0) {
+    return (
+      <p className="text-xs text-fg-muted">
+        {monthsCounted === 0
+          ? "A média aparece a partir do segundo mês, e a comparação com o ano passado ao fim de um ano."
+          : "Ainda não há despesas do mesmo mês do ano passado para comparar."}
+      </p>
+    );
+  }
   return (
-    <div className={`p-5 ${emphasis ? "bg-panel2/40" : ""}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="flex min-w-0 items-center gap-2 text-sm font-medium text-fg">
-          {!emphasis ? (
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: row.color }} />
-          ) : null}
-          <span className="truncate">{row.label}</span>
-        </p>
-        <p className="flex shrink-0 items-baseline gap-3 font-mono text-sm tnum apertado:shrink apertado:flex-wrap">
-          <span className="text-fg"><span className="dinheiro">{formatCents(row.currentCents)}</span></span>
-          <YoyDelta row={row} />
-        </p>
-      </div>
-
-      {/* Barra do período com a média (tracejado) e o homólogo (traço cheio). */}
-      <div className="relative mt-2.5 h-3 w-full overflow-hidden rounded-full bg-panel2">
-        {/* Estornos são negativos: a barra mostra a grandeza, o número o sinal. */}
-        <div
-          className="h-full rounded-full opacity-80"
-          style={{ width: at(Math.abs(row.currentCents)), background: row.color }}
-        />
-        {row.averageCents > 0 ? (
-          <span
-            className="absolute inset-y-0 border-l-2 border-dashed border-fg-faint"
-            style={{ left: at(row.averageCents) }}
-            aria-hidden
-          />
-        ) : null}
-        {row.yoyToDayCents !== null && row.yoyToDayCents > 0 ? (
-          <span
-            className="absolute inset-y-0 border-l-2 border-credit"
-            style={{ left: at(row.yoyToDayCents) }}
-            aria-hidden
-          />
-        ) : null}
-      </div>
-
-      {hasReference ? (
-        <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 font-mono text-[0.6875rem] tnum text-fg-faint">
-          {averages.monthsCounted > 0 ? (
-            <span>
-              média <span className="text-fg-muted"><span className="dinheiro">{formatCents(row.averageCents)}</span></span>
-              {averages.partial && row.averageToDayCents !== row.averageCents ? (
-                <span>
-                  {" "}
-                  (até {dayLabel(averages.currentMonth!, averages.throughDay)}:{" "}
-                  <span className="dinheiro">{formatCents(row.averageToDayCents)}</span>)
+    <dl className="space-y-1.5 text-[0.8125rem]">
+      {linhas.map((l) => {
+        const v = l.base ? variacao(row.currentCents, l.cents) : null;
+        return (
+          <div key={l.nome} className="flex items-baseline justify-between gap-3">
+            <dt className="min-w-0 text-fg-muted first-letter:uppercase">{l.nome}</dt>
+            <dd className="flex shrink-0 items-baseline gap-2.5">
+              {v ? (
+                <span className="text-xs text-fg-muted">
+                  <span className="sr-only">{v.porExtenso}</span>
+                  <span aria-hidden className="tnum">{v.seta} {v.texto}</span>
                 </span>
               ) : null}
-            </span>
-          ) : null}
-          {row.yoyToDayCents !== null ? (
-            <span>
-              homólogo <span className="text-fg-muted"><span className="dinheiro">{formatCents(row.yoyToDayCents)}</span></span>
-              {averages.partial && row.yoyCents !== row.yoyToDayCents ? (
-                <span> (mês inteiro: <span className="dinheiro">{formatCents(row.yoyCents ?? 0)}</span>)</span>
-              ) : null}
-            </span>
-          ) : null}
-        </p>
-      ) : null}
-
-      {/* Meta: só aparece a barra quando existe; definir fica recolhido. */}
-      {row.goalCents !== null ? (
-        <p className={`mt-1.5 text-xs ${GOAL_STYLE[row.goalState]}`}>
-          {row.goalState === "over" ? (
-            <>
-              Passou a meta de <span className="dinheiro">{formatCents(row.goalCents)}</span> em{" "}
-              <span className="dinheiro">{formatCents(-row.goalRemainingCents!)}</span>.
-            </>
-          ) : (
-            <>
-              {Math.round(row.goalPct ?? 0)}% da meta de{" "}
-              <span className="dinheiro">{formatCents(row.goalCents)}</span> · faltam{" "}
-              <span className="dinheiro">{formatCents(row.goalRemainingCents ?? 0)}</span>.
-            </>
-          )}
-        </p>
-      ) : null}
-
-      {editable ? (
-        <details className="mt-1.5">
-          <summary className="cursor-pointer text-[0.8125rem] text-fg-faint hover:text-fg-muted">
-            {row.goalCents === null ? "Definir meta mensal" : "Alterar meta"}
-          </summary>
-          <form action={saveSpendingGoalAction} className="mt-2 flex flex-wrap items-center gap-2">
-            <input type="hidden" name="categoryId" value={row.key} />
-            <label className="sr-only" htmlFor={`goal-${row.key}`}>
-              Meta mensal de {row.label}
-            </label>
-            <div className="relative">
-              <input
-                key={`goal:${row.key}:${row.goalCents ?? ""}`}
-                id={`goal-${row.key}`}
-                name="amount"
-                inputMode="decimal"
-                defaultValue={euros(row.goalCents)}
-                placeholder="sem meta"
-                className="input h-9 w-32 py-1 pr-7 text-xs"
-              />
-              <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-fg-faint">
-                €
+              <span className="font-mono tnum text-fg">
+                <span className="dinheiro">{formatCents(l.cents)}</span>
               </span>
-            </div>
-            <button type="submit" className="btn-ghost text-xs">Guardar</button>
-            <span className="text-xs text-fg-faint">apaga o valor para remover</span>
-          </form>
-        </details>
-      ) : null}
-    </div>
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
   );
 }
 
-/** Variação face ao homólogo até ao mesmo dia, a leitura que interessa. */
-function YoyDelta({ row }: { row: AverageRow }) {
-  // Nada gasto ainda: dizer "igual ao homólogo" seria ruído, e enganador
-  // quando o homólogo também estava a zero nesse dia.
-  if (row.currentCents === 0) {
-    return <span className="text-xs text-fg-faint">ainda nada</span>;
-  }
-  if (row.yoyDeltaCents === null) return null;
-  if (row.yoyDeltaCents === 0) {
-    return <span className="text-xs text-fg-faint">= homólogo</span>;
-  }
-  const up = row.yoyDeltaCents > 0;
-  const label = row.yoyDeltaPct === null ? "novo" : `${Math.abs(Math.round(row.yoyDeltaPct))}%`;
-  return (
-    <span
-      className={`text-xs ${up ? "text-debt" : "text-credit"}`}
-      title={`${up ? "Acima" : "Abaixo"} do período homólogo`}
-    >
-      {up ? "↑" : "↓"} {label} vs homólogo
+/** Só aparece quando há meta. Passá-la é um aviso, e por isso está sempre à vista. */
+function EstadoDaMeta({ row }: { row: AverageRow }) {
+  if (row.goalCents === null || row.goalRemainingCents === null) return null;
+  return row.goalState === "over" ? (
+    <span className="mt-1 block text-xs text-warn">
+      Passou a meta de <span className="dinheiro">{formatCents(row.goalCents)}</span> em{" "}
+      <span className="dinheiro">{formatCents(-row.goalRemainingCents)}</span>
     </span>
+  ) : (
+    <span className="mt-1 block text-xs text-fg-muted">
+      {Math.round(row.goalPct ?? 0)}% da meta de{" "}
+      <span className="dinheiro">{formatCents(row.goalCents)}</span>, faltam{" "}
+      <span className="dinheiro">{formatCents(row.goalRemainingCents)}</span>
+    </span>
+  );
+}
+
+function Meta({ row }: { row: AverageRow }) {
+  const id = `goal-${row.key}`;
+  return (
+    <details className="group/meta">
+      <summary className="inline-flex min-h-[2.5rem] cursor-pointer list-none items-center gap-1 text-[0.8125rem] text-fg-muted hover:text-fg [&::-webkit-details-marker]:hidden">
+        <Icone
+          nome="seta"
+          tamanho={14}
+          className="shrink-0 transition-transform duration-150 group-open/meta:rotate-90"
+        />
+        {row.goalCents === null ? "Definir meta mensal" : "Alterar a meta mensal"}
+      </summary>
+      <form action={saveSpendingGoalAction} className="mt-1">
+        <input type="hidden" name="categoryId" value={row.key} />
+        <label className="label" htmlFor={id}>
+          Meta mensal{row.key === "__total__" ? " para tudo" : ` de ${row.label}`}
+        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <input
+              key={`goal:${row.key}:${row.goalCents ?? ""}`}
+              id={id}
+              name="amount"
+              inputMode="decimal"
+              defaultValue={euros(row.goalCents)}
+              placeholder="sem meta"
+              pattern="\s*|[\d\s.,€]*[1-9][\d\s.,€]*"
+              title="Escreve um valor acima de zero, por exemplo 250,00"
+              aria-describedby={`${id}-nota`}
+              className="input w-36 pr-8"
+            />
+            <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-fg-muted">
+              €
+            </span>
+          </div>
+          <button type="submit" className="btn-secondary">
+            Guardar
+          </button>
+        </div>
+        <p id={`${id}-nota`} className="mt-1.5 text-xs text-fg-muted">
+          Para tirar a meta, apaga o valor e guarda.
+        </p>
+      </form>
+    </details>
   );
 }

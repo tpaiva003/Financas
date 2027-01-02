@@ -4,50 +4,71 @@
  * A caixa de responder a um pedido.
  *
  * A mesma para os dois lados, com uma diferença que não é de estilo: só quem é
- * administrador vê o botão de **nota interna** e o seletor de estado. E o que
- * decide não é este componente — é o servidor, que recusa uma nota interna a
+ * administrador vê a escolha de **nota interna** e o seletor de estado. E o que
+ * decide não é este componente, é o servidor, que recusa uma nota interna a
  * quem não é administrador. Aqui só se decide o que se desenha; um `admin`
  * forjado no cliente não passaria disso.
  *
  * **A nota interna é visualmente diferente enquanto se escreve.** Escrever uma
  * coisa que não pode ser lida por quem perguntou, numa caixa igual à das
- * respostas, é um acidente à espera de acontecer. Com o botão ligado, a caixa
+ * respostas, é um acidente à espera de acontecer. Com ela escolhida, a caixa
  * muda de cor e diz por palavras quem vai ler.
  */
 
-import { useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useEffect, useRef, useState } from "react";
+import { useFormState } from "react-dom";
 import { responderPedidoAction } from "@/app/(app)/actions/ajuda";
 import type { ActionState } from "@/app/(app)/actions/_tipos";
-import { TICKET_STATUSES, TICKET_STATUS_LABELS, type TicketStatus } from "@/lib/domain";
+import { TICKET_CORPO_MAX, TICKET_STATUSES } from "@/lib/domain";
+import { ESTADO_PARA_A_EQUIPA } from "@/lib/pedidos-por-responder";
+import { BotaoDeEnvio } from "./BotaoDeEnvio";
 
 const vazio: ActionState = {};
-
-function Enviar({ interna }: { interna: boolean }) {
-  const { pending } = useFormStatus();
-  return (
-    <button type="submit" className="btn-primary text-sm" disabled={pending}>
-      {pending ? "A enviar…" : interna ? "Guardar nota interna" : "Responder"}
-    </button>
-  );
-}
 
 export function PedidoResposta({
   ticketId,
   admin = false,
-  estado,
 }: {
   ticketId: string;
   admin?: boolean;
-  estado: TicketStatus;
 }) {
   const [state, responder] = useFormState(responderPedidoAction, vazio);
   const [interna, setInterna] = useState(false);
+  const formulario = useRef<HTMLFormElement>(null);
+
+  // Enviada, a caixa esvazia-se: com o texto ainda lá, o gesto seguinte era
+  // enviá-lo outra vez.
+  useEffect(() => {
+    if (!state.ok) return;
+    formulario.current?.reset();
+    setInterna(false);
+  }, [state]);
 
   return (
-    <form action={responder} className="card space-y-3 p-5">
-      <input type="hidden" name="ticketId" value={ticketId} />
-      {admin ? <input type="hidden" name="interna" value={interna ? "1" : "0"} /> : null}
+    <form ref={formulario} action={responder} className="card flex flex-col gap-4 p-4 sm:p-5">
+      <input type="hidden" hidden name="ticketId" value={ticketId} />
+      {admin ? <input type="hidden" hidden name="interna" value={interna ? "1" : "0"} /> : null}
+
+      {admin ? (
+        <div role="group" aria-label="O que vais escrever" className="flex flex-wrap gap-1">
+          <button
+            type="button"
+            onClick={() => setInterna(false)}
+            aria-pressed={!interna}
+            className={`pastilha min-h-[2.5rem] ${interna ? "" : "pastilha-ativa"}`}
+          >
+            Resposta
+          </button>
+          <button
+            type="button"
+            onClick={() => setInterna(true)}
+            aria-pressed={interna}
+            className={`pastilha min-h-[2.5rem] ${interna ? "bg-warn/15 text-warn hover:bg-warn/15 hover:text-warn" : ""}`}
+          >
+            Nota interna
+          </button>
+        </div>
+      ) : null}
 
       <div>
         <label className="label" htmlFor={`resposta-${ticketId}`}>
@@ -57,68 +78,49 @@ export function PedidoResposta({
           id={`resposta-${ticketId}`}
           name="corpo"
           rows={4}
-          maxLength={4000}
-          placeholder={
-            interna
-              ? "Fica só para ti. Quem abriu o pedido não vê isto."
-              : "Escreve aqui."
-          }
-          className={`input min-h-[6rem] resize-y ${
-            interna ? "border-warn/50 bg-warn/5" : ""
-          }`}
+          required={!admin}
+          maxLength={TICKET_CORPO_MAX}
+          className={`input min-h-[7rem] resize-y ${interna ? "border-warn/50 bg-warn/5" : ""}`}
         />
+        {interna ? (
+          <p className="mt-1.5 text-[0.8125rem] text-fg-muted">
+            Quem abriu o pedido <strong className="font-medium text-fg">não</strong> vê isto.
+          </p>
+        ) : null}
       </div>
 
       {admin ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setInterna((v) => !v)}
-            aria-pressed={interna}
-            className={`rounded-full border px-3 py-1 text-xs transition ${
-              interna
-                ? "border-warn bg-warn/15 text-warn"
-                : "border-hair text-fg-muted hover:border-fg/30 hover:text-fg"
-            }`}
+        <div>
+          <label className="label" htmlFor={`estado-${ticketId}`}>Estado depois de enviar</label>
+          {/*
+            A primeira opção vai vazia, e é o servidor que decide: uma resposta
+            põe o pedido à espera da pessoa, uma nota interna não lhe mexe. Com
+            o estado atual pré-escolhido, um pedido respondido continuava "Por
+            ler" para quem o abriu.
+          */}
+          <select
+            id={`estado-${ticketId}`}
+            name="estado"
+            defaultValue=""
+            className="select sm:max-w-xs"
           >
-            {interna ? "É nota interna" : "Marcar como nota interna"}
-          </button>
-
-          <div className="flex items-center gap-2">
-            <label className="text-xs text-fg-muted" htmlFor={`estado-${ticketId}`}>
-              Estado
-            </label>
-            <select
-              id={`estado-${ticketId}`}
-              name="estado"
-              defaultValue={estado}
-              className="select h-9 w-auto text-sm"
-            >
-              {TICKET_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {TICKET_STATUS_LABELS[s]}
-                </option>
-              ))}
-            </select>
-          </div>
+            <option value="">{interna ? "Fica como está" : "À espera da pessoa (automático)"}</option>
+            {TICKET_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {ESTADO_PARA_A_EQUIPA[s]}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1.5 text-[0.8125rem] text-fg-muted">
+            Para mudar só o estado, escolhe-o e deixa a caixa vazia.
+          </p>
         </div>
       ) : null}
 
-      {interna ? (
-        <p className="rounded-xl border border-warn/40 bg-warn/10 px-3 py-2 text-xs leading-snug text-fg-muted">
-          Isto <strong className="font-medium text-fg">não</strong> vai para quem abriu o
-          pedido. Não muda o estado nem a hora da última resposta que ele vê.
-        </p>
-      ) : null}
-
       <div className="flex flex-wrap items-center gap-3">
-        <Enviar interna={interna} />
-        {state.error ? (
-          <span role="alert" className="text-xs text-debt">
-            {state.error}
-          </span>
-        ) : null}
-        {state.ok ? <span className="text-xs text-credit">{state.message}</span> : null}
+        <BotaoDeEnvio aEnviar="A enviar…">{interna ? "Guardar nota interna" : "Enviar"}</BotaoDeEnvio>
+        {state.error ? <span role="alert" className="text-sm text-debt">{state.error}</span> : null}
+        {state.ok ? <span role="status" className="text-sm text-fg">{state.message}</span> : null}
       </div>
     </form>
   );

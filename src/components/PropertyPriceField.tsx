@@ -151,7 +151,7 @@ export function PropertyPriceField({
   return (
     <div className="painel">
       <p className="label mb-1">O imóvel ao preço da zona</p>
-      <p className="mb-3 text-xs text-fg-faint">
+      <p className="mb-3 text-[0.8125rem] text-fg-muted">
         Com a área e o sítio, o preço mediano por m² que o INE publica diz
         quanto valeria à mediana da zona. É uma referência, não uma avaliação: a
         mediana não sabe como é esta casa. O valor lá em cima não se mexe
@@ -171,7 +171,7 @@ export function PropertyPriceField({
             placeholder="125 000,00"
             className="input"
           />
-          <p className="mt-1 text-xs text-fg-faint">
+          <p className="mt-1 text-[0.8125rem] text-fg-muted">
             O da escritura. É o único número que se sabe de certeza sobre esta
             casa: o valor de hoje estima-se a partir dele.
           </p>
@@ -187,7 +187,7 @@ export function PropertyPriceField({
             placeholder="0,00"
             className="input"
           />
-          <p className="mt-1 text-xs text-fg-faint">
+          <p className="mt-1 text-[0.8125rem] text-fg-muted">
             Entram pelo que custaram. Uma cozinha feita o ano passado não
             valorizou desde a escritura.
           </p>
@@ -223,7 +223,7 @@ export function PropertyPriceField({
               type="button"
               onClick={buscar}
               disabled={aProcurar || local.trim() === ""}
-              className="btn-secondary h-9 shrink-0 whitespace-nowrap px-2.5 text-xs disabled:opacity-40"
+              className="btn-secondary shrink-0 whitespace-nowrap disabled:opacity-40"
             >
               {aProcurar ? "A ver…" : "Ver no INE"}
             </button>
@@ -231,7 +231,7 @@ export function PropertyPriceField({
         </div>
       </div>
 
-      {aviso ? <p className="mt-2 text-xs text-fg-muted">{aviso}</p> : null}
+      {aviso ? <p className="mt-2 text-[0.8125rem] text-fg-muted">{aviso}</p> : null}
 
       {candidatos.length > 0 ? (
         <ul className="mt-2 flex flex-wrap gap-1.5">
@@ -243,10 +243,10 @@ export function PropertyPriceField({
               <button
                 type="button"
                 onClick={() => aplicar(c, periodo)}
-                className="rounded-full border border-hair px-2.5 py-1 text-left text-xs text-fg-muted transition hover:border-fg/30 hover:text-fg"
+                className="min-h-[2.5rem] rounded-full border border-hair px-3 py-1 text-left text-[0.8125rem] text-fg-muted transition hover:border-fg/30 hover:text-fg"
               >
                 {c.geodsg}
-                {c.dentroDe ? <span className="text-fg-faint"> · em {c.dentroDe}</span> : null}
+                {c.dentroDe ? <span className="text-fg-muted"> · em {c.dentroDe}</span> : null}
                 {" · "}
                 <span className="dinheiro">{formatCents(c.pricePerM2Cents)}</span>/m²
               </button>
@@ -279,12 +279,12 @@ export function PropertyPriceField({
           <p className="label">À mediana da zona</p>
           <p className="text-sm text-fg">
             {estimativa === null ? (
-              <span className="text-fg-faint">falta a área ou o preço</span>
+              <span className="text-fg-muted">falta a área ou o preço</span>
             ) : (
               <span className="dinheiro">{formatCents(estimativa)}</span>
             )}
           </p>
-          {fonte ? <p className="mt-0.5 text-xs text-fg-faint">{fonte}</p> : null}
+          {fonte ? <p className="mt-0.5 text-[0.8125rem] text-fg-muted">{fonte}</p> : null}
         </div>
       </div>
 
@@ -303,7 +303,7 @@ export function PropertyPriceField({
             <p className="font-mono text-base tnum text-fg">
               <span className="dinheiro">{formatCents(pelosIndices.valueCents)}</span>
             </p>
-            <p className="mt-1 text-[0.6875rem] leading-snug text-fg-faint">
+            <p className="mt-1 text-[0.8125rem] leading-snug text-fg-muted">
               <span className="dinheiro">{formatCents(pelosIndices.custoCents)}</span> de custo, e a zona subiu{" "}
               {Math.round((pelosIndices.fator - 1) * 100)}% de{" "}
               {pelosIndices.periodoCompra} para {pelosIndices.periodoHoje} (
@@ -312,7 +312,7 @@ export function PropertyPriceField({
             </p>
           </>
         ) : (
-          <p className="text-xs text-fg-faint">
+          <p className="text-[0.8125rem] text-fg-muted">
             {custoCents === null
               ? "Escreve quanto custou para eu poder estimar."
               : !purchasedAt

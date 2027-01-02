@@ -1,15 +1,19 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { isAdmin, householdUsers } from "@/lib/users";
 import { getRepository } from "@/lib/data";
 import type { SpaceSummary } from "@/lib/data";
 import { FUSO, type Crescimento as CrescimentoData } from "@/lib/domain";
+import { conclusaoDaPlataforma } from "@/lib/resumo-da-plataforma";
+import { quantos } from "@/lib/texto";
 import { InviteUserForm } from "@/components/InviteUserForm";
 import { AccountRow } from "@/components/AccountRow";
 import { QuoteDiagnostic } from "@/components/QuoteDiagnostic";
-import { PlataformaSeccao } from "@/components/PlataformaSeccao";
+import { PlataformaGrupo, PlataformaSeccao } from "@/components/PlataformaSeccao";
 import { PlataformaGrafico } from "@/components/PlataformaGrafico";
+import { Cabecalho } from "@/components/ui/Cabecalho";
+import { ComoSeCalcula } from "@/components/ui/ComoSeCalcula";
+import { Folha } from "@/components/ui/Folha";
 
 export const metadata = { title: "Plataforma · Rachar" };
 export const dynamic = "force-dynamic";
@@ -39,31 +43,45 @@ export default async function PlataformaPage() {
 
   if (!stats) {
     return (
-      <div className="card space-y-2 p-8 text-center">
-        <p className="text-sm text-fg">Não consegui ler os números da plataforma.</p>
-        {failure ? <p className="font-mono text-xs text-fg-faint">{failure}</p> : null}
-        <p className="text-sm text-fg-muted">
-          Se for passageiro, recarregar resolve. O resto da app não é afetado.
-        </p>
+      <div className="space-y-6">
+        <Cabecalho titulo="Plataforma" />
+        <div role="alert" className="card space-y-2 p-5 text-sm">
+          <p className="text-fg">Não consegui ler os números da plataforma.</p>
+          {failure ? <p className="break-words font-mono text-xs text-fg-muted">{failure}</p> : null}
+          <p className="text-fg-muted">
+            Se for passageiro, recarregar resolve. O resto da app não é afetado.
+          </p>
+        </div>
       </div>
     );
   }
 
-  const accounts = await getRepository()
-    .listAppUsers()
-    .catch(() => []);
-  // A fila de espera do registo. Quem espera primeiro aparece primeiro: a
-  // ordem de chegada é a promessa que a fila faz.
-  const fila = await getRepository()
-    .listWaitlist()
-    .catch(() => []);
-  const porConvidar = fila.filter((w) => !w.invitedAt);
+  // `null` é "não consegui ler", e nunca "não há": são respostas opostas.
+  const [contas, fila] = await Promise.all([
+    getRepository().listAppUsers().catch(() => null),
+    // Quem espera primeiro aparece primeiro: a ordem de chegada é a promessa
+    // que a fila faz.
+    getRepository().listWaitlist().catch(() => null),
+  ]);
+  const porConvidar = (fila ?? []).filter((w) => !w.invitedAt).length;
   const cutoff = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+
+  const falhas = [
+    ...stats.warnings,
+    ...(contas === null ? ["A lista de contas não foi lida."] : []),
+    ...(fila === null ? ["A fila de espera não foi lida."] : []),
+  ];
+
+  // As contas base (allow-list) não vivem na tabela de contas: somam-se.
+  const totalDeContas =
+    stats.accountCount === null ? null : stats.accountCount + householdUsers().length;
+  const mes = stats.crescimento?.janelas.find((j) => j.dias === 30);
+  const ativos = mes ? mes.ambientesAtivos : stats.activeSpaces;
 
   /**
    * Tudo o que entrou na app: despesas mais o que cada funcionalidade criou.
    *
-   * `null` quando não se conseguiu ler as despesas — somar zero a essa parte
+   * `null` quando não se conseguiu ler as despesas: somar zero a essa parte
    * daria um total mais pequeno do que o real com ar de facto, que é pior do
    * que um traço.
    */
@@ -73,230 +91,189 @@ export default async function PlataformaPage() {
       : stats.expenseCount + stats.features.reduce((t, f) => t + f.records, 0);
 
   return (
-    <div className="space-y-8">
-      <div>
-        <p className="eyebrow">Gestão</p>
-        <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">Plataforma</h1>
-        <p className="mt-1 text-sm text-fg-muted">
-          A saúde do serviço num relance. Cada ambiente pertence a quem lá está,
-          aqui só se veem contagens e datas, nunca despesas, valores ou saldos.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <Cabecalho
+        titulo="Plataforma"
+        frase={conclusaoDaPlataforma({
+          ativos,
+          ambientes: stats.spaceCount,
+          leiturasFalhadas: falhas.length,
+        })}
+        acoes={
+          <Folha botao="Convidar alguém" titulo="Convidar para a app" classeDoBotao="btn-primary">
+            <InviteUserForm />
+          </Folha>
+        }
+      />
 
       {/*
-        Os números que se procuram sempre ficam fora do acordeão. Uma consola em
-        que o primeiro olhar custa um clique não serve para o primeiro olhar.
+        O que não foi possível ler fica à vista, e nunca dentro de uma secção
+        fechada: quem olha para os números de baixo não tem como saber que um
+        deles veio a menos.
       */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {/* As contas base (allow-list) não vivem na tabela de contas: somam-se. */}
-        <Stat
-          label="Contas"
-          value={stats.accountCount === null ? null : stats.accountCount + householdUsers().length}
-        />
-        <Stat label="Ambientes" value={stats.spaceCount} />
-        <Stat label="Ativos (30 dias)" value={stats.activeSpaces} />
-        <Stat label="Despesas" value={stats.expenseCount} />
-        {/*
-          Tudo o que entrou na app, e não só as despesas. A consola dizia
-          "191 despesas" numa app que já tem património, movimentos, rendimentos
-          e metas — o número mais visível era o de uma parte só, e lia-se como o
-          tamanho do todo.
-        */}
-        <Stat label="Registos ao todo" value={registosTotais} />
-        <Stat
-          label="Registos por ambiente"
-          value={
-            stats.spaceCount === null || stats.spaceCount === 0 || registosTotais === null
-              ? null
-              : Math.round(registosTotais / stats.spaceCount)
-          }
-        />
-      </div>
-
-      {/*
-        O que não foi possível ler.
-
-        **Fica FORA do acordeão de propósito.** Um aviso dentro de uma secção
-        fechada não é um aviso: quem está a olhar para os números de cima não
-        tem como saber que um deles veio a menos. Foi por pouco que isto se
-        perdeu na reorganização — o bloco estava entre duas secções que foram
-        substituídas de uma vez.
-      */}
-      {stats.warnings.length > 0 ? (
-        <div
-          role="status"
-          className="rounded-xl border border-hair bg-panel2/40 p-4 text-sm text-fg-muted"
-        >
-          <p className="font-medium text-fg">Alguns números não vieram desta vez.</p>
-          <ul className="mt-1 space-y-0.5 font-mono text-xs text-fg-faint">
-            {stats.warnings.map((w) => (
+      {falhas.length > 0 ? (
+        <div role="status" className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm text-fg sm:px-5">
+          <p className="font-medium">Alguns números não vieram desta vez.</p>
+          <ul className="mt-1 space-y-0.5 break-words text-[0.8125rem] text-fg-muted">
+            {falhas.map((w) => (
               <li key={w}>{w}</li>
             ))}
           </ul>
-          <p className="mt-2 text-xs">
-            Costuma ser passageiro, recarrega a página. O que está em cima
-            continua certo.
+          <p className="mt-2 text-[0.8125rem] text-fg-muted">
+            Costuma ser passageiro: recarrega a página. Os números que aparecem estão certos.
           </p>
         </div>
       ) : null}
 
+      <dl className="card grid grid-cols-2 gap-x-4 gap-y-5 p-4 sm:p-5 md:grid-cols-4">
+        <Numero
+          nome="Contas"
+          valor={totalDeContas}
+          nota={porConvidar > 0 ? `${quantos(porConvidar, "pessoa")} à espera de convite` : undefined}
+        />
+        <Numero nome="Ambientes ativos" valor={ativos} nota="nos últimos 30 dias" />
+        <Numero nome="Despesas" valor={stats.expenseCount} />
+        <Numero
+          nome="Registos ao todo"
+          valor={registosTotais}
+          nota={
+            stats.spaceCount && registosTotais !== null
+              ? `${Math.round(registosTotais / stats.spaceCount).toLocaleString("pt-PT")} por ambiente`
+              : undefined
+          }
+        />
+      </dl>
+
+      {stats.crescimento ? <Crescimento c={stats.crescimento} /> : null}
+
       {/*
-        Daqui para baixo é tudo acordeão, e a razão não é estética.
-
-        A consola tinha oito blocos empilhados e crescia a cada sessão: para
-        chegar aos ambientes passava-se por cima dos números, das contas, do que
-        é usado e dos bancos aprendidos. Numa consola procura-se quase sempre
-        UMA coisa, e percorrer as outras sete de cada vez era o preço de as ter
-        na mesma página.
-
-        A primeira fica aberta: um acordeão todo fechado esconde que há alguma
-        coisa lá dentro. E cada cabeçalho traz o número que se procuraria lá
-        dentro, senão o acordeão obriga a abrir todos para encontrar um — que é
-        exactamente o problema que ele veio resolver.
+        Daqui para baixo é tudo fechado. Numa consola procura-se quase sempre
+        UMA coisa, e cada cabeçalho traz o número que se procuraria lá dentro.
       */}
-      {stats.crescimento ? (
+      <PlataformaGrupo titulo="Quem usa">
         <PlataformaSeccao
-          titulo="Crescimento e uso"
-          nota="Se isto está a aumentar ou parado. Um total sozinho não responde a isso."
-          resumo={`${stats.crescimento.janelas[0]?.ambientesAtivos ?? 0} ativos em ${stats.crescimento.janelas[0]?.dias ?? 30} dias`}
-          aberta
+          titulo="Contas convidadas"
+          resumo={contas === null ? "Não foi lido" : contas.length === 0 ? "Nenhuma" : quantos(contas.length, "conta")}
+          nota="As contas base vêm das variáveis de ambiente e não se removem aqui."
         >
-          <Crescimento c={stats.crescimento} />
+          {contas === null ? (
+            <NaoLido />
+          ) : contas.length === 0 ? (
+            <p className="text-sm text-fg-muted">Ainda não convidaste ninguém.</p>
+          ) : (
+            <ul className="divide-y divide-hair2">
+              {contas.map((a) => (
+                <AccountRow key={a.id} account={a} />
+              ))}
+            </ul>
+          )}
         </PlataformaSeccao>
-      ) : null}
 
-      <PlataformaSeccao
-        titulo="Contas e acessos"
-        nota="Quem entra, e dar entrada a mais alguém."
-        resumo={`${accounts.length} ${accounts.length === 1 ? "convidada" : "convidadas"}`}
-      >
-        <div className="space-y-6">
-          <div>
-            <h2 className="label">Dar acesso a alguém</h2>
-            <p className="mb-3 text-sm text-fg-muted">
-              Cria uma conta independente com ambiente próprio. A pessoa entra
-              com o email indicado e define a palavra-chave na primeira entrada.
-            </p>
-            <InviteUserForm />
-          </div>
+        <PlataformaSeccao
+          titulo="Fila de espera"
+          resumo={
+            fila === null
+              ? "Não foi lido"
+              : porConvidar > 0
+                ? `${quantos(porConvidar, "pessoa")} por convidar`
+                : "Ninguém por convidar"
+          }
+          nota="Quem pediu para entrar pela página pública. Convida com o mesmo email, e a fila marca sozinha que o convite saiu."
+        >
+          {fila === null ? (
+            <NaoLido />
+          ) : fila.length === 0 ? (
+            <p className="text-sm text-fg-muted">Ninguém na fila.</p>
+          ) : (
+            <ul className="divide-y divide-hair2">
+              {fila.map((w) => (
+                <li key={w.email} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="break-words text-sm text-fg">{w.name || w.email}</p>
+                    <p className="break-words text-[0.8125rem] text-fg-muted">
+                      {w.name ? `${w.email} · ` : ""}
+                      {w.invitedAt ? `convite enviado a ${data(w.invitedAt)}` : `desde ${data(w.createdAt)}`}
+                      {w.source ? ` · ${w.source}` : ""}
+                    </p>
+                  </div>
+                  {w.invitedAt ? null : (
+                    <Folha
+                      botao="Convidar"
+                      rotulo={`Convidar ${w.name || w.email}`}
+                      titulo="Convidar para a app"
+                      classeDoBotao="btn-secondary shrink-0"
+                    >
+                      <InviteUserForm defaultName={w.name ?? ""} defaultEmail={w.email} />
+                    </Folha>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </PlataformaSeccao>
 
-          <div>
-            <h3 className="eyebrow mb-3">Contas com acesso</h3>
-            {accounts.length === 0 ? (
-              <p className="rounded-xl border border-hair2 p-6 text-center text-sm text-fg-muted">
-                Ainda não convidaste ninguém.
-              </p>
-            ) : (
-              <ul className="divide-y divide-hair2 rounded-xl border border-hair2">
-                {accounts.map((a) => (
-                  <AccountRow key={a.id} account={a} />
-                ))}
-              </ul>
-            )}
-            <p className="mt-2 text-xs text-fg-faint">
-              As contas base (as tuas e da Clara) vêm das variáveis de ambiente e
-              não se removem aqui.
-            </p>
-          </div>
+        <PlataformaSeccao titulo="Ambientes" resumo={quantos(stats.spaces.length, "ambiente")}>
+          {stats.spaces.length === 0 ? (
+            <p className="text-sm text-fg-muted">Ainda não há ambientes.</p>
+          ) : (
+            <Ambientes spaces={stats.spaces} cutoff={cutoff} />
+          )}
+        </PlataformaSeccao>
+      </PlataformaGrupo>
 
-          <div>
-            <h3 className="eyebrow mb-3">
-              Fila de espera{porConvidar.length > 0 ? ` · ${porConvidar.length} à espera` : ""}
-            </h3>
-            {fila.length === 0 ? (
-              <p className="rounded-xl border border-hair2 p-6 text-center text-sm text-fg-muted">
-                Ninguém na fila. As entradas chegam da landing e da porta
-                fechada do registo.
-              </p>
-            ) : (
-              <ul className="divide-y divide-hair2 rounded-xl border border-hair2">
-                {fila.map((w) => (
-                  <li key={w.email} className="flex items-center justify-between gap-3 px-4 py-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm text-fg">{w.email}</p>
-                      <p className="text-xs text-fg-faint">
-                        {w.name ? `${w.name} · ` : ""}
-                        {w.source ?? "?"} · {w.createdAt.slice(0, 10)}
-                      </p>
-                    </div>
-                    {w.invitedAt ? (
-                      <span className="shrink-0 text-[0.8125rem] tracking-wide text-credit">
-                        convidada {w.invitedAt.slice(0, 10)}
-                      </span>
-                    ) : (
-                      <span className="shrink-0 text-[0.8125rem] tracking-wide text-fg-faint">
-                        à espera
-                      </span>
-                    )}
+      {stats.features.length > 0 || stats.templates.length > 0 ? (
+        <PlataformaGrupo titulo="O que se usa">
+          {stats.features.length > 0 ? (
+            <PlataformaSeccao
+              titulo="Partes da app"
+              resumo={`${stats.features.filter((f) => f.spaces > 0).length} de ${stats.features.length} com uso`}
+              nota="Em quantos ambientes cada parte é usada. A ordem é por ambientes e não por registos."
+            >
+              <Funcionalidades features={stats.features} ambientes={stats.spaces.length} />
+            </PlataformaSeccao>
+          ) : null}
+          {stats.templates.length > 0 ? (
+            <PlataformaSeccao
+              titulo="Bancos aprendidos"
+              resumo={quantos(stats.templates.length, "formato")}
+              nota="Formatos que alguém ensinou à app. Cada um serve toda a gente daí em diante."
+            >
+              <ul className="divide-y divide-hair2">
+                {stats.templates.map((t) => (
+                  <li key={t.label} className="flex items-baseline justify-between gap-3 py-2.5 text-sm">
+                    <span className="min-w-0 break-words text-fg">{t.label}</span>
+                    <span className="shrink-0 text-[0.8125rem] text-fg-muted">
+                      {quantos(t.uses, "utilização", "utilizações")}
+                    </span>
                   </li>
                 ))}
               </ul>
-            )}
-            <p className="mt-2 text-xs text-fg-faint">
-              Para convidar alguém da fila, usa o «Dar acesso a alguém» aqui em
-              cima com o mesmo email: a fila marca sozinha que o convite saiu.
-            </p>
-          </div>
-        </div>
-      </PlataformaSeccao>
-
-      <PlataformaSeccao
-        titulo="Ambientes"
-        nota="Cada um com quantos membros tem, quantas despesas, e quando foi a última vez que alguém lá mexeu."
-        resumo={`${stats.spaces.length}`}
-      >
-        {stats.spaces.length === 0 ? (
-          <p className="py-6 text-center text-sm text-fg-muted">Ainda não há ambientes.</p>
-        ) : (
-          <ul className="divide-y divide-hair2 rounded-xl border border-hair2">
-            {stats.spaces.map((s) => (
-              <SpaceRow key={s.id} space={s} cutoff={cutoff} />
-            ))}
-          </ul>
-        )}
-      </PlataformaSeccao>
-
-      {stats.features.length > 0 ? (
-        <PlataformaSeccao
-          titulo="O que é usado"
-          nota="Uma funcionalidade que ninguém usa é uma funcionalidade a manter por nada."
-          resumo={`${stats.features.filter((f) => f.spaces > 0).length} de ${stats.features.length}`}
-        >
-          <Funcionalidades features={stats.features} ambientes={stats.spaces.length} />
-        </PlataformaSeccao>
+            </PlataformaSeccao>
+          ) : null}
+        </PlataformaGrupo>
       ) : null}
 
-      {stats.templates.length > 0 ? (
+      <PlataformaGrupo titulo="Diagnóstico">
         <PlataformaSeccao
-          titulo="Bancos aprendidos"
-          nota="Formatos que alguém ensinou à app. Cada um serve toda a gente daí em diante."
-          resumo={`${stats.templates.length}`}
+          titulo="As cotações funcionam?"
+          resumo="Testar as fontes de preços"
+          nota="Pergunta a cada fonte pelos índices de referência e pelos símbolos registados nos investimentos, e diz o que se passa com cada um."
         >
-          <ul className="divide-y divide-hair2 rounded-xl border border-hair2">
-            {stats.templates.map((t) => (
-              <li key={t.label} className="flex items-center justify-between gap-3 px-5 py-3">
-                <span className="truncate text-sm text-fg">{t.label}</span>
-                <span className="shrink-0 font-mono text-xs tnum text-fg-faint">
-                  {t.uses} {t.uses === 1 ? "utilização" : "utilizações"}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <QuoteDiagnostic />
         </PlataformaSeccao>
-      ) : null}
+      </PlataformaGrupo>
 
-      <PlataformaSeccao
-        titulo="Testes e diagnóstico"
-        nota="Perguntar a uma fonte externa se está a responder, sem esperar que alguém se queixe."
-      >
-        <QuoteDiagnostic />
-      </PlataformaSeccao>
-
-      <Link href="/dashboard" className="inline-block text-sm text-fg-muted hover:text-fg">
-        ← Voltar
-      </Link>
+      <p className="text-[0.8125rem] text-fg-muted">
+        Aqui só se veem contagens e datas. Nunca as despesas, os valores ou os saldos de ninguém.
+      </p>
     </div>
   );
+}
+
+const data = (iso: string) => new Date(iso).toLocaleDateString("pt-PT", { timeZone: FUSO });
+
+function NaoLido() {
+  return <p className="text-sm text-fg-muted">Não consegui ler esta lista. Não quer dizer que esteja vazia.</p>;
 }
 
 /**
@@ -321,43 +298,28 @@ function Funcionalidades({
   const ordenadas = [...features].sort((a, b) => b.spaces - a.spaces || b.records - a.records);
 
   return (
-    <div className="space-y-3">
-      <p className="text-xs text-fg-faint">
-        Em quantos dos {ambientes} {ambientes === 1 ? "ambiente" : "ambientes"} cada
-        parte da app é usada.
-      </p>
-      <ul className="space-y-2.5">
-        {ordenadas.map((f) => {
-          const pct = Math.round((f.spaces / base) * 100);
-          return (
-            <li key={f.id}>
-              <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
-                <span className={f.spaces === 0 ? "text-fg-faint" : "text-fg"}>{f.label}</span>
-                <span className="shrink-0 font-mono text-[0.6875rem] tnum text-fg-faint apertado:shrink">
-                  {f.spaces === 0 ? (
-                    "ninguém"
-                  ) : (
-                    <>
-                      {f.spaces}/{ambientes} · {pct}% · {f.records}{" "}
-                      {f.records === 1 ? "registo" : "registos"}
-                    </>
-                  )}
-                </span>
-              </div>
-              {/* A barra é o `<div>` de fora com largura em percentagem — nada
-                  de alturas percentuais dentro de itens encolhidos, que foi o
-                  que deixou o gráfico mensal a zero pixéis. */}
-              <div className="h-2 w-full overflow-hidden rounded-full bg-panel2">
-                <div
-                  className={`h-full rounded-full ${f.spaces === 0 ? "bg-hair" : "bg-credit"}`}
-                  style={{ width: `${Math.max(2, pct)}%` }}
-                />
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+    <ul className="space-y-4">
+      {ordenadas.map((f) => {
+        const pct = Math.round((f.spaces / base) * 100);
+        return (
+          <li key={f.id}>
+            <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
+              <span className="text-sm text-fg">{f.label}</span>
+              <span className="text-[0.8125rem] text-fg-muted">
+                {f.spaces === 0
+                  ? "ninguém usa"
+                  : `${f.spaces} de ${quantos(ambientes, "ambiente")} · ${quantos(f.records, "registo")}`}
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-panel2">
+              {f.spaces > 0 ? (
+                <div className="h-full rounded-full bg-marca" style={{ width: `${Math.max(2, pct)}%` }} />
+              ) : null}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -385,153 +347,166 @@ const FEATURE_LABELS: Record<string, string> = {
  */
 function Crescimento({ c }: { c: CrescimentoData }) {
   return (
-    <section className="space-y-4">
-      <div>
-        <h2 className="eyebrow">Está a crescer?</h2>
-        <p className="mt-1 text-sm text-fg-muted">
-          Um registo conta no dia em que <strong className="font-medium text-fg">entrou</strong> na
-          app, não na data da compra que representa. Quem importa dois anos de
-          extrato numa noite fez uma noite de uso, não dois anos.
-        </p>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        {c.janelas.map((j) => (
-          <div key={j.dias} className="card p-4">
-            <p className="eyebrow">Últimos {j.dias} dias</p>
-            <p className="mt-1.5 font-display text-3xl font-semibold tracking-tight tnum">
-              {j.ambientesAtivos}
-            </p>
-            <p className="text-xs text-fg-muted">
-              {j.ambientesAtivos === 1 ? "ambiente ativo" : "ambientes ativos"}
-            </p>
-            <p className="mt-2 font-mono text-[0.6875rem] tnum text-fg-faint">
-              +{j.contasNovas} {j.contasNovas === 1 ? "conta" : "contas"} · +{j.ambientesNovos}{" "}
-              {j.ambientesNovos === 1 ? "ambiente" : "ambientes"} · {j.registosNovos}{" "}
-              {j.registosNovos === 1 ? "registo" : "registos"}
-            </p>
+    <section>
+      <h2 className="label">Está a crescer?</h2>
+      <div className="card p-4 sm:p-5">
+        <div className="grid gap-x-8 gap-y-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          {/* A série mês a mês, com os meses vazios incluídos: um buraco é
+              informação, e saltá-lo desenha uma linha contínua por cima de dois
+              meses parados. */}
+          <div className="min-w-0">
+            <PlataformaGrafico meses={c.meses} />
           </div>
-        ))}
-      </div>
 
-      {/* A série mês a mês, com os meses vazios incluídos: um buraco é
-          informação, e saltá-lo desenha uma linha contínua por cima de dois
-          meses parados. O desenho vive num componente à parte porque agora
-          escolhe a métrica — e porque as barras já estiveram a zero pixéis com
-          os dados certos por baixo. Ver `PlataformaGrafico`. */}
-      <div className="card p-5">
-        <p className="eyebrow mb-3">Mês a mês</p>
-        <PlataformaGrafico meses={c.meses} />
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Proporcao
-          label="Voltaram"
-          p={c.retencao}
-          nota="Dos ambientes com mais de 30 dias, quantos registaram alguma coisa nos últimos 30."
-        />
-        <Proporcao
-          label="Arrancaram"
-          p={c.ativacao}
-          nota="Dos ambientes com mais de uma semana, quantos usaram a app nos primeiros sete dias."
-        />
-        <div className="card p-4">
-          <p className="eyebrow">Nunca registaram nada</p>
-          <p className="mt-1.5 font-display text-3xl font-semibold tracking-tight tnum">
-            {c.semQualquerRegisto}
-          </p>
-          <p className="mt-1 text-xs leading-snug text-fg-faint">
-            Ambientes criados que nunca chegaram a ter uma linha. Uma conta que
-            não arranca é um problema de primeiro uso, não de funcionalidade.
-          </p>
+          <ul className="divide-y divide-hair2">
+            {c.janelas.map((j) => (
+              <li key={j.dias} className="py-2.5 first:pt-0">
+                <p className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="text-fg-muted">Últimos {j.dias} dias</span>
+                  <span className="font-medium text-fg">
+                    {quantos(j.ambientesAtivos, "ambiente ativo", "ambientes ativos")}
+                  </span>
+                </p>
+                <p className="mt-0.5 text-[0.8125rem] text-fg-muted">
+                  {quantos(j.contasNovas, "conta nova", "contas novas")},{" "}
+                  {quantos(j.ambientesNovos, "ambiente novo", "ambientes novos")},{" "}
+                  {quantos(j.registosNovos, "registo")}
+                </p>
+              </li>
+            ))}
+            <Proporcao
+              nome="Voltaram"
+              p={c.retencao}
+              nota="Ambientes com mais de 30 dias que registaram alguma coisa no último mês"
+            />
+            <Proporcao
+              nome="Arrancaram"
+              p={c.ativacao}
+              nota="Ambientes com mais de uma semana que usaram a app nos primeiros sete dias"
+            />
+            <li className="py-2.5">
+              <p className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="text-fg-muted">Nunca registaram nada</span>
+                <span className="font-medium text-fg">{quantos(c.semQualquerRegisto, "ambiente")}</span>
+              </p>
+            </li>
+          </ul>
         </div>
+        <ComoSeCalcula titulo="O que conta como uso" className="mt-3">
+          <p>
+            Um registo conta no dia em que entrou na app, e não na data da compra. Quem importa dois
+            anos de extrato numa noite fez uma noite de uso, não dois anos.
+          </p>
+        </ComoSeCalcula>
       </div>
     </section>
   );
 }
 
 function Proporcao({
-  label,
+  nome,
   p,
   nota,
 }: {
-  label: string;
+  nome: string;
   p: { de: number; quantos: number; pct: number | null };
   nota: string;
 }) {
   return (
-    <div className="card p-4">
-      <p className="eyebrow">{label}</p>
-      <p className="mt-1.5 font-display text-3xl font-semibold tracking-tight tnum">
-        {p.de === 0 ? (
-          <span className="text-fg-faint">-</span>
-        ) : p.pct !== null ? (
-          `${p.pct}%`
-        ) : (
-          // Base pequena: o número em bruto, que ninguém confunde com uma
-          // tendência. Ver o cabeçalho do domínio.
-          `${p.quantos} de ${p.de}`
-        )}
-      </p>
-      <p className="mt-1 text-xs leading-snug text-fg-faint">
-        {p.de === 0 ? "Ainda não há ambientes com idade para esta pergunta. " : ""}
-        {nota}
-        {p.pct !== null ? ` (${p.quantos} de ${p.de}.)` : ""}
-      </p>
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: number | null }) {
-  return (
-    <div className="card p-4">
-      <p className="eyebrow">{label}</p>
-      <p
-        className={`mt-1.5 font-display text-3xl font-semibold tracking-tight tnum ${
-          value === null ? "text-fg-faint" : ""
-        }`}
-        title={value === null ? "Não foi possível ler este número" : undefined}
-      >
-        {value === null ? "-" : value}
-      </p>
-    </div>
-  );
-}
-
-function SpaceRow({ space, cutoff }: { space: SpaceSummary; cutoff: string }) {
-  const active = space.lastActivity !== null && space.lastActivity >= cutoff;
-  const fmt = (iso: string | null) =>
-    iso ? new Date(iso).toLocaleDateString("pt-PT", { timeZone: FUSO }) : "sem movimento";
-
-  return (
-    <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
-      <div className="min-w-0">
-        <p className="flex items-center gap-2 truncate text-sm font-medium text-fg">
-          {space.name}
-          {active ? <span className="chip border-credit/30 text-credit">ativo</span> : null}
-        </p>
-        <p className="mt-0.5 text-[0.8125rem] text-fg-faint">
-          criado a {fmt(space.createdAt)}
-        </p>
-      </div>
-      <div className="flex shrink-0 items-center gap-4 apertado:shrink apertado:flex-wrap font-mono text-xs tnum text-fg-muted">
-        <span title="Participantes">{space.memberCount} 👤</span>
-        <span title="Despesas registadas">{space.expenseCount} desp.</span>
-        <span title="Data da despesa mais recente" className="text-fg-faint">
-          {fmt(space.lastActivity)}
+    <li className="py-2.5">
+      <p className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="text-fg-muted">{nome}</span>
+        {/* Com base pequena vai só o número em bruto, que ninguém confunde com
+            uma tendência. Ver o cabeçalho do domínio. */}
+        <span className="text-right font-medium text-fg">
+          {p.de === 0
+            ? "Cedo para saber"
+            : `${p.quantos} de ${p.de}${p.pct !== null ? ` (${p.pct}%)` : ""}`}
         </span>
-      </div>
-
-      {/* Que partes da app este ambiente usa. Só os nomes, nunca o conteúdo. */}
-      {space.features.length > 0 ? (
-        <div className="flex w-full flex-wrap gap-1.5">
-          {space.features.map((f) => (
-            <span key={f} className="chip border-hair text-fg-faint">
-              {FEATURE_LABELS[f] ?? f}
-            </span>
-          ))}
-        </div>
-      ) : null}
+      </p>
+      <p className="mt-0.5 text-[0.8125rem] text-fg-muted">{nota}</p>
     </li>
+  );
+}
+
+function Numero({ nome, valor, nota }: { nome: string; valor: number | null; nota?: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[0.8125rem] text-fg-muted">{nome}</dt>
+      <dd>
+        {valor === null ? (
+          <span className="text-sm text-fg-muted">Não foi lido</span>
+        ) : (
+          <span className="font-display text-2xl font-semibold tracking-tight tnum text-fg">
+            {valor.toLocaleString("pt-PT")}
+          </span>
+        )}
+        {nota ? <span className="block text-[0.8125rem] text-fg-muted">{nota}</span> : null}
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * Cada ambiente com contagens e datas, nunca com o que lá está.
+ *
+ * Tabela no computador, onde se comparam colunas; no telemóvel, uma linha por
+ * ambiente, porque cinco colunas em 360 píxeis não se leem.
+ */
+function Ambientes({ spaces, cutoff }: { spaces: SpaceSummary[]; cutoff: string }) {
+  const ativo = (s: SpaceSummary) => s.lastActivity !== null && s.lastActivity >= cutoff;
+  const ultima = (s: SpaceSummary) => (s.lastActivity ? data(s.lastActivity) : "sem despesas");
+  const partes = (s: SpaceSummary) => s.features.map((f) => FEATURE_LABELS[f] ?? f).join(", ");
+
+  return (
+    <>
+      <table className="hidden w-full text-sm md:table">
+        <thead>
+          <tr className="text-left text-[0.8125rem] text-fg-muted">
+            <th scope="col" className="pb-2 font-medium">Ambiente</th>
+            <th scope="col" className="pb-2 pl-4 text-right font-medium">Pessoas</th>
+            <th scope="col" className="pb-2 pl-4 text-right font-medium">Despesas</th>
+            <th scope="col" className="pb-2 pl-4 text-right font-medium">Última despesa</th>
+            <th scope="col" className="pb-2 pl-4 text-right font-medium">Criado</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-hair2 border-t border-hair2">
+          {spaces.map((s) => (
+            <tr key={s.id} className="align-top">
+              <th scope="row" className="break-words py-2.5 text-left font-medium text-fg">
+                {s.name}
+                {ativo(s) ? <span className="chip ml-2 font-normal">ativo</span> : null}
+                {s.features.length > 0 ? (
+                  <span className="block text-[0.8125rem] font-normal text-fg-muted">{partes(s)}</span>
+                ) : null}
+              </th>
+              <td className="py-2.5 pl-4 text-right tnum text-fg">{s.memberCount}</td>
+              <td className="py-2.5 pl-4 text-right tnum text-fg">{s.expenseCount}</td>
+              <td className="whitespace-nowrap py-2.5 pl-4 text-right tnum text-fg-muted">{ultima(s)}</td>
+              <td className="whitespace-nowrap py-2.5 pl-4 text-right tnum text-fg-muted">{data(s.createdAt)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <ul className="divide-y divide-hair2 md:hidden">
+        {spaces.map((s) => (
+          <li key={s.id} className="py-2.5 text-[0.8125rem] text-fg-muted">
+            <p className="break-words text-sm font-medium text-fg">
+              {s.name}
+              {ativo(s) ? <span className="chip ml-2 font-normal">ativo</span> : null}
+            </p>
+            <p className="mt-0.5">
+              {quantos(s.memberCount, "pessoa")}, {quantos(s.expenseCount, "despesa")}
+            </p>
+            <p>
+              {s.lastActivity ? `Última despesa a ${ultima(s)}` : "Sem despesas"}, criado a{" "}
+              {data(s.createdAt)}
+            </p>
+            {s.features.length > 0 ? <p>Usa {partes(s)}</p> : null}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

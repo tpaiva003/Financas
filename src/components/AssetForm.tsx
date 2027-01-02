@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { saveAssetAction } from "@/app/(app)/actions/patrimonio";
 import type { ActionState } from "@/app/(app)/actions/_tipos";
@@ -113,6 +113,7 @@ export function AssetForm({
    * efeito é pior do que um campo que não existe.
    */
   temMovimentos = false,
+  aoGravar,
 }: {
   asset?: AssetFormValues;
   contexto?: "ativos" | "dividas";
@@ -120,8 +121,15 @@ export function AssetForm({
   bensFinanciaveis?: { id: string; name: string }[];
   podeLerContrato?: boolean;
   temMovimentos?: boolean;
+  /** Quem abriu o formulário fecha-o aqui, com a mensagem para mostrar. */
+  aoGravar?: (mensagem: string) => void;
 }) {
   const [state, action] = useFormState(saveAssetAction, empty);
+  const avisar = useRef(aoGravar);
+  avisar.current = aoGravar;
+  useEffect(() => {
+    if (state.ok) avisar.current?.(state.message ?? "Gravado.");
+  }, [state]);
   const emDividas = contexto === "dividas";
   const [kind, setKind] = useState<AssetKind>(asset?.kind ?? (emDividas ? "divida" : "conta"));
   const isInvestment = kind === "investimento";
@@ -182,7 +190,7 @@ export function AssetForm({
   const contrato = doContrato?.r ?? null;
 
   const form = (
-    <form action={action} className={editing ? "space-y-4" : "mt-4 space-y-4"}>
+    <form action={action} className="space-y-4">
       {asset ? <input type="hidden" name="id" value={asset.id} /> : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -215,7 +223,10 @@ export function AssetForm({
               // ofereça: a editar uma dívida a partir de outro sítio, tirá-lo
               // das opções deixava o select sem o valor que está selecionado —
               // e gravar sem tocar em nada trocava-lhe o tipo em silêncio.
-              .filter((k) => k === kind || (emDividas ? k === "divida" : k !== "divida"))
+              //
+              // Com movimentos registados o tipo não se troca: uma conta não tem
+              // compras, e elas ficavam penduradas sem ecrã que as mostrasse.
+              .filter((k) => k === kind || (!temMovimentos && (emDividas ? k === "divida" : k !== "divida")))
               .map((k) => (
                 <option key={k} value={k}>{ASSET_KIND_LABELS[k]}</option>
               ))}
@@ -224,7 +235,7 @@ export function AssetForm({
       </div>
 
       {isInvestment ? (
-        <div className={`grid gap-4 ${temMovimentos ? "" : "sm:grid-cols-3"}`}>
+        <div key="investimento" className={`grid gap-4 ${temMovimentos ? "" : "sm:grid-cols-3"}`}>
           {temMovimentos ? null : (
             <div>
               <label className="label" htmlFor={`asset-qty-${uid}`}>Unidades</label>
@@ -264,7 +275,8 @@ export function AssetForm({
           </div>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        /* A chave impede o React de aproveitar o campo do outro tipo. */
+        <div key="valor" className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor={`asset-value-${uid}`}>
               {isDebt ? "Quanto falta pagar" : isImovel ? "Valor atual (opcional)" : "Valor atual"}
@@ -279,9 +291,9 @@ export function AssetForm({
               className="input"
             />
             {isDebt ? (
-              <p className="mt-1 text-xs text-fg-faint">
-                Se não souberes de cabeça, preenche o contrato aqui ao lado e em
-                baixo: a app calcula-o.
+              <p className="mt-1 text-[0.8125rem] text-fg-muted">
+                Se não souberes de cabeça, preenche o contrato aqui em baixo: a app
+                calcula-o.
               </p>
             ) : null}
           </div>
@@ -299,7 +311,7 @@ export function AssetForm({
               className="input"
             />
             {isDebt ? (
-              <p className="mt-1 text-xs text-fg-faint">
+              <p className="mt-1 text-[0.8125rem] text-fg-muted">
                 O dia da escritura. É a partir dele que se contam as prestações
                 já pagas.
               </p>
@@ -320,7 +332,7 @@ export function AssetForm({
                 placeholder="0,00"
                 className="input"
               />
-              <p className="mt-1 text-xs text-fg-faint">
+              <p className="mt-1 text-[0.8125rem] text-fg-muted">
                 O que pediste emprestado, não o que falta. Com ele, a data de
                 início e a taxa, a app calcula o capital em dívida de hoje.
               </p>
@@ -351,7 +363,7 @@ export function AssetForm({
               placeholder="vwce.de"
               className="input"
             />
-            <p className="mt-1 text-xs text-fg-faint">
+            <p className="mt-1 text-[0.8125rem] text-fg-muted">
               Com o símbolo, o preço atual passa a poder ser buscado sozinho. O
               sufixo é a praça: <span className="text-fg-muted">.de</span> para a
               Xetra, <span className="text-fg-muted">.uk</span> para Londres,{" "}
@@ -368,7 +380,7 @@ export function AssetForm({
       {isInvestment || isImovel ? null : (
         <div className="painel">
           <p className="label mb-1">{isDebt ? "Plano de pagamento" : "Rendimento"}</p>
-          <p className="mb-3 text-xs text-fg-faint">
+          <p className="mb-3 text-[0.8125rem] text-fg-muted">
             {isDebt
               ? "Com a taxa e a prestação, a app diz-te quando acaba e quanto pagas de juros até lá."
               : "Se render juros, diz a taxa e passamos a mostrar o que este dinheiro dá por ano."}
@@ -413,7 +425,7 @@ export function AssetForm({
                 {isDebt ? <option value="mista">Taxa mista (muda numa data)</option> : null}
               </select>
               {isDebt && tipoTaxa === "mista" ? (
-                <p className="mt-1 text-xs text-fg-faint">
+                <p className="mt-1 text-[0.8125rem] text-fg-muted">
                   Diz em baixo a partir de que data passa a variável, e com que
                   indexante e spread.
                 </p>
@@ -444,7 +456,7 @@ export function AssetForm({
                   placeholder="360"
                   className="input"
                 />
-                <p className="mt-1 text-xs text-fg-faint">
+                <p className="mt-1 text-[0.8125rem] text-fg-muted">
                   Basta um dos dois. Se indicares os dois, manda a prestação.
                 </p>
               </div>
@@ -476,7 +488,7 @@ export function AssetForm({
                   </option>
                 ))}
               </select>
-              <p className="mt-1 text-xs text-fg-faint">
+              <p className="mt-1 text-[0.8125rem] text-fg-muted">
                 Ligar o crédito ao bem faz aparecer o líquido: o que ele vale
                 menos o que falta pagar dele.
               </p>
@@ -537,11 +549,11 @@ export function AssetForm({
       </div>
 
       {state.error ? (
-        <p role="alert" className="rounded-xl border border-debt/30 bg-debt/10 px-4 py-3 text-sm text-debt">
+        <p role="alert" className="rounded-inner bg-debt/10 px-4 py-3 text-sm text-debt">
           {state.error}
         </p>
       ) : null}
-      {state.ok ? <p className="text-sm text-credit">{state.message}</p> : null}
+      {state.ok ? <p role="status" className="text-sm text-fg-muted">{state.message}</p> : null}
 
       <SaveButton editing={editing} />
     </form>
@@ -556,23 +568,11 @@ export function AssetForm({
       <CreditContractImport onUse={(r) => setDoContrato((p) => ({ r, n: (p?.n ?? 0) + 1 }))} />
     ) : null;
 
-  if (editing) {
-    return (
-      <>
-        {contratoBloco}
-        {form}
-      </>
-    );
-  }
-
   return (
-    <details className="card p-5">
-      <summary className="cursor-pointer text-sm font-medium text-fg">
-        {emDividas ? "Adicionar dívida" : "Adicionar ao património"}
-      </summary>
-      {contratoBloco ? <div className="mt-4">{contratoBloco}</div> : null}
+    <>
+      {contratoBloco}
       {form}
-    </details>
+    </>
   );
 }
 

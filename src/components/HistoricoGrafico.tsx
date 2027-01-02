@@ -160,26 +160,19 @@ export function HistoricoGrafico({ historico }: { historico: AnoFundamental[] })
 
   const ultimo = presentes[presentes.length - 1]!;
   const primeiro = presentes[0]!;
-  const subiu = ultimo >= primeiro;
-  const aSubirEBom = metrica.id !== "divida";
-  const cor = subiu === aSubirEBom ? "credit" : "debt";
 
   const activo = sobre !== null ? valores[sobre] ?? null : null;
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-1.5">
+      <div role="group" aria-label="O que mostrar" className="flex flex-wrap gap-1">
         {disponiveis.map((m) => (
           <button
             key={m.id}
             type="button"
             onClick={() => setEscolhida(m.id)}
             aria-pressed={m.id === metrica.id}
-            className={`rounded-full border px-2.5 py-1 text-[0.6875rem] transition-colors ${
-              m.id === metrica.id
-                ? "border-fg/30 bg-panel2 text-fg"
-                : "border-hair text-fg-faint hover:text-fg-muted"
-            }`}
+            className={`pastilha ${m.id === metrica.id ? "pastilha-ativa" : ""}`}
           >
             {m.label}
           </button>
@@ -189,18 +182,18 @@ export function HistoricoGrafico({ historico }: { historico: AnoFundamental[] })
       <p className="text-xs text-fg-muted" aria-live="polite">
         {sobre !== null && activo !== null ? (
           <>
-            <span className="text-fg-faint">{historico[sobre]!.rotulo}:</span>{" "}
+            <span className="text-fg-muted">{historico[sobre]!.rotulo}:</span>{" "}
             <span className="font-mono tnum text-fg">{formatar(activo, metrica.unidade)}</span>
           </>
         ) : (
           <>
-            <span className="text-fg-faint">
+            <span className="text-fg-muted">
               {historico[0]!.rotulo}–{historico[historico.length - 1]!.rotulo}:
             </span>{" "}
             <span className="font-mono tnum text-fg">
               {formatar(primeiro, metrica.unidade)} → {formatar(ultimo, metrica.unidade)}
             </span>{" "}
-            <span className="text-fg-faint">(passa pelo gráfico, ou usa as setas)</span>
+            <span className="text-fg-muted">(toca no gráfico, ou usa as setas)</span>
           </>
         )}
       </p>
@@ -229,8 +222,8 @@ export function HistoricoGrafico({ historico }: { historico: AnoFundamental[] })
             key={k}
             d={d}
             fill="none"
-            className={cor === "credit" ? "stroke-credit" : "stroke-debt"}
-            strokeWidth={1.4}
+            className="stroke-marca-tinta"
+            strokeWidth={2}
             strokeLinejoin="round"
             strokeLinecap="round"
             vectorEffect="non-scaling-stroke"
@@ -239,12 +232,18 @@ export function HistoricoGrafico({ historico }: { historico: AnoFundamental[] })
 
         {valores.map((v, i) =>
           v === null ? null : (
-            <circle
+            // Um traço de comprimento zero e não um círculo: o desenho estica com a
+            // largura, e os círculos saíam ovais.
+            <line
               key={i}
-              cx={x(i)}
-              cy={y(v)}
-              r={sobre === i ? 3 : 1.8}
-              className={cor === "credit" ? "fill-credit" : "fill-debt"}
+              x1={x(i)}
+              x2={x(i)}
+              y1={y(v)}
+              y2={y(v)}
+              className="stroke-marca-tinta"
+              strokeWidth={sobre === i ? 11 : 7}
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
             />
           ),
         )}
@@ -264,13 +263,22 @@ export function HistoricoGrafico({ historico }: { historico: AnoFundamental[] })
         ))}
       </svg>
 
-      <div className="flex justify-between font-mono text-[0.625rem] text-fg-faint">
-        {historico.map((a) => (
-          <span key={a.rotulo}>{a.rotulo}</span>
+      {/* Cada rótulo mede zero e transborda para os dois lados: assim fica
+          debaixo do ponto dele, mesmo quando os vizinhos não se escrevem. */}
+      <div className="flex justify-between font-mono text-xs text-fg-muted">
+        {historico.map((a, i) => (
+          <span key={a.rotulo} className="flex w-0 justify-center whitespace-nowrap">
+            {/* Com muitos anos, todos escritos atropelavam-se num telemóvel. */}
+            <span
+              className={historico.length > 6 && (historico.length - 1 - i) % 2 === 1 ? "hidden sm:inline" : ""}
+            >
+              {a.rotulo}
+            </span>
+          </span>
         ))}
       </div>
 
-      <p className="text-xs leading-snug text-fg-faint">
+      <p className="text-xs leading-snug text-fg-muted">
         {metrica.nota} O eixo não começa em zero: foi cortado para se ver o
         movimento, e por isso os valores vão escritos.
       </p>

@@ -14,12 +14,14 @@
  * — e num sítio onde ela acabou de pôr a escritura da casa, isso não serve.
  */
 
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
 import {
   apagarAnexoAction,
   confirmarAnexoAction,
   prepararAnexoAction,
 } from "@/app/(app)/actions/anexos";
+import { ConfirmarAcao } from "./ConfirmarAcao";
+import { Icone } from "./ui/Icones";
 import { ANEXO_MAX_BYTES, ANEXO_TIPOS } from "@/lib/domain";
 
 export interface AnexoView {
@@ -54,6 +56,9 @@ export function AssetAttachments({
   const campo = useRef<HTMLInputElement>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aEnviar, setAEnviar] = useState(false);
+  const [aApagar, setAApagar] = useState<AnexoView | null>(null);
+  const [falhou, setFalhou] = useState(false);
+  const [ocupado, correr] = useTransition();
 
   async function enviar(file: File) {
     setErro(null);
@@ -100,46 +105,48 @@ export function AssetAttachments({
 
   if (anexos === null) {
     return (
-      <section className="card p-5">
-        <p className="eyebrow mb-1">Documentos</p>
-        <p role="alert" className="text-xs leading-snug text-fg-muted">
-          Não consegui ler os documentos deste registo. Falta correr a migração
-          que cria a tabela dos anexos. Não é que não haja nenhum: é que ainda
-          não sei; por isso também não te deixo juntar mais, para não perderes
-          um ficheiro num sítio que não existe.
+      <section>
+        <h3 className="eyebrow mb-1">Documentos</h3>
+        <p role="alert" className="text-[0.8125rem] leading-relaxed text-fg-muted">
+          Não consegui ler os documentos deste registo. Não quer dizer que não
+          haja nenhum: ainda não sei. Até lá não dá para juntar mais, para não
+          perderes um ficheiro num sítio que não existe.
         </p>
       </section>
     );
   }
 
   return (
-    <section className="card p-5">
-      <p className="eyebrow mb-1">Documentos</p>
-      <p className="mb-3 text-xs leading-snug text-fg-faint">
-        A escritura, a caderneta, o contrato, as notas de liquidação. Ficam
-        guardados em privado e só se abrem a partir daqui: nunca por um endereço
-        que se possa passar a alguém. Até {tamanho(ANEXO_MAX_BYTES)} por ficheiro,
-        em PDF ou imagem.
+    <section>
+      <h3 className="eyebrow">Documentos</h3>
+      <p className="mb-3 mt-1 text-[0.8125rem] leading-relaxed text-fg-muted">
+        Escritura, contrato, notas de liquidação. PDF ou imagem, até{" "}
+        {tamanho(ANEXO_MAX_BYTES)}. Só se abrem a partir daqui.
       </p>
 
       {anexos.length > 0 ? (
-        <ul className="mb-3 divide-y divide-hair2 rounded-xl border border-hair">
+        <ul className="mb-3 divide-y divide-hair2 border-y border-hair2">
           {anexos.map((a) => (
-            <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+            <li key={a.id} className="flex items-center justify-between gap-2 py-1">
               <a
                 href={`/api/anexo/${a.id}`}
-                className="min-w-0 flex-1 truncate text-sm text-fg underline-offset-4 hover:underline"
+                className="line-clamp-2 min-w-0 flex-1 break-words py-2 text-sm text-fg underline-offset-4 hover:underline"
                 title={a.fileName}
               >
                 {a.fileName}
               </a>
-              <span className="font-mono text-[0.6875rem] text-fg-faint">{tamanho(a.sizeBytes)}</span>
-              <form action={apagarAnexoAction}>
-                <input type="hidden" name="id" value={a.id} />
-                <button type="submit" className="btn-ghost px-2 text-xs text-debt hover:text-debt">
-                  Remover
-                </button>
-              </form>
+              <span className="shrink-0 font-mono text-xs text-fg-faint">{tamanho(a.sizeBytes)}</span>
+              <button
+                type="button"
+                aria-label={`Remover ${a.fileName}`}
+                onClick={() => {
+                  setFalhou(false);
+                  setAApagar(a);
+                }}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-fg-muted hover:bg-panel2 hover:text-debt"
+              >
+                <Icone nome="fechar" tamanho={16} />
+              </button>
             </li>
           ))}
         </ul>
@@ -158,11 +165,34 @@ export function AssetAttachments({
           const f = e.target.files?.[0];
           if (f) void enviar(f);
         }}
-        className="input text-xs file:mr-2 file:rounded-full file:border-0 file:bg-panel2 file:px-3 file:py-1 file:text-xs file:text-fg-muted"
+        className="input file:mr-2 file:rounded-full file:border-0 file:bg-panel2 file:px-3 file:py-1 file:text-xs file:text-fg-muted"
       />
-      {aEnviar ? <p className="mt-2 text-xs text-fg-muted">A enviar…</p> : null}
+      {aEnviar ? <p className="mt-2 text-sm text-fg-muted">A enviar…</p> : null}
       {erro ? (
-        <p role="alert" className="mt-2 text-xs text-debt">{erro}</p>
+        <p role="alert" className="mt-2 text-sm text-debt">{erro}</p>
+      ) : null}
+
+      {aApagar && anexos.some((x) => x.id === aApagar.id) ? (
+        <ConfirmarAcao
+          titulo="Remover este documento?"
+          botao="Remover"
+          perigo
+          aCorrer={ocupado}
+          falhou={falhou}
+          aoFechar={() => setAApagar(null)}
+          aoConfirmar={() => {
+            const fd = new FormData();
+            fd.set("id", aApagar.id);
+            correr(async () => {
+              await apagarAnexoAction(fd).catch(() => setFalhou(true));
+            });
+          }}
+        >
+          <p>
+            <span className="break-words font-medium text-fg">{aApagar.fileName}</span> deixa de estar
+            guardado aqui. Não tem volta.
+          </p>
+        </ConfirmarAcao>
       ) : null}
     </section>
   );

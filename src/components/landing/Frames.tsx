@@ -91,7 +91,7 @@ export function BrowserFrame({
       <div className="screen">{children}</div>
       {href ? (
         <span
-          className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-marca px-3 py-1.5 text-[0.6875rem] font-medium text-marca-fg opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
+          className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-marca px-3 py-1.5 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
         >
           {accao} <span aria-hidden>→</span>
         </span>

@@ -386,3 +386,32 @@ describe("dinheiro e dia nas recorrentes e nos movimentos", () => {
     expect(parseMoney("")).toBeNull();
   });
 });
+
+describe("corrigir uma despesa sem lhe mexer na divisão", () => {
+  async function corrige(amount: string, extra: Record<string, string>) {
+    const { updateExpenseAction } = await import("./actions/despesas");
+    const criada = await repo.createExpense({
+      spaceId: casa.id, description: "Jantra", amountCents: 1_000, currency: "EUR",
+      transactionDate: "2026-08-01", payerId: ana.id, kind: "shared",
+      split: { type: "FIXED", weights: { [ana.id]: 300, [rui.id]: 700 } },
+      origin: "manual", status: "confirmed", ownerId: ana.id, createdBy: sessao.user.id,
+    });
+    const r = await updateExpenseAction({}, form({
+      id: criada.id, description: "Jantar", amount, transactionDate: "2026-08-01",
+      payerId: ana.id, kind: "shared", splitType: "EQUAL", ...extra,
+    })).catch(() => ({ error: undefined }));
+    return { erro: r.error, depois: await repo.getExpense(criada.id, casa.id, ana.id) };
+  }
+
+  it("mantém os valores certos de cada um", async () => {
+    const { depois } = await corrige("10", { manterDivisao: "1" });
+    expect(depois?.description).toBe("Jantar");
+    expect(depois?.split).toEqual({ type: "FIXED", weights: { [ana.id]: 300, [rui.id]: 700 } });
+  });
+
+  it("se o total mudou e já não somam, diz e não grava", async () => {
+    const { erro, depois } = await corrige("12", { manterDivisao: "1" });
+    expect(erro).toContain("deixaram de somar");
+    expect(depois?.amountCents).toBe(1_000);
+  });
+});

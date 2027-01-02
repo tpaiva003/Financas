@@ -1,5 +1,6 @@
 "use server";
 
+import { quantos } from "@/lib/texto";
 import { revalidatePath } from "next/cache";
 import { getSpaceContext } from "@/lib/space";
 import { ESCRITA_CONGELADA } from "@/lib/congelamento";
@@ -258,7 +259,7 @@ export async function applySymbolsAction(
 
   revalidatePath("/patrimonio");
   if (aplicados === 0) return { error: "Nenhum símbolo era válido." };
-  return { ok: true, message: `${aplicados} símbolo(s) aplicado(s), com a cotação buscada.` };
+  return { ok: true, message: `${quantos(aplicados, "símbolo aplicado", "símbolos aplicados")}, com a cotação buscada.` };
 }
 
 /**
@@ -296,7 +297,7 @@ export async function refreshAllQuotesAction(
   const partes: string[] = [];
 
   if (novos.length > 0) {
-    partes.push(`${novos.length} preço(s) atualizado(s)`);
+    partes.push(quantos(novos.length, "preço atualizado", "preços atualizados"));
   }
   // "Já estava em dia" não é falha: é o caso normal fora de horas de bolsa.
   const iguais = freshness.length - novos.length - falhados.length;

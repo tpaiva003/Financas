@@ -123,11 +123,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main
           id="conteudo"
           tabIndex={-1}
-          className="mede-pagina mx-auto max-w-3xl px-5 pb-32 pt-4 outline-none sm:pb-14 lg:max-w-[74rem] lg:px-8 lg:pt-9"
+          className="mede-pagina mx-auto max-w-3xl px-5 pb-32 pt-4 outline-none lg:pb-14 lg:max-w-[74rem] lg:px-8 lg:pt-9"
         >
           {/* Páginas da secção atual. No computador estão na barra lateral. */}
           <div className="mb-5 empty:hidden lg:hidden">
-            <SectionNav />
+            {/* Quem só submete tem uma página só; o resto mandava-o de volta. */}
+            {isSubmitter ? null : <SectionNav />}
           </div>
           {/* Antes do conteúdo, e não depois de se tentar gravar alguma coisa:
               descobrir que está congelado por causa de um erro é descobrir tarde. */}
@@ -149,8 +150,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       */}
       {temConversa ? <ChatDock /> : null}
 
-      {/* Navegação inferior (telemóvel). Sombra a subir, em vez de uma borda. */}
-      <nav aria-label="Secções" data-sticky className="fixed inset-x-0 bottom-0 z-20 bg-bg/90 pb-safe backdrop-blur-xl sm:hidden">
+      {/* Navegação inferior (telemóvel e tablet). Sombra a subir, em vez de uma borda. */}
+      <nav aria-label="Secções" data-sticky className="fixed inset-x-0 bottom-0 z-20 bg-bg/90 pb-safe backdrop-blur-xl lg:hidden">
         <div className="mx-auto flex max-w-3xl items-stretch justify-around px-1">
           {isSubmitter ? (
             <>

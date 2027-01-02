@@ -680,8 +680,8 @@ export function seedIncomes(): Income[] {
   // 844,90 €, a taxa de esforço fica em 24%, dentro do que um banco português
   // aceita para o crédito que está registado no património.
   const ordenados = [
-    { id: TIAGO, name: "Tiago", article: "do", amountCents: 185_000 },
-    { id: CLARA, name: "Clara", article: "da", amountCents: 162_000 },
+    { id: TIAGO, name: "André", article: "do", amountCents: 185_000 },
+    { id: CLARA, name: "Maria", article: "da", amountCents: 162_000 },
   ];
 
   for (const ym of months) {

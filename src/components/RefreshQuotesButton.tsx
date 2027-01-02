@@ -18,7 +18,7 @@ const vazio: ActionState = {};
 function Botao() {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" disabled={pending} className="btn-ghost gap-1.5 px-2 text-xs">
+    <button type="submit" disabled={pending} className="btn-ghost gap-1.5 px-3">
       {/* Duas setas em círculo: o símbolo de "voltar a buscar" que toda a gente
           já conhece de outras apps. */}
       <svg
@@ -48,12 +48,12 @@ export function RefreshQuotesButton() {
         <Botao />
       </form>
       {state.message ? (
-        <p className="text-xs text-fg-muted" role="status">
+        <p className="text-[0.8125rem] text-fg-muted" role="status">
           {state.message}
         </p>
       ) : null}
       {state.error ? (
-        <p className="max-w-xs text-right text-xs text-debt" role="status">
+        <p className="max-w-xs text-right text-[0.8125rem] text-debt" role="status">
           {state.error}
         </p>
       ) : null}

@@ -10,6 +10,7 @@ import {
   buildMonthComparison,
   hojeEmPortugal,
   quotasDaDespesa,
+  SEM_CATEGORIA,
   type AveragesResult,
   type BaselineMode,
   type MonthComparison,
@@ -156,7 +157,7 @@ export async function getSpaceReport(
     const cur = merchantTotals.get(mKey);
     if (cur) cur.cents += e.amountCents;
     else merchantTotals.set(mKey, { label: merchant.label, cents: e.amountCents });
-    const cat = e.categoryId ?? "outros";
+    const cat = e.categoryId ?? SEM_CATEGORIA;
     catTotals.set(cat, (catTotals.get(cat) ?? 0) + e.amountCents);
     const ym = e.transactionDate.slice(0, 7); // YYYY-MM
     monthTotals.set(ym, (monthTotals.get(ym) ?? 0) + e.amountCents);
@@ -237,7 +238,7 @@ export async function getSpaceReport(
   }
 
   const monthlyByCategory: MonthlyAmount[] = allExpenses.map((e) => {
-    const key = e.categoryId ?? "outros";
+    const key = e.categoryId ?? SEM_CATEGORIA;
     return {
       key,
       label: catMap.get(key)?.name ?? "Sem categoria",

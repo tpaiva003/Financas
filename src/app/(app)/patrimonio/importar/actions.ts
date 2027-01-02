@@ -1,5 +1,6 @@
 "use server";
 
+import { quantos } from "@/lib/texto";
 import { revalidatePath } from "next/cache";
 import { getSpaceContext } from "@/lib/space";
 import { ESCRITA_CONGELADA } from "@/lib/congelamento";
@@ -183,8 +184,8 @@ export async function commitBrokerAction(
         userId: ctx.user.id,
         groups,
       });
-      partes.push(`${r.tradesImported} movimento(s)`);
-      if (r.assetsCreated > 0) partes.push(`${r.assetsCreated} investimento(s) criado(s)`);
+      partes.push(quantos(r.tradesImported, "movimento"));
+      if (r.assetsCreated > 0) partes.push(quantos(r.assetsCreated, "investimento criado", "investimentos criados"));
       /**
        * O que já lá estava, dito por palavras.
        *
@@ -201,7 +202,7 @@ export async function commitBrokerAction(
         );
       }
       if (r.skippedNoFx > 0) {
-        partes.push(`${r.skippedNoFx} deixado(s) de fora por falta de câmbio`);
+        partes.push(`${quantos(r.skippedNoFx, "deixado", "deixados")} de fora por falta de câmbio`);
       }
       if (r.falhou) {
         if (r.porConfirmar > 0) {
@@ -210,8 +211,8 @@ export async function commitBrokerAction(
         // O que entrou tem de aparecer, mesmo que o resto tenha ficado de fora.
         revalidatePath("/patrimonio");
         revalidatePath("/patrimonio/ativos");
-        const porEntrar = [`${r.faltam} movimento(s)`];
-        if (totalPosicoes > 0) porEntrar.push(`${totalPosicoes} posição(ões)`);
+        const porEntrar = [quantos(r.faltam, "movimento")];
+        if (totalPosicoes > 0) porEntrar.push(quantos(totalPosicoes, "posição", "posições"));
         return {
           error: `A importação não chegou ao fim. Até aqui: ${partes.join(", ")}. Por entrar: ${porEntrar.join(" e ")}. ${REPETIR}`,
         };
@@ -254,13 +255,13 @@ export async function commitBrokerAction(
         }
         posicoesTratadas += 1;
       }
-      if (criados > 0) partes.push(`${criados} posição(ões) nova(s)`);
-      if (atualizados > 0) partes.push(`${atualizados} posição(ões) atualizada(s)`);
+      if (criados > 0) partes.push(quantos(criados, "posição nova", "posições novas"));
+      if (atualizados > 0) partes.push(quantos(atualizados, "posição atualizada", "posições atualizadas"));
     }
   } catch {
     revalidatePath("/patrimonio");
     revalidatePath("/patrimonio/ativos");
-    if (totalPosicoes > 0) partes.push(`${posicoesTratadas} de ${totalPosicoes} posição(ões)`);
+    if (totalPosicoes > 0) partes.push(`${posicoesTratadas} de ${quantos(totalPosicoes, "posição", "posições")}`);
     return {
       error: `A importação não chegou ao fim.${partes.length > 0 ? ` Até aqui: ${partes.join(", ")}.` : ""} ${REPETIR}`,
     };

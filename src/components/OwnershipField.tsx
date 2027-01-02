@@ -64,7 +64,7 @@ export function OwnershipField({
   return (
     <div className="painel">
       <p className="label mb-1">Quanto deste {noun} é teu</p>
-      <p className="mb-3 text-xs text-fg-faint">
+      <p className="mb-3 text-[0.8125rem] text-fg-muted">
         Em branco ou 100% conta por inteiro. Numa casa comprada a meias, 50% faz
         o património e a dívida contarem só a tua parte, que é a única forma de
         os dois números serem verdade ao mesmo tempo.
@@ -88,11 +88,7 @@ export function OwnershipField({
                 key={v}
                 type="button"
                 onClick={() => setQuota(String(v))}
-                className={`h-9 shrink-0 rounded-full border px-2.5 text-xs transition ${
-                  n === v
-                    ? "border-fg bg-fg text-bg"
-                    : "border-hair bg-transparent text-fg-muted hover:border-fg/30"
-                }`}
+                className={`pastilha min-h-[2.5rem] ${n === v ? "pastilha-ativa" : ""}`}
               >
                 {v}%
               </button>
@@ -115,7 +111,7 @@ export function OwnershipField({
                 <option key={m.id} value={m.id}>{m.name}</option>
               ))}
             </select>
-            <p className="mt-1 text-xs text-fg-faint">
+            <p className="mt-1 text-[0.8125rem] text-fg-muted">
               Só para o registo: não entra em conta nenhuma.
             </p>
           </div>
@@ -123,7 +119,7 @@ export function OwnershipField({
       </div>
 
       {ambosCa ? (
-        <p className="mt-3 text-xs text-fg-muted">
+        <p className="mt-3 text-[0.8125rem] text-fg-muted">
           As duas metades estão as duas neste ambiente, e o património do
           ambiente é a soma das duas. Com 50% aqui, ele passa a contar só a tua:
           o que é o que queres se leres o património como teu, e não é se o

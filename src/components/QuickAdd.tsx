@@ -20,7 +20,7 @@ export function QuickAdd() {
       className="flex min-w-0 flex-1 flex-col items-center gap-0.5 pb-1.5 pt-1.5 text-fg"
       aria-label="Nova despesa"
     >
-      <span className="grid h-8 w-12 place-items-center rounded-full bg-marca text-white transition-transform active:scale-95">
+      <span className="grid h-[min(2rem,32px)] w-[min(3rem,13vw)] place-items-center rounded-full bg-marca text-white transition-transform active:scale-95">
         <Icone nome="mais" tamanho={22} />
       </span>
       <span aria-hidden className="text-[min(0.6875rem,3.1vw)]">Despesa</span>

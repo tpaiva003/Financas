@@ -6,7 +6,6 @@ import { lerAtivos } from "@/lib/data/leituras";
 import {
   hojeEmPortugal,
   ASSET_KIND_LABELS,
-  TRADE_KIND_LABELS,
   buildPosition,
   buildPositionReturn,
   movimentosImplausiveis,
@@ -16,18 +15,21 @@ import {
   ratioPorExtenso,
   formatCents,
   formatForeignCents,
-  formatRate,
   type AssetKind,
   type Trade,
-  type TradeKind,
 } from "@/lib/domain";
-import { TradeForm } from "@/components/TradeForm";
 import { TradeRow } from "@/components/TradeRow";
 import { AssetAttachments } from "@/components/AssetAttachments";
 import { SplitSugerido } from "@/components/SplitSugerido";
 import { SplitManual } from "@/components/SplitManual";
-import { RemoverInvestimento } from "@/components/RemoverInvestimento";
-import { deleteAssetTradeAction, apagarSplitAction } from "@/app/(app)/actions/movimentos";
+import { AcoesDoInvestimento } from "@/components/patrimonio/AcoesDoInvestimento";
+import { BuscarCotacao } from "@/components/patrimonio/BuscarCotacao";
+import { DesfazerSplit } from "@/components/patrimonio/DesfazerSplit";
+import { pctComSinal } from "@/components/patrimonio/formato";
+import { Cabecalho } from "@/components/ui/Cabecalho";
+import { Icone } from "@/components/ui/Icones";
+import { ComoSeCalcula } from "@/components/ui/ComoSeCalcula";
+import { quantos } from "@/lib/texto";
 import { fetchAssetQuoteAction, updateAssetSymbolAction } from "@/app/(app)/actions/cotacoes";
 import { updateAssetPriceAction } from "@/app/(app)/actions/patrimonio";
 import { lerFrescura } from "@/lib/services/quotes-service";
@@ -51,7 +53,7 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
 
   const repo = getRepository();
   // A frescura LÊ-SE (quem escreve é o cron e o botão «Atualizar preços») —
-  // ver o comentário no PatrimonioContent.
+  // ver o comentário em `components/patrimonio/dados.ts`.
   const freshness = await lerFrescura(ctx.space.id).catch(() => []);
 
   /**
@@ -131,47 +133,76 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
   // mostrados: é o rasto que a importação com o separador trocado deixou.
   const implausiveis = movimentosImplausiveis(trades as Trade[], asset.unitPriceCents);
 
+  const unidades = String(quantity).replace(".", ",");
+  const ganhoCents = ret?.totalGainCents ?? null;
+  const sugestao = !asset.symbol && tickerSuggestAvailable();
+
   return (
-    <div className="space-y-8">
-      <div>
-        <Link href="/patrimonio/ativos" className="eyebrow hover:text-fg">
-          ← Ativos
-        </Link>
-        <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">{asset.name}</h1>
-        <p className="mt-1 text-sm text-fg-muted">
-          {ASSET_KIND_LABELS[asset.kind as AssetKind] ?? asset.kind}
-          {hasTrades ? ` · ${trades.length} movimento(s)` : ""}
-        </p>
-      </div>
+    <div className="space-y-6">
+      <Cabecalho
+        voltar={
+          <Link href="/patrimonio/ativos" className="inline-flex min-h-[2rem] items-center hover:text-fg">
+            ← Ativos
+          </Link>
+        }
+        titulo={asset.name}
+        frase={
+          <>
+            {asset.symbol ? <span className="font-mono">{asset.symbol.toUpperCase()}</span> : ASSET_KIND_LABELS[asset.kind as AssetKind] ?? asset.kind}
+            {asset.exchange ? ` · ${asset.exchange}` : ""}
+            {hasTrades ? ` · ${quantos(registados.length, "movimento")}` : ""}
+          </>
+        }
+        acoes={
+          <AcoesDoInvestimento
+            movimentos={registados.length}
+            documentos={anexos?.length ?? 0}
+            ativo={{
+              id: asset.id,
+              name: asset.name,
+              kind: asset.kind,
+              quantity: asset.quantity,
+              unitCostCents: asset.unitCostCents,
+              unitPriceCents: asset.unitPriceCents,
+              valueCents: asset.valueCents,
+              purchasedAt: asset.purchasedAt,
+              notes: asset.notes,
+              symbol: asset.symbol ?? null,
+              financesAssetId: asset.financesAssetId ?? null,
+              ownershipPct: asset.ownershipPct ?? null,
+              coOwnerMemberId: asset.coOwnerMemberId ?? null,
+            }}
+          />
+        }
+      />
 
       {/*
         Movimentos com um preço por unidade fora de escala.
         Uma importação leu `493.975` como 493 975,00 € quando eram 493,98 €, e
         um total errado tem exactamente o mesmo aspecto de um total certo: só
         se descobre pelo absurdo, lá longe, no "investi 1,4 milhões". Fica aqui,
-        ao lado do movimento, onde se corrige.
+        antes dos números que estraga.
       */}
       {implausiveis.length > 0 ? (
         <div
           role="alert"
-          className="space-y-2 rounded-xl border border-debt/30 bg-debt/10 px-4 py-3 text-sm text-fg-muted"
+          className="space-y-2 rounded-inner bg-debt/10 px-4 py-3 text-sm text-fg-muted"
         >
           <p className="font-medium text-fg">
             {implausiveis.length === 1
               ? "Há um movimento com um valor pouco plausível."
               : `Há ${implausiveis.length} movimentos com valores pouco plausíveis.`}
           </p>
-          <ul className="space-y-1 text-xs leading-snug">
+          <ul className="space-y-1">
             {implausiveis.map((m) => (
               <li key={m.tradeId}>
                 <span className="font-mono text-fg">{fmtDate(m.date)}</span>: {m.porque}
               </li>
             ))}
           </ul>
-          <p className="text-xs text-fg-faint">
-            Enquanto estiver assim, o investido, o ganho e a rentabilidade deste
-            investimento estão errados, e arrastam o património todo com eles.
-            Corrige no Editar do movimento, aqui em baixo.
+          <p>
+            Enquanto estiver assim, os números desta página e o total do património estão errados.
+            Corrige-o no menu do movimento, em Editar.
           </p>
         </div>
       ) : null}
@@ -197,55 +228,40 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
         </div>
       ) : null}
 
-      {/*
-        A caixa de registar à mão fica junto dos desdobramentos, e aparece
-        sempre num investimento com movimentos: a deteção precisa das duas
-        pernas, e há corretoras que só exportam uma.
-      */}
-      {hasTrades ? <SplitManual assetId={asset.id} /> : null}
-
-      {/* Os que já estão confirmados, e como se desfazem. */}
-      {splits.length > 0 ? (
-        <section className="card p-5">
-          <p className="eyebrow mb-2">Desdobramentos</p>
-          <ul className="space-y-1.5">
-            {splits.map((sp) => (
-              <li key={sp.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span className="text-fg-muted">
-                  <span className="font-mono text-fg">{ratioPorExtenso(sp.ratio)}</span> em{" "}
-                  {fmtDate(sp.date)}: as unidades compradas antes desta data contam
-                  multiplicadas.
-                </span>
-                <form action={apagarSplitAction}>
-                  <input type="hidden" name="id" value={sp.id} />
-                  <input type="hidden" name="assetId" value={asset.id} />
-                  <button type="submit" className="btn-ghost px-2 text-xs text-debt hover:text-debt">
-                    Desfazer
-                  </button>
-                </form>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-xs text-fg-faint">
-            O dinheiro investido não muda com isto: o que muda são as unidades e
-            o custo por unidade. Os movimentos aqui em baixo continuam a mostrar
-            o que a corretora registou.
-          </p>
-        </section>
-      ) : null}
-
       {position.oversold ? (
-        <p role="alert" className="rounded-xl border border-debt/30 bg-debt/10 px-4 py-3 text-sm text-debt">
+        <p role="alert" className="rounded-inner bg-debt/10 px-4 py-3 text-sm text-debt">
           Há vendas de mais unidades do que as que estavam registadas. Falta
           alguma compra, e enquanto faltar os números desta página não fecham.
         </p>
       ) : null}
 
-      <section className="card p-6">
-        <p className="eyebrow">Vale hoje</p>
-        <p className="mt-2 font-display text-4xl font-semibold tracking-tightest tnum">
-          <span className="dinheiro">{formatCents(ret ? ret.currentValueCents : Math.round(quantity * (asset.unitPriceCents ?? asset.unitCostCents ?? 0)))}</span>
-        </p>
+      <section className="card p-5 sm:p-6">
+        <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
+          <div>
+            <p className="eyebrow">Vale hoje</p>
+            <p className="mt-1 font-display text-4xl font-semibold tracking-tightest tnum">
+              <span className="dinheiro">{formatCents(ret ? ret.currentValueCents : Math.round(quantity * (asset.unitPriceCents ?? asset.unitCostCents ?? 0)))}</span>
+            </p>
+          </div>
+          {ganhoCents !== null ? (
+            <div>
+              <p className="eyebrow">Ganho total</p>
+              <p
+                className={`mt-1 font-display text-2xl font-semibold tracking-tight tnum ${
+                  ganhoCents >= 0 ? "text-credit" : "text-debt"
+                }`}
+              >
+                {ganhoCents >= 0 ? "+" : ""}
+                <span className="dinheiro">{formatCents(ganhoCents)}</span>
+                {ret!.simpleReturnPct !== null
+                  ? ` (${ret!.simpleReturnPct >= 0 ? "+" : ""}${Math.round(ret!.simpleReturnPct)}%)`
+                  : ""}
+              </p>
+            </div>
+          ) : ret ? (
+            <p className="text-sm text-warn">Sem cotação, não se sabe quanto ganhou.</p>
+          ) : null}
+        </div>
         {/*
           Duas frases, uma por modo, e não uma frase com pedaços a acender e a
           apagar. As unidades têm de sair no modo privacidade — com a cotação,
@@ -255,12 +271,12 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
         */}
         <p className="mt-2 text-sm text-fg-muted">
           <span className="so-aberto">
-            {quantity} unidades
+            {unidades} {quantity === 1 ? "unidade" : "unidades"}
             {custoUnCents !== null
               ? [", a um custo médio de ", <span key="c" className="preco-un">{formatCents(custoUnCents)}</span>]
               : ""}
             {asset.unitPriceCents
-              ? [", a ", <span key="p" className="preco-un">{formatCents(asset.unitPriceCents)}</span>]
+              ? [", hoje a ", <span key="p" className="preco-un">{formatCents(asset.unitPriceCents)}</span>]
               : ". Sem cotação, conta pelo que custou"}
             .
           </span>
@@ -275,110 +291,13 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
           </span>
         </p>
 
-        {/* De quando é o preço. Um valor velho que se apresenta como atual é
-            pior do que não ter valor: as contas que dependem dele ficam erradas
-            sem dar sinal. */}
-        {asset.unitPriceCents ? (
-          <p className="mt-1 text-xs text-fg-faint">
-            {quoteDate ? (
-              <>
-                Fecho de {new Date(`${quoteDate}T00:00:00Z`).toLocaleDateString("pt-PT")}
-                {/* O fecho na moeda da bolsa: é o número que se confere contra
-                    o telemóvel. A conta é em euros, a conferência não. */}
-                {quoteOriginal
-                  ? `, a ${formatForeignCents(quoteOriginal.cents, quoteOriginal.currency)}`
-                  : ""}
-                {quoteDate < today ? ", atualizado sozinho quando há bolsa" : ""}.
-              </>
-            ) : (
-              "Preço escrito à mão. Indica o símbolo da bolsa para passar a atualizar-se sozinho."
-            )}
-          </p>
-        ) : null}
-
-        <div className="mt-4 flex flex-wrap items-end gap-3">
-          {/* À mão continua a valer: nem tudo tem símbolo, e nem toda a gente
-              quer depender de uma fonte externa para ver a sua carteira. */}
-          <form action={updateAssetPriceAction} className="flex min-w-0 max-w-full flex-wrap items-end gap-2">
-            <input type="hidden" name="id" value={asset.id} />
-            <div className="min-w-0 max-w-full">
-              <label className="label" htmlFor="preco">Preço atual por unidade</label>
-              <input
-                key={`p:${asset.id}:${asset.unitPriceCents ?? ""}`}
-                id="preco"
-                name="unitPrice"
-                inputMode="decimal"
-                defaultValue={
-                  asset.unitPriceCents === null || asset.unitPriceCents === undefined
-                    ? ""
-                    : (asset.unitPriceCents / 100).toFixed(2).replace(".", ",")
-                }
-                placeholder="125,00"
-                className="input w-36 max-w-full"
-              />
-            </div>
-            <button type="submit" className="btn-ghost h-11 px-3 text-xs">Gravar</button>
-          </form>
-
-          {/* O campo do símbolo vive AQUI, e não só no formulário completo
-              noutra página. Quem está a olhar para "sem cotação" está no sítio
-              onde o quer resolver, e mandá-lo a outro ecrã era dar uma
-              instrução em vez de uma caixa de texto. */}
-          <form action={updateAssetSymbolAction} className="flex min-w-0 max-w-full flex-wrap items-end gap-2">
-            <input type="hidden" name="id" value={asset.id} />
-            <div className="min-w-0 max-w-full">
-              <label className="label" htmlFor="simbolo">Símbolo da bolsa</label>
-              <input
-                key={`s:${asset.id}:${asset.symbol ?? ""}`}
-                id="simbolo"
-                name="symbol"
-                defaultValue={asset.symbol ?? ""}
-                placeholder="edp.pt"
-                autoCapitalize="none"
-                spellCheck={false}
-                className="input w-40 max-w-full font-mono"
-              />
-            </div>
-            <button type="submit" className="btn-ghost h-11 px-3 text-xs">
-              Gravar e buscar preço
-            </button>
-          </form>
-
-          {asset.symbol ? (
-            <form action={fetchAssetQuoteAction}>
-              <input type="hidden" name="id" value={asset.id} />
-              <input type="hidden" name="symbol" value={asset.symbol} />
-              <button type="submit" className="btn-ghost h-11 px-3 text-xs">
-                Buscar cotação ({asset.symbol})
-              </button>
-            </form>
-          ) : null}
-        </div>
-
-        <p className="mt-2 text-xs text-fg-faint">
-          O sufixo diz a praça: <span className="font-mono text-fg-muted">.pt</span> Lisboa,{" "}
-          <span className="font-mono text-fg-muted">.us</span> Estados Unidos,{" "}
-          <span className="font-mono text-fg-muted">.de</span> Xetra,{" "}
-          <span className="font-mono text-fg-muted">.uk</span> Londres,{" "}
-          <span className="font-mono text-fg-muted">.fr</span> Paris,{" "}
-          <span className="font-mono text-fg-muted">.nl</span> Amesterdão. Sem
-          sufixo, tenta-se primeiro os Estados Unidos.
-        </p>
-
-        {!asset.symbol ? (
-          <div className="mt-3 space-y-2">
-            <p className="text-xs text-fg-faint">
-              Sem símbolo de bolsa, o preço é sempre escrito à mão, e não há
-              cotação, nem ganho, nem rentabilidade.
-            </p>
-            {tickerSuggestAvailable() ? <SuggestSymbolButton assetId={asset.id} /> : null}
-          </div>
-        ) : null}
       </section>
 
-      {ret ? (
-        <section className="card p-6">
-          <p className="eyebrow mb-4">O que rendeu</p>
+      <div className="duas-colunas">
+        <div className="space-y-5">
+          {ret ? (
+            <section className="card p-5 sm:p-6">
+              <h2 className="mb-4 font-display text-lg font-semibold tracking-tight">O que rendeu</h2>
 
           {/*
             Um desdobramento registado pela corretora como venda + compra no
@@ -391,7 +310,7 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
           {twr?.problem?.includes("split") ? (
             <p
               role="alert"
-              className="mb-4 rounded-xl border border-debt/30 bg-debt/10 px-4 py-3 text-xs leading-snug text-fg-muted"
+              className="mb-5 rounded-inner bg-debt/10 px-4 py-3 text-sm text-fg-muted"
             >
               {twr.problem} Enquanto isso não estiver tratado, o{" "}
               <span className="text-fg">investido</span> e o{" "}
@@ -402,45 +321,21 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
           ) : null}
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
-              <p className="text-xs text-fg-muted">Investido</p>
-              <p className="mt-0.5 font-mono text-lg tnum text-fg">
+              <p className="eyebrow">Investido</p>
+              <p className="mt-0.5 font-display text-2xl font-semibold tracking-tight tnum text-fg">
                 <span className="dinheiro">{formatCents(position.investedCents)}</span>
               </p>
             </div>
             <div>
-              <p className="text-xs text-fg-muted">Ganho total</p>
+              <p className="eyebrow">O teu dinheiro rendeu</p>
               <p
-                className={`mt-0.5 font-mono text-lg tnum ${
-                  (ret.totalGainCents ?? 0) >= 0 ? "text-credit" : "text-debt"
-                }`}
-              >
-                {ret.totalGainCents === null ? (
-                  <span className="text-fg-faint">sem cotação</span>
-                ) : (
-                  <>
-                    {ret.totalGainCents >= 0 ? "+" : ""}
-                    <span className="dinheiro">{formatCents(ret.totalGainCents)}</span>
-                    {ret.simpleReturnPct !== null
-                      ? ` (${ret.simpleReturnPct >= 0 ? "+" : ""}${Math.round(ret.simpleReturnPct)}%)`
-                      : ""}
-                  </>
-                )}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-fg-muted">Taxa anual do teu dinheiro (TIR)</p>
-              <p
-                className={`mt-0.5 font-mono text-lg tnum ${
+                className={`mt-0.5 font-display text-2xl font-semibold tracking-tight tnum ${
                   ret.annualPct === null ? "text-fg-faint" : ret.annualPct >= 0 ? "text-credit" : "text-debt"
                 }`}
               >
                 {ret.annualPct === null
                   ? "por calcular"
-                  : `${ret.annualPct >= 0 ? "+" : ""}${ret.annualPct.toFixed(1).replace(".", ",")}% ao ano`}
-              </p>
-              <p className="mt-0.5 text-[0.6875rem] leading-snug text-fg-faint">
-                Conta com <strong className="font-normal text-fg-muted">quando</strong> meteste o
-                dinheiro. Reforçar antes de uma subida melhora-a.
+                  : `${pctComSinal(ret.annualPct)} ao ano`}
               </p>
             </div>
 
@@ -451,9 +346,9 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
               que o timing dos reforços valeu.
             */}
             <div>
-              <p className="text-xs text-fg-muted">Desempenho do investimento (TWR)</p>
+              <p className="eyebrow">O investimento rendeu</p>
               <p
-                className={`mt-0.5 font-mono text-lg tnum ${
+                className={`mt-0.5 font-display text-2xl font-semibold tracking-tight tnum ${
                   !twr || twr.annualPct === null
                     ? "text-fg-faint"
                     : twr.annualPct >= 0
@@ -463,20 +358,20 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
               >
                 {!twr || twr.annualPct === null
                   ? "por calcular"
-                  : `${twr.annualPct >= 0 ? "+" : ""}${twr.annualPct.toFixed(1).replace(".", ",")}% ao ano`}
+                  : `${pctComSinal(twr.annualPct)} ao ano`}
               </p>
-              <p className="mt-0.5 text-[0.6875rem] leading-snug text-fg-faint">
+              <p className="mt-0.5 text-[0.8125rem] leading-snug text-fg-muted">
                 {twr?.problem
                   ? twr.problem
                   : twr && twr.totalPct !== null
-                    ? `${twr.totalPct >= 0 ? "+" : ""}${twr.totalPct.toFixed(1).replace(".", ",")}% desde ${fmtDate(twr.since!)}, sem contar com o timing dos reforços.`
-                    : "Ignora quando meteste o dinheiro: mede só o que o ativo fez."}
+                    ? `${pctComSinal(twr.totalPct)} desde ${fmtDate(twr.since!)}.`
+                    : null}
               </p>
             </div>
             {position.dividendsCents > 0 || position.realizedGainCents !== 0 ? (
               <div>
-                <p className="text-xs text-fg-muted">Já realizado</p>
-                <p className="mt-0.5 font-mono text-lg tnum text-fg">
+                <p className="eyebrow">Já realizado</p>
+                <p className="mt-0.5 font-display text-2xl font-semibold tracking-tight tnum text-fg">
                   <span className="dinheiro">{formatCents(position.realizedGainCents)}</span>
                   {position.dividendsCents > 0
                     ? [" (", <span key="d" className="dinheiro">{formatCents(position.dividendsCents)}</span>, " de dividendos)"]
@@ -485,38 +380,42 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
               </div>
             ) : null}
           </div>
-          <p className="mt-4 text-xs text-fg-faint">
-            A TIR conta com <strong className="font-medium text-fg-muted">quando</strong> é que
-            cada euro entrou. Um reforço feito no mês passado não teve tempo de
-            render um ano, e a percentagem simples trata-o como se tivesse.
-          </p>
-        </section>
-      ) : null}
-
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="eyebrow">Movimentos</h2>
-          {asset.unitPriceCents ? (
-            <p className="text-[0.6875rem] leading-snug text-fg-faint">
-              O número por baixo de cada linha é o que essa entrada valeu a pena
-              até hoje, ao preço de agora. Não é mais-valia realizada nem serve
-              para o IRS: a posição aqui é a custo médio, e em Portugal a regra
-              fiscal é FIFO.
-            </p>
+              <ComoSeCalcula className="mt-3">
+                <p>
+                  O teu dinheiro (TIR) conta com <strong className="font-medium text-fg">quando</strong> entrou
+                  cada euro: um reforço do mês passado ainda não teve tempo de render um ano, e reforçar antes
+                  de uma subida melhora-a.
+                </p>
+                <p>
+                  O investimento (TWR) ignora quando puseste o dinheiro e mede só o que ele fez. A diferença
+                  entre as duas é o que a escolha das datas valeu.
+                </p>
+              </ComoSeCalcula>
+            </section>
           ) : null}
-        </div>
+
+          <section className="card overflow-hidden">
+            <div className="px-5 pb-2 pt-4">
+              <h2 className="font-display text-lg font-semibold tracking-tight">Movimentos</h2>
+              {asset.unitPriceCents && trades.length > 0 ? (
+                <ComoSeCalcula titulo="O que é o número por baixo de cada valor">
+                  <p>
+                    É o que essa entrada valeu a pena até hoje, ao preço de agora. Não é mais-valia realizada
+                    nem serve para o IRS: a posição aqui é a custo médio, e em Portugal a regra fiscal é FIFO.
+                  </p>
+                </ComoSeCalcula>
+              ) : null}
+            </div>
         {trades.length === 0 ? (
-          <div className="card p-8 text-center">
-            <p className="text-sm text-fg-muted">
-              Ainda não há movimentos. A posição é a que escreveste à mão.
-            </p>
-            <p className="mx-auto mt-2 max-w-md text-xs text-fg-faint">
-              Assim que registares o primeiro, a quantidade e o custo passam a
-              sair daqui, e fica a saber-se o que o dinheiro rendeu ao ano.
+          <div className="border-t border-hair2 px-5 py-6">
+            <p className="text-sm text-fg">Ainda não há movimentos.</p>
+            <p className="mt-1 max-w-[60ch] text-sm text-fg-muted">
+              A posição é a que escreveste à mão. Assim que registares o primeiro, a quantidade e o custo
+              passam a sair daqui, e fica a saber-se o que o dinheiro rendeu ao ano.
             </p>
           </div>
         ) : (
-          <ul className="card divide-y divide-hair2 p-0">
+          <ul className="divide-y divide-hair2 border-t border-hair2">
             {[...registados]
               .sort((a, b) => (a.date < b.date ? 1 : -1))
               .map((t) => (
@@ -543,8 +442,124 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
               ))}
           </ul>
         )}
-      </section>
+          </section>
+        </div>
 
+        <div className="space-y-5">
+          <section className="card p-5">
+            <h2 className="font-display text-lg font-semibold tracking-tight">Cotação</h2>
+            {asset.unitPriceCents ? (
+              <p className="mt-2 font-mono text-xl tnum text-fg">
+                <span className="preco-un">{formatCents(asset.unitPriceCents)}</span>
+              </p>
+            ) : (
+              <p className="mt-2 text-sm text-warn">Sem preço atual. Conta pelo que custou.</p>
+            )}
+        {/* De quando é o preço. Um valor velho que se apresenta como atual é
+            pior do que não ter valor: as contas que dependem dele ficam erradas
+            sem dar sinal. */}
+        {asset.unitPriceCents ? (
+          <p className="mt-1 text-sm text-fg-muted">
+            {quoteDate ? (
+              <>
+                Fecho de {new Date(`${quoteDate}T00:00:00Z`).toLocaleDateString("pt-PT")}
+                {/* O fecho na moeda da bolsa: é o número que se confere contra
+                    o telemóvel. A conta é em euros, a conferência não. */}
+                {quoteOriginal
+                  ? `, a ${formatForeignCents(quoteOriginal.cents, quoteOriginal.currency)}`
+                  : ""}
+                {quoteDate < today ? "" : ""}.
+              </>
+            ) : (
+              "Preço escrito à mão. Indica o símbolo da bolsa para passar a atualizar-se sozinho."
+            )}
+          </p>
+        ) : null}
+
+            {!asset.symbol ? (
+              <div className="mt-3 space-y-3">
+                <p className="text-sm text-fg-muted">
+                  Sem símbolo de bolsa, o preço é sempre escrito à mão e não se atualiza.
+                </p>
+                {sugestao ? <SuggestSymbolButton assetId={asset.id} /> : null}
+              </div>
+            ) : (
+              <form action={fetchAssetQuoteAction} className="mt-3">
+                <input type="hidden" name="id" value={asset.id} />
+                <input type="hidden" name="symbol" value={asset.symbol} />
+                <BuscarCotacao />
+              </form>
+            )}
+
+            {/* Aberto só quando há alguma coisa por preencher. */}
+            <details className="group/mudar mt-2" open={!asset.symbol && !sugestao}>
+              <summary className="inline-flex min-h-[2.5rem] cursor-pointer list-none items-center gap-1 text-sm text-fg-muted hover:text-fg">
+                <Icone nome="seta" tamanho={14} className="shrink-0 group-open/mudar:rotate-90" />
+                Mudar o símbolo ou o preço
+              </summary>
+              <div className="space-y-4 pt-2">
+          {/* O campo do símbolo vive AQUI, e não só no formulário completo
+              noutra página. Quem está a olhar para "sem cotação" está no sítio
+              onde o quer resolver, e mandá-lo a outro ecrã era dar uma
+              instrução em vez de uma caixa de texto. */}
+          <form action={updateAssetSymbolAction} className="flex min-w-0 max-w-full flex-wrap items-end gap-2">
+            <input type="hidden" name="id" value={asset.id} />
+            <div className="min-w-0 max-w-full">
+              <label className="label" htmlFor="simbolo">Símbolo da bolsa</label>
+              <input
+                key={`s:${asset.id}:${asset.symbol ?? ""}`}
+                id="simbolo"
+                name="symbol"
+                defaultValue={asset.symbol ?? ""}
+                placeholder="edp.pt"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="input w-40 max-w-full font-mono"
+              />
+            </div>
+            <button type="submit" className="btn-secondary">
+              Gravar e buscar preço
+            </button>
+          </form>
+
+        <p className="text-[0.8125rem] leading-relaxed text-fg-muted">
+          O sufixo diz a praça: <span className="font-mono text-fg-muted">.pt</span> Lisboa,{" "}
+          <span className="font-mono text-fg-muted">.us</span> Estados Unidos,{" "}
+          <span className="font-mono text-fg-muted">.de</span> Xetra,{" "}
+          <span className="font-mono text-fg-muted">.uk</span> Londres,{" "}
+          <span className="font-mono text-fg-muted">.fr</span> Paris,{" "}
+          <span className="font-mono text-fg-muted">.nl</span> Amesterdão. Sem
+          sufixo, tenta-se primeiro os Estados Unidos.
+        </p>
+
+          {/* À mão continua a valer: nem tudo tem símbolo, e nem toda a gente
+              quer depender de uma fonte externa para ver a sua carteira. */}
+          <form action={updateAssetPriceAction} className="flex min-w-0 max-w-full flex-wrap items-end gap-2">
+            <input type="hidden" name="id" value={asset.id} />
+            <div className="min-w-0 max-w-full">
+              <label className="label" htmlFor="preco">Preço atual por unidade</label>
+              <input
+                key={`p:${asset.id}:${asset.unitPriceCents ?? ""}`}
+                id="preco"
+                name="unitPrice"
+                inputMode="decimal"
+                defaultValue={
+                  asset.unitPriceCents === null || asset.unitPriceCents === undefined
+                    ? ""
+                    : (asset.unitPriceCents / 100).toFixed(2).replace(".", ",")
+                }
+                placeholder="125,00"
+                className="input w-36 max-w-full"
+              />
+            </div>
+            <button type="submit" className="btn-secondary">Gravar</button>
+          </form>
+
+              </div>
+            </details>
+          </section>
+
+          <section className="card p-5">
       <AssetAttachments
         assetId={asset.id}
         anexos={
@@ -558,18 +573,44 @@ export default async function AtivoPage({ params }: { params: { id: string } }) 
               }))
         }
       />
+          </section>
 
-      <TradeForm assetId={asset.id} assetName={asset.name} />
+          {/* Os que já estão confirmados, e como se desfazem. */}
+          {splits.length > 0 ? (
+            <section className="card p-5">
+              <h2 className="font-display text-lg font-semibold tracking-tight">Desdobramentos</h2>
+              <ul className="mt-2 divide-y divide-hair2">
+                {splits.map((sp) => (
+                  <li key={sp.id} className="flex items-center justify-between gap-2 py-1 text-sm">
+                    <span className="text-fg-muted">
+                      <span className="font-mono text-fg">{ratioPorExtenso(sp.ratio)}</span> em {fmtDate(sp.date)}
+                    </span>
+                    <DesfazerSplit
+                      id={sp.id}
+                      assetId={asset.id}
+                      descricao={`${ratioPorExtenso(sp.ratio)} de ${fmtDate(sp.date)}`}
+                    />
+                  </li>
+                ))}
+              </ul>
+              <ComoSeCalcula titulo="O que isto muda">
+                <p>
+                  As unidades compradas antes desta data contam multiplicadas, e o custo de cada uma desce na
+                  mesma medida. O dinheiro investido não muda. Os movimentos continuam a mostrar o que a
+                  corretora registou.
+                </p>
+              </ComoSeCalcula>
+            </section>
+          ) : null}
 
-      {/* No fim e fechado: o que destrói não se põe ao lado do que se usa
-          todos os dias. É também o único sítio onde um investimento se pode
-          apagar — o cartão da carteira não tem "Remover". */}
-      <RemoverInvestimento
-        id={asset.id}
-        nome={asset.name}
-        movimentos={registados.length}
-        documentos={anexos?.length ?? 0}
-      />
+          {/*
+            A caixa de registar à mão fica junto dos desdobramentos, e aparece
+            sempre num investimento com movimentos: a deteção precisa das duas
+            pernas, e há corretoras que só exportam uma.
+          */}
+          {hasTrades ? <SplitManual assetId={asset.id} /> : null}
+        </div>
+      </div>
     </div>
   );
 }

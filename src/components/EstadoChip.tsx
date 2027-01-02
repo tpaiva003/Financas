@@ -14,7 +14,7 @@ import { TICKET_STATUS_LABELS, type TicketStatus } from "@/lib/domain";
 export function EstadoChip({ status }: { status: TicketStatus }) {
   const cor =
     status === "resolvido"
-      ? "border-credit/40 text-credit"
+      ? "border-marca-tinta/40 text-marca-tinta"
       : status === "a-aguardar"
         ? "border-warn/50 text-warn"
         : status === "fechado"

@@ -75,3 +75,15 @@ describe("a tua parte", () => {
     }
   });
 });
+
+describe("sem categoria", () => {
+  it("não se junta à categoria Outros, nem tem dois nomes na mesma página", async () => {
+    const membros = [pessoa("ana"), pessoa("bruno")];
+    await gasta("casa-outros", "2026-07-10", 5_000, "ana");
+    const outros = [{ id: "outros", name: "Outros", color: "#64748b", icon: "📦" }];
+    const r = await getSpaceReport("casa-outros", "ana", membros, outros, "tudo");
+    expect(r.byCategory.map((c) => c.label)).toEqual(["Sem categoria"]);
+    expect(r.categoryAverages.rows.map((c) => c.label)).toEqual(["Sem categoria"]);
+    expect(r.comparison?.categories.map((c) => c.label)).toEqual(["Sem categoria"]);
+  });
+});

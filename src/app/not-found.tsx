@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PaginaSimples } from "@/components/PaginaSimples";
 
 export const metadata = { title: "Página não encontrada · Rachar" };
 
@@ -10,19 +11,14 @@ export const metadata = { title: "Página não encontrada · Rachar" };
  */
 export default function NaoEncontrado() {
   return (
-    <main className="mx-auto flex min-h-[60vh] max-w-lg flex-col justify-center px-5 py-16">
-      <h1 className="text-2xl font-semibold tracking-tight">Esta página não existe</h1>
-      <p className="mt-3 text-sm text-fg-muted">
-        Ou o endereço está trocado, ou aquilo que procuras foi apagado.
-      </p>
-      <div className="mt-6 flex flex-wrap gap-3">
-        <Link href="/dashboard" className="btn-primary">
-          Ir para o início
-        </Link>
-        <Link href="/despesas" className="btn-secondary">
-          Ver despesas
-        </Link>
+    <PaginaSimples
+      titulo="Esta página não existe"
+      frase="O endereço pode estar trocado, ou o que procuras foi apagado entretanto."
+    >
+      <div className="flex flex-wrap gap-3">
+        <Link href="/dashboard" className="btn-primary">Ir para o Saldo</Link>
+        <Link href="/despesas" className="btn-secondary">Ver despesas</Link>
       </div>
-    </main>
+    </PaginaSimples>
   );
 }

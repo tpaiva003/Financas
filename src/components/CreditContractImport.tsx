@@ -38,7 +38,7 @@ const vazio: ContractExtractState = {};
 function Ler() {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn-secondary text-xs" disabled={pending}>
+    <button type="submit" className="btn-secondary" disabled={pending}>
       {pending ? "A ler o contrato…" : "Ler contrato"}
     </button>
   );
@@ -54,7 +54,7 @@ function Periodo({
       ? `${String(p.ratePct ?? "").replace(".", ",")}%`
       : `${p.indexante ? INDEXANTES[p.indexante] : "indexante por dizer"} + ${String(p.spreadPct ?? "").replace(".", ",")}%`;
   return (
-    <li className="text-[0.6875rem] leading-snug text-fg-faint">
+    <li className="text-xs leading-snug text-fg-muted">
       <span className="text-fg-muted">{p.startsOn}</span> · {PERIODO_TIPO_LABELS[p.kind]}, {taxa}
     </li>
   );
@@ -65,12 +65,12 @@ export function CreditContractImport({ onUse }: { onUse: (r: ContratoRevisto) =>
   const r = state.revisto ?? null;
 
   return (
-    <details className="card mb-4 p-4">
+    <details className="painel mb-4">
       <summary className="cursor-pointer text-sm font-medium text-fg">
         Preencher a partir do contrato
       </summary>
 
-      <p className="mt-2 text-xs text-fg-faint">
+      <p className="mt-2 text-[0.8125rem] text-fg-muted">
         O PDF do contrato de crédito, para não escrever à mão o montante, o prazo
         e os períodos de taxa. O ficheiro é lido e deitado fora, não fica
         guardado. Nada é gravado: os campos ficam preenchidos e por confirmar.
@@ -83,18 +83,18 @@ export function CreditContractImport({ onUse }: { onUse: (r: ContratoRevisto) =>
           seNaoCouber="Separa do PDF só as páginas com as condições do empréstimo. Se for digitalizado, não tem texto para ler."
           accept=".pdf,.txt"
           required
-          className="input text-xs file:mr-2 file:rounded-full file:border-0 file:bg-panel2 file:px-3 file:py-1 file:text-xs file:text-fg-muted"
+          className="input file:mr-2 file:rounded-full file:border-0 file:bg-panel2 file:px-3 file:py-1 file:text-xs file:text-fg-muted"
         />
         <Ler />
       </form>
 
       {state.error ? (
-        <p role="alert" className="mt-3 text-xs text-debt">{state.error}</p>
+        <p role="alert" className="mt-3 text-[0.8125rem] text-debt">{state.error}</p>
       ) : null}
 
       {r ? (
         <div className="painel mt-4 space-y-3">
-          {state.notas ? <p className="text-xs text-fg-muted">{state.notas}</p> : null}
+          {state.notas ? <p className="text-[0.8125rem] text-fg-muted">{state.notas}</p> : null}
 
           {/* Primeiro o que está mal, depois o que foi lido. Ao contrário,
               quem confirma vê os números bonitos e carrega no botão. */}
@@ -103,7 +103,7 @@ export function CreditContractImport({ onUse }: { onUse: (r: ContratoRevisto) =>
               {r.avisos.map((a) => (
                 <li
                   key={a}
-                  className="rounded-lg border border-debt/30 bg-debt/10 px-3 py-2 text-[0.6875rem] leading-snug text-fg-muted"
+                  className="rounded-inner bg-debt/10 px-3 py-2 text-xs leading-snug text-fg-muted"
                 >
                   {a}
                 </li>
@@ -113,7 +113,7 @@ export function CreditContractImport({ onUse }: { onUse: (r: ContratoRevisto) =>
 
           {r.confirmacao ? (
             <p
-              className={`rounded-lg px-3 py-2 text-[0.6875rem] leading-snug ${
+              className={`rounded-lg px-3 py-2 text-xs leading-snug ${
                 r.confirmacao.bate
                   ? "border border-credit/30 bg-credit/10 text-fg-muted"
                   : "border border-debt/30 bg-debt/10 text-fg-muted"
@@ -128,21 +128,21 @@ export function CreditContractImport({ onUse }: { onUse: (r: ContratoRevisto) =>
 
           <dl className="grid gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2">
             <div>
-              <dt className="text-fg-faint">Montante emprestado</dt>
+              <dt className="text-fg-muted">Montante emprestado</dt>
               <dd className="text-fg">
                 {r.capitalCents === null ? "por apurar" : <span className="dinheiro">{formatCents(r.capitalCents)}</span>}
               </dd>
             </div>
             <div>
-              <dt className="text-fg-faint">Início</dt>
+              <dt className="text-fg-muted">Início</dt>
               <dd className="text-fg">{r.startDate ?? "por apurar"}</dd>
             </div>
             <div>
-              <dt className="text-fg-faint">Último pagamento</dt>
+              <dt className="text-fg-muted">Último pagamento</dt>
               <dd className="text-fg">{r.maturityDate ?? "por apurar"}</dd>
             </div>
             <div>
-              <dt className="text-fg-faint">Prestação no contrato</dt>
+              <dt className="text-fg-muted">Prestação no contrato</dt>
               <dd className="text-fg">
                 {r.statedPaymentCents === null ? "não vinha" : <span className="dinheiro">{formatCents(r.statedPaymentCents)}</span>}
               </dd>
@@ -163,7 +163,7 @@ export function CreditContractImport({ onUse }: { onUse: (r: ContratoRevisto) =>
           {/* O montante do contrato é o que foi emprestado, não o que falta
               pagar. Num crédito com anos, a diferença são dezenas de milhares
               de euros — e é o erro mais fácil de deixar passar aqui. */}
-          <p className="text-[0.6875rem] leading-snug text-fg-faint">
+          <p className="text-[0.8125rem] leading-snug text-fg-muted">
             O montante vai para o campo do que falta pagar, que é o que a app usa.
             Se o crédito já tem anos, corrige-o para o capital em dívida de hoje.
           </p>
@@ -172,7 +172,7 @@ export function CreditContractImport({ onUse }: { onUse: (r: ContratoRevisto) =>
             type="button"
             onClick={() => onUse(r)}
             disabled={!r.usable}
-            className="btn-primary text-xs disabled:opacity-40"
+            className="btn-primary disabled:opacity-40"
           >
             {r.usable ? "Preencher o formulário" : "Faltam dados para preencher"}
           </button>

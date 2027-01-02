@@ -40,7 +40,7 @@ export interface BemSemMovimento {
 function Criar({ quantos }: { quantos: number }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn-primary text-xs" disabled={pending}>
+    <button type="submit" className="btn-primary" disabled={pending}>
       {pending ? "A registar…" : quantos === 1 ? "Registar a compra" : "Registar as compras"}
     </button>
   );
@@ -88,7 +88,7 @@ export function MovimentosEmFalta({
     return (
       <Modal titulo="Feito" aoFechar={fechar}>
         <p className="mt-3 text-sm text-fg-muted">{state.message}</p>
-        <button type="button" onClick={fechar} className="btn-primary mt-4 text-xs">
+        <button type="button" onClick={fechar} className="btn-primary mt-4">
           Fechar
         </button>
       </Modal>
@@ -108,20 +108,19 @@ export function MovimentosEmFalta({
     >
       <p className="mt-3 text-sm leading-snug text-fg-muted">
         {bens.length === 1 ? "Este investimento tem" : "Estes investimentos têm"} a
-        posição escrita à mão e nenhum movimento. O património está certo, mas
-        sem uma compra com data não há rentabilidade ao ano nem comparação com o
-        índice: falta saber <span className="text-fg">quando</span> é que o
-        dinheiro entrou.
+        posição escrita à mão, sem a data da compra. O património está certo, mas
+        sem saber <span className="text-fg">quando</span> o dinheiro entrou não há
+        rentabilidade ao ano nem comparação com o índice.
       </p>
 
       <form action={criar} className="mt-4 space-y-3">
         {bens.map((b) => (
-          <div key={b.id} className="rounded-xl border border-hair2 p-3">
-            <p className="truncate text-sm font-medium text-fg">{b.nome}</p>
-            <p className="mt-0.5 font-mono text-[0.6875rem] text-fg-faint">
+          <div key={b.id} className="rounded-inner border border-hair2 p-3">
+            <p className="break-words text-sm font-medium text-fg">{b.nome}</p>
+            <p className="mt-0.5 text-[0.8125rem] text-fg-muted">
               <span className="so-aberto">{b.quantity} un. a </span>
               <span className="so-privado">comprado a </span>
-              <span className="preco-un">{formatCents(b.unitCostCents)}</span>
+              <span className="preco-un font-mono">{formatCents(b.unitCostCents)}</span>
             </p>
             <label className="label mt-2" htmlFor={`data-${b.id}`}>
               Data da compra
@@ -132,23 +131,23 @@ export function MovimentosEmFalta({
               type="date"
               max={hoje}
               defaultValue={b.purchasedAt ?? ""}
-              className="input"
+              className="input min-h-[2.75rem]"
             />
           </div>
         ))}
 
-        <p className="text-[0.6875rem] leading-snug text-fg-faint">
-          Sem data, fica como está: mais vale um investimento sem histórico do
-          que um histórico com a data errada, que faz a rentabilidade mentir.
+        <p className="text-[0.8125rem] leading-snug text-fg-muted">
+          Não sabes a data? Deixa em branco e fica como está. Uma data inventada
+          dava uma rentabilidade errada.
         </p>
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <Criar quantos={bens.length} />
-          <button type="button" onClick={fechar} className="btn-ghost px-2 text-xs">
+          <button type="button" onClick={fechar} className="btn-ghost">
             Agora não
           </button>
           {state.error ? (
-            <span role="alert" className="text-[0.6875rem] text-debt">
+            <span role="alert" className="basis-full text-sm text-debt">
               {state.error}
             </span>
           ) : null}

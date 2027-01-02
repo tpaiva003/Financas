@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSpaceContext } from "@/lib/space";
 import { getRepository } from "@/lib/data";
-import type { Income } from "@/lib/data";
 import {
   hojeEmPortugal,
   buildSavingsRate,
@@ -10,8 +9,15 @@ import {
   isPassive,
   type IncomeKind,
 } from "@/lib/domain";
-import { IncomeForm } from "@/components/IncomeForm";
-import { deleteIncomeAction } from "@/app/(app)/actions/rendimentos";
+import { mediaMensalDeRendimento, rendimentosPorMes } from "@/lib/domain/rendimentos-por-mes";
+import { diaPorExtenso, nomeDoMes } from "@/lib/datas-por-extenso";
+import { quantos } from "@/lib/texto";
+import { AvisoAqui, ComAvisos } from "@/components/AvisoGravado";
+import { ListaRendimentos } from "@/components/ListaRendimentos";
+import { NovoRendimento } from "@/components/NovoRendimento";
+import { Cabecalho } from "@/components/ui/Cabecalho";
+import { ComoSeCalcula } from "@/components/ui/ComoSeCalcula";
+import { Vazio } from "@/components/ui/Vazio";
 
 export const metadata = { title: "Rendimentos · Rachar" };
 export const dynamic = "force-dynamic";
@@ -27,189 +33,195 @@ export default async function RendimentosPage() {
   if (ctx.viewerRole === "submitter") redirect("/despesas");
 
   const repo = getRepository();
-  // Juntas: nenhuma precisa da outra, e eram duas latências somadas.
-  const [income, expenses] = (await Promise.all([
-    repo.listIncome(ctx.space.id).catch(() => []),
-    repo.listExpenses({ spaceId: ctx.space.id, viewerId: ctx.viewerMemberId }).catch(() => []),
-  ])) as [Income[], Awaited<ReturnType<typeof repo.listExpenses>>];
+  // Juntas: nenhuma precisa da outra, e eram duas latências somadas. Uma que
+  // falhe fica null e não lista vazia: sem despesas lidas, a taxa de poupança
+  // dava 100% com ar de resposta.
+  const [income, expenses] = await Promise.all([
+    repo.listIncome(ctx.space.id).catch(() => null),
+    repo.listExpenses({ spaceId: ctx.space.id, viewerId: ctx.viewerMemberId }).catch(() => null),
+  ]);
 
   const hoje = hojeEmPortugal();
   const month = hoje.slice(0, 7);
-  const monthExpenses = expenses
+  const monthExpenses = (expenses ?? [])
     .filter((e) => e.status === "confirmed" && !e.deletedAt && e.transactionDate.slice(0, 7) === month)
     .reduce((s, e) => s + e.amountCents, 0);
 
-  const rate = buildSavingsRate(income, monthExpenses, month);
-  const monthLabel = new Date(`${month}-01T00:00:00Z`).toLocaleDateString("pt-PT", {
-    month: "long",
-    year: "numeric",
-  });
+  const rate = buildSavingsRate(income ?? [], monthExpenses, month);
+  const media = mediaMensalDeRendimento(income ?? [], month);
+  const esteMes = nomeDoMes(month).split(" ")[0];
+
+  const porMes = rendimentosPorMes(income ?? []);
+  // No princípio do mês ainda não entrou nada: mostra-se o último que teve.
+  const mesDaOrigem = rate.byKind.length > 0 ? month : porMes.find((m) => m.mes < month)?.mes;
+  const origem = mesDaOrigem ? buildSavingsRate(income ?? [], 0, mesDaOrigem).byKind : [];
+  const maiorTipo = Math.max(...origem.map((x) => x.amountCents), 1);
+
+  const meses = porMes.map((m) => ({
+    mes: m.mes,
+    nome: nomeDoMes(m.mes),
+    totalCents: m.totalCents,
+    itens: m.itens.map((i) => ({
+      id: i.id,
+      kind: i.kind,
+      description: i.description,
+      amountCents: i.amountCents,
+      date: i.date,
+      recurring: i.recurring,
+      notes: i.notes ?? null,
+      tipo: INCOME_KIND_LABELS[i.kind as IncomeKind] ?? i.kind,
+      dia: diaPorExtenso(i.date, hoje),
+      diaDoMes: Number(i.date.slice(8, 10)),
+    })),
+  }));
 
   return (
-    <div className="space-y-8">
-      <div>
-        <p className="eyebrow">{ctx.space.name}</p>
-        <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">Rendimentos</h1>
-        <p className="mt-1 text-sm text-fg-muted">
-          O que entra: ordenado, trabalhos paralelos, juros, dividendos, rendas.
-          É isto que torna a taxa de poupança um número real e não um palpite.
-        </p>
-      </div>
+    <ComAvisos>
+      <div className="space-y-6">
+        <Cabecalho
+          titulo="Rendimentos"
+          frase="O dinheiro que entra: ordenado, extras, juros, dividendos e rendas."
+          acoes={<NovoRendimento hoje={hoje} />}
+        />
+        <AvisoAqui lugar="topo" />
 
-      <section className="card p-6">
-        <p className="eyebrow">Taxa de poupança · {monthLabel}</p>
-        {rate.ratePct === null ? (
-          <>
-            <p className="mt-2 font-display text-4xl font-semibold tracking-tight text-fg-faint">
-              {/* Símbolo de campo vazio, não pontuação. */}
-              &mdash;
-            </p>
-            <p className="mt-1 text-sm text-fg-muted">
-              Regista o que recebeste este mês para saber quanto ficou.
-            </p>
-          </>
-        ) : (
-          <>
-            <p
-              className={`mt-2 font-display text-5xl font-semibold tracking-tightest tnum ${
-                rate.ratePct < 0 ? "text-debt" : "text-credit"
-              }`}
-            >
-              {Math.round(rate.ratePct)}%
-            </p>
-            <p className="mt-2 text-sm text-fg-muted">
-              Entraram <span className="text-fg"><span className="dinheiro">{formatCents(rate.incomeCents)}</span></span>, saíram{" "}
-              <span className="text-fg"><span className="dinheiro">{formatCents(rate.expensesCents)}</span></span>, ficaram{" "}
-              <span className={rate.savedCents < 0 ? "text-debt" : "text-credit"}>
-                <span className="dinheiro">{formatCents(rate.savedCents)}</span>
-              </span>
-              .
-            </p>
-            {rate.savedCents < 0 ? (
-              <p className="mt-1 text-sm text-debt">
-                Gastaste mais do que recebeste este mês.
-              </p>
-            ) : null}
-          </>
-        )}
-
-        {rate.passiveIncomeCents > 0 ? (
-          <div className="mt-4 border-t border-hair pt-4">
-            <p className="text-sm text-fg-muted">
-              Rendimento passivo (juros, dividendos, rendas):{" "}
-              <span className="text-fg"><span className="dinheiro">{formatCents(rate.passiveIncomeCents)}</span></span>
-              {rate.passiveCoveragePct !== null ? (
-                <>
-                  , que já paga{" "}
-                  <span className="text-credit">{Math.round(rate.passiveCoveragePct)}%</span> das
-                  tuas despesas.
-                </>
-              ) : null}
-            </p>
-            <p className="mt-1 text-xs text-fg-faint">
-              É o mesmo indicador da independência financeira, mas com dinheiro
-              que entrou mesmo, em vez de uma projeção sobre o património.
-            </p>
-          </div>
-        ) : null}
-      </section>
-
-      {rate.byKind.length > 0 ? (
-        <section className="card p-5">
-          <p className="eyebrow mb-3">De onde veio, este mês</p>
-          <ul className="space-y-3">
-            {rate.byKind.map((k) => {
-              const max = Math.max(...rate.byKind.map((x) => x.amountCents), 1);
-              return (
-                <li key={k.kind}>
-                  <div className="mb-1 flex items-center justify-between gap-3 text-sm">
-                    <span className="text-fg">
-                      {k.label}
-                      {isPassive(k.kind) ? (
-                        <span className="chip ml-2 border-credit/30 text-credit">passivo</span>
-                      ) : null}
-                    </span>
-                    <span className="font-mono tnum text-fg-muted">
-                      <span className="dinheiro">{formatCents(k.amountCents)}</span>
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-panel2">
-                    <div
-                      className={`h-full rounded-full ${isPassive(k.kind) ? "bg-credit" : "bg-fg/50"}`}
-                      style={{ width: `${Math.max(2, (k.amountCents / max) * 100)}%` }}
-                    />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
-
-      <IncomeForm hoje={hoje} />
-
-      <section className="space-y-3">
-        <h2 className="eyebrow">Registados</h2>
-        {income.length === 0 ? (
-          <p className="card p-8 text-center text-sm text-fg-muted">
-            Ainda não registaste nenhum rendimento.
+        {income === null ? (
+          <p role="alert" className="card p-5 text-sm text-fg">
+            Não foi possível ler os rendimentos agora. O que registaste não se perdeu: volta a abrir
+            a página daqui a pouco.
           </p>
         ) : (
-          <ul className="card divide-y divide-hair2 p-0">
-            {income.slice(0, 40).map((i) => (
-              <li key={i.id} className="px-5 py-3.5">
-                <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  {/* O `truncate` tem de estar na descrição e não na linha:
-                      posto na linha, era o crachá que ficava cortado, e com a
-                      letra do sistema aumentada saía do ecrã. */}
-                  <p className="flex items-center gap-2 text-sm font-medium text-fg apertado:flex-wrap">
-                    <span className="truncate">{i.description}</span>
-                    {i.recurring ? (
-                      <span className="chip shrink-0 border-hair text-fg-faint">todos os meses</span>
-                    ) : null}
-                  </p>
-                  <p className="mt-0.5 text-[0.8125rem] text-fg-faint">
-                    {new Date(i.date).toLocaleDateString("pt-PT")} ·{" "}
-                    {INCOME_KIND_LABELS[i.kind as IncomeKind] ?? i.kind}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="font-mono text-sm tnum text-credit">
-                    <span className="dinheiro">{formatCents(i.amountCents)}</span>
-                  </span>
-                  <form action={deleteIncomeAction}>
-                    <input type="hidden" name="id" value={i.id} />
-                    <button type="submit" className="btn-ghost px-2 text-xs text-debt hover:text-debt">
-                      Remover
-                    </button>
-                  </form>
-                </div>
+          <div className={income.length > 0 ? "duas-colunas" : ""}>
+            {income.length > 0 ? (
+              <section className="card p-5 sm:p-6 xl:col-span-2">
+                <div className="flex flex-wrap items-end gap-x-12 gap-y-4">
+                  <div>
+                    <p className="eyebrow">Entrou em {esteMes}</p>
+                    <p className="mt-1 font-display text-4xl font-semibold tracking-tight tnum sm:text-5xl">
+                      <span className="dinheiro">{formatCents(rate.incomeCents)}</span>
+                    </p>
+                  </div>
+                  {media ? (
+                    <div>
+                      <p className="eyebrow">Média por mês</p>
+                      <p className="mt-1 font-display text-2xl font-semibold tracking-tight tnum">
+                        <span className="dinheiro">{formatCents(media.mediaCents)}</span>
+                      </p>
+                      <p className="text-[0.8125rem] text-fg-muted">
+                        {media.meses === 1
+                          ? "só com o mês passado"
+                          : `últimos ${quantos(media.meses, "mês completo", "meses completos")}`}
+                        {media.semNada > 0
+                          ? `, ${media.semNada === 1 ? "um deles" : `${media.semNada} deles`} sem nada registado`
+                          : ""}
+                      </p>
+                    </div>
+                  ) : null}
                 </div>
 
-                {/* A correção por baixo e não ao lado: numa linha só, num
-                    telemóvel, o valor e três botões espremem-se uns aos
-                    outros. Fechada por omissão — quem entra aqui vem quase
-                    sempre registar, não corrigir. */}
-                <div className="mt-1">
-                  <IncomeForm
-                    hoje={hoje}
-                    existente={{
-                      id: i.id,
-                      kind: i.kind,
-                      description: i.description,
-                      amountCents: i.amountCents,
-                      date: i.date,
-                      recurring: i.recurring,
-                      notes: i.notes ?? null,
-                    }}
-                  />
+                <div className="mt-4 border-t border-hair2 pt-4 text-sm leading-relaxed text-fg-muted">
+                  {expenses === null ? (
+                    <p role="alert" className="text-fg">
+                      Não foi possível ler as despesas agora, por isso falta a taxa de poupança.
+                    </p>
+                  ) : rate.ratePct === null ? (
+                    <p>
+                      Ainda não registaste nada em {esteMes}. Quando registares, aparece aqui quanto
+                      ficou por gastar.
+                    </p>
+                  ) : rate.savedCents < 0 ? (
+                    <p>
+                      Saíram <span className="dinheiro text-fg">{formatCents(rate.expensesCents)}</span>:
+                      até agora, <span className="dinheiro text-debt">{formatCents(-rate.savedCents)}</span>{" "}
+                      a mais do que entrou.
+                    </p>
+                  ) : (
+                    <p>
+                      Saíram <span className="dinheiro text-fg">{formatCents(rate.expensesCents)}</span> e
+                      ficaram <span className="dinheiro text-credit">{formatCents(rate.savedCents)}</span>:
+                      uma taxa de poupança de{" "}
+                      <span className="font-medium text-credit">{Math.round(rate.ratePct)}%</span> até
+                      agora.
+                    </p>
+                  )}
+                  <ComoSeCalcula className="mt-1">
+                    <p>
+                      A taxa de poupança é o que ficou a dividir pelo que entrou, só com o que está
+                      registado neste mês. As despesas por confirmar não contam.
+                    </p>
+                    <p>
+                      A média usa os meses já completos, até doze. Um mês sem nada registado conta como
+                      zero, e o mês a decorrer fica de fora porque ainda não acabou.
+                    </p>
+                  </ComoSeCalcula>
                 </div>
-              </li>
-            ))}
-          </ul>
+              </section>
+            ) : null}
+
+            <ListaRendimentos
+              meses={meses}
+              hoje={hoje}
+              vazio={
+                <Vazio icone="patrimonio" titulo="Quanto entra por mês?">
+                  <p>
+                    Regista o que recebeste, a começar pelo último ordenado. Com isso a app diz-te quanto
+                    entra em média e que parte fica por gastar.
+                  </p>
+                </Vazio>
+              }
+            />
+
+            {origem.length > 0 && mesDaOrigem ? (
+              <aside className="card p-5" aria-labelledby="de-onde-veio">
+                <h2 id="de-onde-veio" className="font-display text-base font-semibold tracking-tight">
+                  De onde veio, em {nomeDoMes(mesDaOrigem)}
+                </h2>
+                <ul className="mt-4 space-y-3">
+                  {origem.map((k) => (
+                    <li key={k.kind}>
+                      <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
+                        <span className="min-w-0 text-fg">{k.label}</span>
+                        <span className="shrink-0 font-mono tnum text-fg">
+                          <span className="dinheiro">{formatCents(k.amountCents)}</span>
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-panel2">
+                        <div
+                          className={`h-full rounded-full ${isPassive(k.kind) ? "bg-marca" : "bg-marca/50"}`}
+                          style={{ width: `${Math.max(2, (k.amountCents / maiorTipo) * 100)}%` }}
+                        />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+
+                {rate.passiveIncomeCents > 0 ? (
+                  <div className="mt-4 border-t border-hair2 pt-3">
+                    <p className="text-sm leading-relaxed text-fg-muted">
+                      <span className="dinheiro text-fg">{formatCents(rate.passiveIncomeCents)}</span>{" "}
+                      entraram sem ser do trabalho (juros, dividendos, rendas)
+                      {expenses !== null && rate.passiveCoveragePct !== null ? (
+                        <>
+                          , e pagam{" "}
+                          <span className="text-fg">{Math.round(rate.passiveCoveragePct)}%</span> das
+                          despesas deste mês
+                        </>
+                      ) : null}
+                      .
+                    </p>
+                    <ComoSeCalcula titulo="Porque é que isto interessa">
+                      <p>
+                        É o mesmo indicador da independência financeira, mas com dinheiro que entrou
+                        mesmo, em vez de uma projeção sobre o património.
+                      </p>
+                    </ComoSeCalcula>
+                  </div>
+                ) : null}
+              </aside>
+            ) : null}
+          </div>
         )}
-      </section>
-    </div>
+      </div>
+    </ComAvisos>
   );
 }

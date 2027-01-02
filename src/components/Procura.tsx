@@ -7,7 +7,7 @@
  * o nome do que quer não devia ter de adivinhar a secção.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { destinos, procurar } from "@/lib/procura";
 import { Icone } from "./ui/Icones";
@@ -58,15 +58,21 @@ export function Procura({ isAdmin }: { isAdmin: boolean }) {
 function Caixa({ isAdmin, aoFechar }: { isAdmin: boolean; aoFechar: () => void }) {
   const router = useRouter();
   const dialogo = useRef<HTMLDialogElement>(null);
+  const campo = useRef<HTMLInputElement>(null);
   const lista = useRef<HTMLUListElement>(null);
   const [texto, setTexto] = useState("");
   const [escolhida, setEscolhida] = useState(0);
   const todos = useMemo(() => destinos({ isAdmin }), [isAdmin]);
   const resultados = procurar(todos, texto);
 
-  useEffect(() => {
+  // Na limpeza a caixa ainda tem de estar na página, para o foco voltar a quem
+  // a abriu. Ver `Modal`.
+  useLayoutEffect(() => {
     const d = dialogo.current;
     if (d && !d.open) d.showModal();
+    // Só depois de abrir: com `autoFocus`, o React punha cá o foco antes, e era
+    // ao próprio campo que o browser o devolvia ao fechar.
+    campo.current?.focus();
     return () => d?.close();
   }, []);
 
@@ -110,7 +116,7 @@ function Caixa({ isAdmin, aoFechar }: { isAdmin: boolean; aoFechar: () => void }
         <div className="flex items-center gap-3 px-3">
           <Icone nome="procurar" tamanho={18} className="shrink-0 text-fg-faint" />
           <input
-            autoFocus
+            ref={campo}
             role="combobox"
             aria-expanded="true"
             aria-controls="procura-resultados"

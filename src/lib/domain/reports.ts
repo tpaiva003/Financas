@@ -86,6 +86,12 @@ export interface MonthComparison {
   series: MonthPoint[];
 }
 
+/**
+ * A chave de quem não tem categoria. Não é "outros": essa é uma categoria a
+ * sério, escolhida por alguém, e juntá-las dava dois nomes à mesma despesa.
+ */
+export const SEM_CATEGORIA = "__none__";
+
 const FALLBACK_COLOR = "#64748b";
 
 /** Rótulo curto de um mês "YYYY-MM" (ex.: "jun 26"). */
@@ -162,7 +168,7 @@ export function buildMonthComparison(
 
   for (const e of expenses) {
     const ym = e.transactionDate.slice(0, 7);
-    const catKey = e.categoryId ?? "__none__";
+    const catKey = e.categoryId ?? SEM_CATEGORIA;
     somar(monthTotals, monthCat, ym, catKey, e.amountCents);
     if (throughDay !== null && Number(e.transactionDate.slice(8, 10)) <= throughDay) {
       somar(monthTotalsAteAoDia, monthCatAteAoDia, ym, catKey, e.amountCents);
@@ -237,7 +243,7 @@ export function buildMonthComparison(
   const keys = new Set<string>([...curCats.keys(), ...baseCatsKeys]);
   const categoriesOut: CategoryDelta[] = [...keys]
     .map((key) => {
-      const info = key === "__none__" ? undefined : catMap.get(key);
+      const info = key === SEM_CATEGORIA ? undefined : catMap.get(key);
       const currentCents = curCats.get(key) ?? 0;
       const previousCents = baseCat(key);
       return {

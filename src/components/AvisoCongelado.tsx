@@ -29,15 +29,12 @@ export function AvisoCongelado({ podeReativar }: { podeReativar: boolean }) {
       </p>
       {podeReativar ? (
         <form action={reativarAmbienteAction} className="mt-3">
-          <button
-            type="submit"
-            className="rounded-full bg-fg px-4 py-2 text-xs font-medium text-bg"
-          >
-            Reativar
+          <button type="submit" className="btn-secondary">
+            Reativar ambiente
           </button>
         </form>
       ) : (
-        <p className="mt-2 text-xs text-fg-faint">
+        <p className="mt-2 text-[0.8125rem] text-fg-muted">
           Quem administra este ambiente pode reativá-lo.
         </p>
       )}

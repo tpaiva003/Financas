@@ -18,6 +18,7 @@
  * "1 ano: +4%" numa carteira de três meses é uma frase que se acredita.
  */
 
+import { ComoSeCalcula } from "./ui/ComoSeCalcula";
 import type { DesempenhoDaJanela } from "@/lib/domain";
 
 function pct(valor: number): string {
@@ -72,27 +73,27 @@ export function JanelasContraIndice({
    */
   if (comNumeros.length === 0) {
     return (
-      <div className="mt-2">
-        <p className="text-[0.6875rem] text-fg-faint">
-          Sem períodos comparáveis com o {label} por agora:
-        </p>
-        {[...porMotivo.entries()].map(([motivo, labels]) => (
-          <p key={motivo} className="mt-1 text-[0.6875rem] text-fg-faint">
-            <span className="text-fg-muted">{listaLegivel(labels)}:</span> {motivo}
-          </p>
-        ))}
+      <div className="mt-2 text-[0.8125rem] text-fg-muted">
+        <p>Ainda não dá para comparar períodos recentes com o {label}.</p>
+        <ComoSeCalcula titulo="Porquê">
+          {[...porMotivo.entries()].map(([motivo, labels]) => (
+            <p key={motivo}>
+              <span className="text-fg">{listaLegivel(labels)}:</span> {motivo}
+            </p>
+          ))}
+        </ComoSeCalcula>
       </div>
     );
   }
 
   return (
     <div className="mt-2">
-      <table className="w-full text-xs">
+      <table className="w-full text-[0.8125rem]">
         <caption className="sr-only">
           Rentabilidade da carteira e do {label} em cada período
         </caption>
         <thead>
-          <tr className="text-fg-faint">
+          <tr className="text-fg-muted">
             <th scope="col" className="py-1 text-left font-normal">
               Período
             </th>
@@ -109,7 +110,7 @@ export function JanelasContraIndice({
         </thead>
         <tbody>
           {comNumeros.map((j) => (
-            <tr key={j.id} className="border-t border-line/60">
+            <tr key={j.id} className="border-t border-hair2">
               <th scope="row" className="py-1 text-left font-normal text-fg-muted">
                 {j.label}
               </th>
@@ -129,7 +130,7 @@ export function JanelasContraIndice({
         </tbody>
       </table>
       {[...porMotivo.entries()].map(([motivo, labels]) => (
-        <p key={motivo} className="mt-1 text-[0.6875rem] text-fg-faint">
+        <p key={motivo} className="mt-1 text-xs text-fg-muted">
           <span className="text-fg-muted">{listaLegivel(labels)}:</span> {motivo}
         </p>
       ))}

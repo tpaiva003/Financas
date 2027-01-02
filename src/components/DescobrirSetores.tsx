@@ -22,8 +22,8 @@ const vazio: ActionState = {};
 function Botao({ porPerguntar }: { porPerguntar: number }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn-ghost h-9 px-3 text-xs" disabled={pending}>
-      {pending ? "A perguntar…" : `Ir buscar setores (${porPerguntar})`}
+    <button type="submit" className="btn-secondary" disabled={pending}>
+      {pending ? "A procurar…" : `Preencher setores em falta (${porPerguntar})`}
     </button>
   );
 }
@@ -33,7 +33,7 @@ export function DescobrirSetores({ porPerguntar }: { porPerguntar: number }) {
   return (
     <form action={descobrir} className="flex flex-wrap items-center gap-2">
       <Botao porPerguntar={porPerguntar} />
-      {state.ok ? <span className="text-xs text-fg-faint">{state.message}</span> : null}
+      {state.ok ? <span className="text-xs text-fg-muted">{state.message}</span> : null}
       {state.error ? (
         <span role="alert" className="text-xs text-debt">
           {state.error}

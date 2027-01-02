@@ -101,9 +101,10 @@ export function HeroScreen() {
             type="button"
             onClick={() => escolher(d)}
             aria-pressed={divisao === d}
-            className={`rounded-full px-3.5 py-1.5 text-sm transition-colors duration-200 ${
+            /* O `after` alarga o alvo de toque: a escala da moldura encolhe o botão. */
+            className={`relative rounded-full px-3.5 py-1.5 text-sm after:absolute after:-inset-x-1 after:-inset-y-3 transition-colors duration-200 ${
               divisao === d
-                ? "bg-fg text-bg"
+                ? "bg-marca text-white"
                 : "border border-hair text-fg-muted hover:text-fg"
             }`}
           >
@@ -124,7 +125,7 @@ export function HeroScreen() {
         )}%`}
       >
         <span
-          className="bg-fg/70 transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
+          className="bg-marca transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
           style={{ width: `${QUOTA[divisao] * 100}%` }}
         />
         <span className="flex-1 bg-fg/20" />

@@ -18,6 +18,7 @@ import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { fundirAtivosAction } from "@/app/(app)/actions/patrimonio";
 import type { ActionState } from "@/app/(app)/actions/_tipos";
+import { quantos } from "@/lib/texto";
 import type { GrupoDuplicado } from "@/lib/domain";
 
 const vazio: ActionState = {};
@@ -25,7 +26,7 @@ const vazio: ActionState = {};
 function Botao({ nome }: { nome: string }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn-primary text-xs" disabled={pending}>
+    <button type="submit" className="btn-secondary h-auto text-left" disabled={pending}>
       {pending ? "A juntar…" : `Juntar em "${nome}"`}
     </button>
   );
@@ -35,13 +36,11 @@ export function AtivosDuplicados({ grupos }: { grupos: GrupoDuplicado[] }) {
   if (grupos.length === 0) return null;
 
   return (
-    <section className="rounded-xl border border-warn/30 bg-warn/5 p-4">
-      <p className="text-sm font-medium text-fg">Investimentos registados mais do que uma vez</p>
-      <p className="mt-1 max-w-prose text-xs leading-snug text-fg-muted">
-        Vieram de importações em que a corretora escreveu o nome de maneiras
-        diferentes. Enquanto forem dois, o dinheiro conta a dobrar no investido e
-        a posição aparece partida ao meio, com a rentabilidade de cada metade
-        calculada contra o custo da outra.
+    <div>
+      <h3 className="text-sm font-medium text-fg">Investimentos registados mais do que uma vez</h3>
+      <p className="mt-1 max-w-[65ch] text-sm text-fg-muted">
+        Têm o mesmo símbolo de bolsa. Enquanto estiverem separados, a posição aparece partida ao
+        meio e a rentabilidade de cada metade sai errada.
       </p>
 
       <div className="mt-3 space-y-3">
@@ -49,7 +48,7 @@ export function AtivosDuplicados({ grupos }: { grupos: GrupoDuplicado[] }) {
           <Grupo key={g.simbolo} grupo={g} />
         ))}
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -59,7 +58,7 @@ function Grupo({ grupo }: { grupo: GrupoDuplicado }) {
 
   if (state.ok) {
     return (
-      <p className="rounded-lg border border-credit/30 bg-credit/10 px-3 py-2 text-xs leading-relaxed text-fg-muted">
+      <p className="rounded-inner bg-marca/15 px-3 py-2 text-sm text-fg">
         {state.message}
       </p>
     );
@@ -73,23 +72,23 @@ function Grupo({ grupo }: { grupo: GrupoDuplicado }) {
   if (!manter || !remover) return null;
 
   return (
-    <div className="rounded-lg border border-hair bg-panel2/40 p-3">
-      <p className="text-[0.8125rem] text-fg-faint">{grupo.simbolo}</p>
+    <div className="painel">
+      <p className="font-mono text-[0.8125rem] text-fg-muted">{grupo.simbolo.toUpperCase()}</p>
 
-      <fieldset className="mt-2 space-y-1.5">
+      <fieldset className="mt-1">
         <legend className="sr-only">Qual dos registos fica</legend>
         {grupo.membros.map((m) => (
-          <label key={m.ativo.id} className="flex items-start gap-2 text-xs leading-snug">
+          <label key={m.ativo.id} className="flex min-h-[2.5rem] items-center gap-3 text-sm">
             <input
               type="radio"
               name={`fica-${grupo.simbolo}`}
               checked={m.ativo.id === manterId}
               onChange={() => setManterId(m.ativo.id)}
-              className="mt-0.5"
+              className="h-4 w-4 shrink-0 accent-marca"
             />
             <span className="min-w-0">
               <span className="text-fg">{m.ativo.name}</span>{" "}
-              <span className="text-fg-faint">
+              <span className="text-fg-muted">
                 ({m.movimentos} {m.movimentos === 1 ? "movimento" : "movimentos"}
                 {m.ativo.id === grupo.sugeridoId ? ", sugerido" : ""})
               </span>
@@ -102,14 +101,14 @@ function Grupo({ grupo }: { grupo: GrupoDuplicado }) {
         <input type="hidden" name="manterId" value={manterId} />
         <input type="hidden" name="removerId" value={remover.ativo.id} />
         <Botao nome={manter.ativo.name} />
-        <span className="text-[0.6875rem] leading-snug text-fg-faint">
-          Os {remover.movimentos} movimentos e os anexos de &ldquo;{remover.ativo.name}
+        <span className="text-[0.8125rem] leading-snug text-fg-muted">
+          {quantos(remover.movimentos, "movimento")} e os anexos de &ldquo;{remover.ativo.name}
           &rdquo; passam para o outro. Não se apaga movimento nenhum.
         </span>
       </form>
 
       {state.error ? (
-        <p role="alert" className="mt-2 text-xs leading-snug text-debt">
+        <p role="alert" className="mt-2 text-sm text-debt">
           {state.error}
         </p>
       ) : null}

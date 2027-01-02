@@ -32,7 +32,7 @@ const inicialAplicar: ActionState = {};
 function Botao({ label, aDecorrer }: { label: string; aDecorrer: string }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn-secondary text-xs" disabled={pending}>
+    <button type="submit" className="btn-secondary" disabled={pending}>
       {pending ? aDecorrer : label}
     </button>
   );
@@ -47,7 +47,7 @@ export function SuggestSymbolButton({ assetId }: { assetId: string }) {
   // (o ativo passa a ter símbolo). Até lá, a confirmação fica à vista.
   if (aplicado.ok) {
     return (
-      <p className="rounded-xl border border-credit/30 bg-credit/10 px-3 py-2 text-xs text-fg-muted">
+      <p className="rounded-inner bg-marca/15 px-3 py-2 text-[0.8125rem] text-fg-muted">
         {aplicado.message}
       </p>
     );
@@ -61,7 +61,7 @@ export function SuggestSymbolButton({ assetId }: { assetId: string }) {
       </form>
 
       {state.message ? (
-        <p className="rounded-xl border border-hair bg-panel2/40 px-3 py-2 text-xs leading-relaxed text-fg-muted">
+        <p className="rounded-inner bg-panel2/40 px-3 py-2 text-[0.8125rem] leading-relaxed text-fg-muted">
           <span className="text-fg">Sugestão:</span> {state.message}
           {p?.lastDate ? (
             <>
@@ -79,7 +79,7 @@ export function SuggestSymbolButton({ assetId }: { assetId: string }) {
               o id com os ativos do ambiente antes de tocar em nada. */}
           <input type="hidden" name="apply" value={`${p.assetId}:${p.symbol}`} />
           <Botao label={`Gravar ${p.symbol} e buscar preço`} aDecorrer="A gravar…" />
-          <span className="text-[0.6875rem] text-fg-faint">
+          <span className="text-[0.8125rem] text-fg-muted">
             Confere que é mesmo esta empresa: o símbolo manda em todos os preços
             daqui para a frente.
           </span>
@@ -87,12 +87,12 @@ export function SuggestSymbolButton({ assetId }: { assetId: string }) {
       ) : null}
 
       {state.error ? (
-        <p role="alert" className="text-xs leading-relaxed text-fg-faint">
+        <p role="alert" className="text-[0.8125rem] leading-relaxed text-fg-muted">
           {state.error}
         </p>
       ) : null}
       {aplicado.error ? (
-        <p role="alert" className="text-xs leading-relaxed text-debt">
+        <p role="alert" className="text-[0.8125rem] leading-relaxed text-debt">
           {aplicado.error}
         </p>
       ) : null}

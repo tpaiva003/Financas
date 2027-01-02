@@ -2,12 +2,15 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getSpaceContext } from "@/lib/space";
 import { getRepository } from "@/lib/data";
-import { hojeEmPortugal, montarFunil, type AvaliacaoResumo } from "@/lib/domain";
+import { ETAPAS, ETAPA_EXPLICACAO, ETAPA_LABEL, hojeEmPortugal, montarFunil, type AvaliacaoResumo } from "@/lib/domain";
+import { lerFase } from "@/lib/funil-ecra";
 import { resumoAnexosAvailable } from "@/lib/services/ia-disponivel";
 import { DescobrirMarcas } from "@/components/DescobrirMarcas";
 import { FunilAvaliacoes } from "@/components/FunilAvaliacoes";
 import { NovaAvaliacao } from "@/components/NovaAvaliacao";
 import type { AnexoAvaliacaoView } from "@/components/AvaliacaoAnexos";
+import { Cabecalho } from "@/components/ui/Cabecalho";
+import { Vazio } from "@/components/ui/Vazio";
 
 export const metadata = { title: "Funil de avaliação · Rachar" };
 export const dynamic = "force-dynamic";
@@ -21,7 +24,11 @@ export const dynamic = "force-dynamic";
  * ninguém sabe se aquela empresa foi descartada por cara, por má, ou se só ficou
  * por rever.
  */
-export default async function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams?: { fase?: string | string[] };
+}) {
   const ctx = await getSpaceContext();
   if (ctx.viewerRole === "submitter") redirect("/despesas");
 
@@ -64,33 +71,72 @@ export default async function Page() {
     });
   }
 
+  const semEmpresas = funil.length === 0;
+  const avaliar = (
+    <Link href="/patrimonio/dcf" className="btn-secondary">
+      <span>
+        Avaliar<span className="max-sm:sr-only"> uma empresa</span>
+      </span>
+    </Link>
+  );
+
   return (
     <div className="space-y-6">
-      <div>
-        <p className="eyebrow">Património</p>
-        <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">Funil</h1>
-        <p className="mt-1 max-w-prose text-sm text-fg-muted">
-          As empresas que te interessam e onde é que cada decisão ficou. Aponta
-          uma antes de saber nada dela; quando a estudares, o estudo fica
-          agarrado a ela com os pressupostos do dia em que o fizeste.{" "}
-          <Link href="/patrimonio/dcf" className="underline underline-offset-2 hover:text-fg">
-            Avaliar uma empresa
-          </Link>
-          .
-        </p>
-      </div>
-
-      <NovaAvaliacao hoje={hoje} />
-
-      {/* O mesmo «Pôr logos» dos investimentos, para as linhas que ficaram
-          sem marca (o campo manual saiu; o logo descobre-se sozinho). */}
-      {funil.some((a) => !a.logoDomain) ? <DescobrirMarcas alvo="funil" /> : null}
-
-      <FunilAvaliacoes
-        funil={funil}
-        anexosPorAvaliacao={porAvaliacao}
-        podeResumir={resumoAnexosAvailable()}
+      <Cabecalho
+        titulo="Funil"
+        frase="As empresas que andas a seguir, e em que ponto está a decisão de cada uma."
+        acoes={
+          semEmpresas ? undefined : (
+            <>
+              <NovaAvaliacao hoje={hoje} />
+              {avaliar}
+            </>
+          )
+        }
       />
+
+      {semEmpresas ? (
+        <Vazio
+          icone="filtros"
+          titulo="Aponta a primeira empresa"
+          acao={
+            <>
+              <NovaAvaliacao hoje={hoje} />
+              {avaliar}
+            </>
+          }
+        >
+          <p>
+            Ouviste falar de uma empresa e queres voltar a ela? Aponta o nome. Depois vai passando
+            de fase, e daqui a seis meses ainda sabes porque a compraste ou puseste de lado.
+          </p>
+          <ol className="mt-5 space-y-2.5 text-left">
+            {ETAPAS.map((e, i) => (
+              <li key={e} className="flex gap-3">
+                <span
+                  aria-hidden
+                  className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-marca/15 font-mono text-xs text-marca-tinta"
+                >
+                  {i + 1}
+                </span>
+                <span className="min-w-0">
+                  <span className="font-medium text-fg">{ETAPA_LABEL[e]}.</span> {ETAPA_EXPLICACAO[e]}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </Vazio>
+      ) : (
+        <FunilAvaliacoes
+          funil={funil}
+          fase={lerFase(searchParams?.fase)}
+          anexosPorAvaliacao={porAvaliacao}
+          podeResumir={resumoAnexosAvailable()}
+        />
+      )}
+
+      {/* Para as linhas que ficaram sem marca: o logo descobre-se sozinho. */}
+      {funil.some((a) => !a.logoDomain) ? <DescobrirMarcas alvo="funil" /> : null}
     </div>
   );
 }

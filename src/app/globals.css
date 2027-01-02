@@ -397,6 +397,13 @@
     box-shadow: var(--shadow-card), 0 0 0 1px var(--card-ring);
   }
 
+  /* O desfoque faz de cada cartão um plano próprio: sem isto, o menu aberto
+     numa linha ficava por baixo do cartão seguinte. */
+  :where(.card:has(.menu)) {
+    position: relative;
+    z-index: 10;
+  }
+
   /* Folha: sobe de baixo no telemóvel, entra da direita no computador. */
   .folha {
     @apply rounded-t-2xl bg-panel sm:rounded-none sm:rounded-l-2xl;

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * O funil de avaliação: as empresas estudadas, por etapa.
+ * O funil de avaliação: as empresas seguidas, por fase.
  *
  * **Um estudo é um registo datado.** Cada cartão mostra o dia em que foi feito,
  * porque os pressupostos de um DCF envelhecem depressa: uma apresentação de
@@ -9,23 +9,29 @@
  * valor sem data lê-se como o valor de hoje, e é a partir dele que alguém compra.
  *
  * **Nem toda a linha tem estudo.** Uma empresa apontada e ainda por ler mostra o
- * nome, a data e as notas, e um botão que abre a avaliação já preenchida com o
- * que se sabe dela. É o passo mais barato do processo, e era o único que a app
- * não suportava.
+ * nome, a data e as notas, e uma ligação que abre a avaliação já preenchida.
+ *
+ * **As janelas vivem aqui em cima e não em cada cartão.** Ao mudar de fase o
+ * cartão passa para outra coluna e é desenhado de novo: uma janela que fosse
+ * dele fechava-se, e a confirmação ia com ela.
  */
 
-import { useState } from "react";
+import { startTransition, useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useFormState, useFormStatus } from "react-dom";
 import {
   ETAPAS,
   ETAPA_EXPLICACAO,
   ETAPA_LABEL,
-  contarPorEtapa,
   formatCents,
   monogramFor,
   quantoFaltaDescer,
   type AvaliacaoNoFunil,
+  type EtapaAvaliacao,
 } from "@/lib/domain";
+import { porFase, type FaseEscolhida } from "@/lib/funil-ecra";
+import { pctTxt } from "@/lib/avaliacao-ecra";
 import {
   apagarAvaliacaoAction,
   editarAvaliacaoAction,
@@ -33,225 +39,398 @@ import {
 } from "@/app/(app)/actions/avaliacoes";
 import type { ActionState } from "@/app/(app)/actions/_tipos";
 import { AvaliacaoAnexos, type AnexoAvaliacaoView } from "./AvaliacaoAnexos";
+import { Modal } from "./Modal";
+import { Icone } from "./ui/Icones";
+import { MenuDeLinha } from "./ui/MenuDeLinha";
+import { Segmentos } from "./ui/Segmentos";
 
 const vazio: ActionState = {};
 
+type Janela = { tipo: "fase" | "notas" | "remover"; id: string };
+
 export function FunilAvaliacoes({
   funil,
+  fase: escolhida,
   anexosPorAvaliacao,
   podeResumir,
 }: {
   funil: AvaliacaoNoFunil[];
+  /** Só conta abaixo do computador: lá as colunas veem-se todas. */
+  fase: FaseEscolhida;
   anexosPorAvaliacao: Record<string, AnexoAvaliacaoView[]>;
   podeResumir: boolean;
 }) {
-  if (funil.length === 0) {
-    return (
-      <p className="card p-5 text-sm leading-relaxed text-fg-muted">
-        Ainda não há nada no funil. Aponta uma empresa que te tenha chamado a
-        atenção, não precisas de saber nada dela ainda, ou faz uma avaliação e
-        guarda-a. É isto que transforma um número numa decisão que se pode rever
-        daqui a seis meses.
-      </p>
-    );
-  }
+  const [janela, setJanela] = useState<Janela | null>(null);
+  const [mudou, setMudou] = useState<{ id: string; para: EtapaAvaliacao } | null>(null);
 
-  const contagem = contarPorEtapa(funil);
+  const fases = porFase(funil);
+  const aberta = janela ? funil.find((a) => a.id === janela.id) : undefined;
+  // A ação não devolve resposta: só se confirma o que os dados já mostram.
+  const mudada = mudou ? funil.find((a) => a.id === mudou.id && a.etapa === mudou.para) : undefined;
+  const fechar = () => setJanela(null);
+  const vaziaEscolhida =
+    escolhida !== "todas" && fases.find((f) => f.fase === escolhida)!.empresas.length === 0;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap gap-2">
-        {ETAPAS.map((e) => (
-          <span
-            key={e}
-            className="rounded-full border border-hair bg-panel2/40 px-3 py-1 text-xs text-fg-muted"
-          >
-            {ETAPA_LABEL[e]} <span className="font-mono tnum text-fg">{contagem[e]}</span>
-          </span>
-        ))}
+    <div className="space-y-4">
+      <Segmentos
+        rotulo="Fase"
+        atual={escolhida}
+        className="xl:hidden"
+        opcoes={[
+          { id: "todas", label: <Contada texto="Todas" n={funil.length} />, href: "/patrimonio/avaliacoes" },
+          ...fases.map((f) => ({
+            id: f.fase,
+            label: <Contada texto={ETAPA_LABEL[f.fase]} n={f.empresas.length} />,
+            href: `/patrimonio/avaliacoes?fase=${f.fase}`,
+          })),
+        ]}
+      />
+
+      <p role="status" className={mudada ? "text-sm text-fg-muted" : "sr-only"}>
+        {mudada ? `${mudada.nome} passou para "${ETAPA_LABEL[mudada.etapa]}".` : ""}
+      </p>
+
+      {vaziaEscolhida ? (
+        <p className="card p-5 text-sm leading-relaxed text-fg-muted xl:hidden">
+          Nenhuma empresa nesta fase. {ETAPA_EXPLICACAO[escolhida]}
+        </p>
+      ) : null}
+
+      <div className="space-y-6 xl:grid xl:grid-cols-4 xl:items-start xl:gap-4 xl:space-y-0">
+        {fases.map(({ fase, empresas }) => {
+          const arquivo = fase === "arquivada";
+          const aVista = empresas.length > 0 && (escolhida === "todas" || escolhida === fase);
+          return (
+            <section
+              key={fase}
+              aria-labelledby={`fase-${fase}`}
+              className={`min-w-0 ${aVista ? "" : "hidden"} ${
+                // O arquivo é consulta, não é uma fase em curso: fica por baixo
+                // das quatro, à largura toda, e só se tiver alguma coisa.
+                arquivo ? (empresas.length > 0 ? "xl:col-span-4 xl:mt-4 xl:block" : "") : "xl:block"
+              }`}
+            >
+              <h2 id={`fase-${fase}`} className="flex items-baseline gap-2 text-sm font-medium text-fg">
+                {ETAPA_LABEL[fase]}
+                <span className="font-mono text-xs tnum text-fg-muted">{empresas.length}</span>
+              </h2>
+              <p className={`mt-0.5 text-xs leading-snug text-fg-faint ${arquivo ? "" : "xl:min-h-[2.1rem]"}`}>
+                {ETAPA_EXPLICACAO[fase]}
+              </p>
+              {empresas.length > 0 ? (
+                <ul
+                  className={`mt-3 grid items-start gap-3 sm:grid-cols-2 ${arquivo ? "xl:grid-cols-4" : "xl:grid-cols-1"}`}
+                >
+                  {empresas.map((a) => (
+                    <Cartao
+                      key={a.id}
+                      a={a}
+                      anexos={(anexosPorAvaliacao[a.id] ?? []).length}
+                      abrir={(tipo) => setJanela({ tipo, id: a.id })}
+                    />
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-3 rounded-2xl border border-dashed border-hair px-4 py-6 text-center text-xs text-fg-faint">
+                  Nenhuma
+                </p>
+              )}
+            </section>
+          );
+        })}
       </div>
 
-      {ETAPAS.filter((e) => contagem[e] > 0).map((etapa) => (
-        <section key={etapa} className="space-y-3">
-          <div>
-            <p className="eyebrow">{ETAPA_LABEL[etapa]}</p>
-            <p className="mt-1 text-xs text-fg-faint">{ETAPA_EXPLICACAO[etapa]}</p>
-          </div>
-          <div className="grid gap-3 lg:grid-cols-2">
-            {funil
-              .filter((a) => a.etapa === etapa)
-              .map((a) => (
-                <Cartao key={a.id} a={a} anexos={anexosPorAvaliacao[a.id] ?? []} podeResumir={podeResumir} />
-              ))}
-          </div>
-        </section>
-      ))}
+      {janela && aberta ? (
+        janela.tipo === "fase" ? (
+          <MudarDeFase a={aberta} aoFechar={fechar} aoMudar={(para) => setMudou({ id: aberta.id, para })} />
+        ) : janela.tipo === "remover" ? (
+          <Remover a={aberta} anexos={(anexosPorAvaliacao[aberta.id] ?? []).length} aoFechar={fechar} />
+        ) : (
+          <Modal lateral titulo={aberta.nome} aoFechar={fechar}>
+            <div className="space-y-6">
+              <Notas a={aberta} />
+              <AvaliacaoAnexos
+                avaliacaoId={aberta.id}
+                anexos={anexosPorAvaliacao[aberta.id] ?? []}
+                resumo={aberta.resumoIa ?? null}
+                resumoEm={aberta.resumoIaEm ?? null}
+                podeResumir={podeResumir}
+              />
+            </div>
+          </Modal>
+        )
+      ) : null}
     </div>
+  );
+}
+
+function Contada({ texto, n }: { texto: string; n: number }) {
+  return (
+    <>
+      {texto} <span className="font-mono text-xs tnum">{n}</span>
+    </>
   );
 }
 
 /**
  * O endereço da calculadora já preenchida com o que se sabe da empresa.
  *
- * O `id` vai junto para o estudo ser gravado **nesta linha** em vez de criar um
- * segundo cartão da mesma empresa — que era a app a duplicar o que a pessoa
- * acabou de ligar. E é por ele que o servidor vai buscar os pressupostos do
- * último estudo: reavaliar é comparar com o que se assumiu da última vez, não
- * reescrever onze campos de memória.
+ * Só o id: o nome, o símbolo e os pressupostos do último estudo são lidos no
+ * servidor a partir dele, e o estudo novo grava-se **nesta linha** em vez de
+ * criar um segundo cartão. Ver o comentário em `VindoDoFunil`.
  */
 function linkParaAvaliar(a: AvaliacaoNoFunil): string {
-  // Só o id: o nome, o símbolo e os pressupostos são lidos no servidor a partir
-  // dele. Ver o comentário em `VindoDoFunil`.
   return `/patrimonio/dcf?id=${encodeURIComponent(a.id)}`;
+}
+
+function dia(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("pt-PT", { timeZone: "UTC" });
+}
+
+/**
+ * Devolve o foco aos três pontos antes de abrir a janela.
+ *
+ * A opção escolhida desaparece com o menu, e ao fechar a janela o browser não
+ * tinha a quem devolver o foco: com teclado, voltava-se ao princípio da página.
+ */
+function focarBotaoDoMenu(opcao: HTMLElement) {
+  opcao.closest(".menu")?.parentElement?.querySelector("button")?.focus();
 }
 
 function Cartao({
   a,
   anexos,
-  podeResumir,
+  abrir,
 }: {
   a: AvaliacaoNoFunil;
-  anexos: AnexoAvaliacaoView[];
-  podeResumir: boolean;
+  anexos: number;
+  abrir: (tipo: Janela["tipo"]) => void;
 }) {
   const falta = quantoFaltaDescer(a);
-  const dia = new Date(`${a.data}T00:00:00Z`).toLocaleDateString("pt-PT");
-  const [aberto, setAberto] = useState(false);
+  const opcao = (tipo: Janela["tipo"], texto: string) => (
+    <button
+      type="button"
+      className="menu-item"
+      onClick={(e) => {
+        focarBotaoDoMenu(e.currentTarget);
+        abrir(tipo);
+      }}
+    >
+      {texto}
+    </button>
+  );
 
   return (
-    <article className={`card space-y-3 p-4 ${a.substituida ? "opacity-60" : ""}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-2.5">
-          <Emblema id={a.id} nome={a.nome} simbolo={a.simbolo} temLogo={Boolean(a.logoDomain)} />
-          <div className="min-w-0">
-            <p className="truncate font-medium text-fg">{a.nome}</p>
-            <p className="text-xs text-fg-faint">
-              {a.simbolo ?? "sem símbolo"}
-            </p>
-          </div>
-        </div>
-
-        {a.temEstudo && a.precoPonderadoCents !== null ? (
-          <p className="shrink-0 text-right">
-            <span className="font-mono tnum text-lg text-fg">
-              <span className="dinheiro">{formatCents(a.precoPonderadoCents)}</span>
-            </span>
-            <span className="block text-[0.6875rem] text-fg-faint">preço a que compras</span>
+    <li className="card min-w-0 p-4">
+      <div className="flex items-start gap-2.5">
+        <Emblema id={a.id} nome={a.nome} simbolo={a.simbolo} temLogo={Boolean(a.logoDomain)} />
+        <div className="min-w-0 flex-1">
+          <h3 className="line-clamp-2 text-sm font-medium leading-snug text-fg [overflow-wrap:anywhere]">
+            {a.nome}
+          </h3>
+          <p className="mt-0.5 text-xs text-fg-faint [overflow-wrap:anywhere]">
+            {a.simbolo ? <span className="font-mono">{a.simbolo}</span> : "sem símbolo"}
           </p>
-        ) : null}
+        </div>
+        <div className="-mr-2 -mt-1.5">
+          <MenuDeLinha rotulo={`Ações de ${a.nome}`}>
+            <Link href={linkParaAvaliar(a)} className="menu-item">
+              {a.temEstudo ? "Rever o estudo" : "Avaliar"}
+            </Link>
+            {opcao("fase", "Mudar de fase")}
+            {opcao("notas", "Notas e documentos")}
+            {opcao("remover", "Remover")}
+          </MenuDeLinha>
+        </div>
       </div>
 
-      {a.temEstudo ? (
-        a.precoNaAlturaCents !== null ? (
-          <p className="text-xs leading-snug text-fg-muted">
-            Estava a <span className="font-mono tnum"><span className="dinheiro">{formatCents(a.precoNaAlturaCents)}</span></span>{" "}
-            quando o estudaste.
-            {falta !== null ? (
+      {a.temEstudo && a.precoPonderadoCents !== null ? (
+        <div className="mt-3">
+          <p className="text-xs text-fg-muted">Compras até</p>
+          <p className="font-display text-xl font-semibold tracking-tight tnum">
+            <span className="dinheiro">{formatCents(a.precoPonderadoCents)}</span>
+          </p>
+          <p className="mt-0.5 text-xs leading-snug text-fg-muted">
+            {a.precoNaAlturaCents !== null ? (
               <>
-                {" "}
-                Tem de descer{" "}
-                <strong className="font-medium text-fg">{String(falta).replace(".", ",")}%</strong>{" "}
-                para lá chegar.
+                Estava a <span className="dinheiro">{formatCents(a.precoNaAlturaCents)}</span>
+                {a.dataDoEstudo ? <> a {dia(a.dataDoEstudo)}</> : null}.{" "}
+                {falta !== null ? (
+                  <>
+                    Tinha de descer <strong className="font-medium text-fg">{pctTxt(falta)}</strong>.
+                  </>
+                ) : (
+                  <>Já estava dentro do teu preço.</>
+                )}
               </>
             ) : (
-              <> Já estava dentro do teu preço nesse dia.</>
+              <>
+                Estudo{a.dataDoEstudo ? <> de {dia(a.dataDoEstudo)}</> : null} sem cotação registada.
+              </>
             )}
           </p>
-        ) : (
-          <p className="text-xs text-fg-faint">Estudo sem preço de mercado registado.</p>
-        )
+        </div>
       ) : (
-        <p className="text-xs leading-snug text-fg-muted">
-          Apontada a {dia}, ainda sem estudo.{" "}
-          <a href={linkParaAvaliar(a)} className="text-fg underline underline-offset-2">
-            Avaliar agora
-          </a>{" "}
-          abre a calculadora com o nome e o símbolo já lá dentro.
-        </p>
+        <p className="mt-3 text-xs leading-snug text-fg-muted">Apontada a {dia(a.data)}, por estudar.</p>
       )}
 
       {a.substituida ? (
-        <p className="text-xs text-fg-faint">Substituído por um estudo mais recente desta empresa.</p>
+        <p className="mt-2 text-xs leading-snug text-fg-muted">
+          Há uma entrada mais recente desta empresa. Conta essa.
+        </p>
       ) : a.envelhecida ? (
-        <p className="text-xs text-fg-faint">
-          O estudo tem {Math.round(a.idadeDias / 30)} meses. Já passaram duas
-          apresentações de resultados: vale a pena refazer antes de decidir com ele.
+        <p className="mt-2 text-xs leading-snug text-warn">
+          O estudo tem mais de seis meses. Revê-o antes de decidir com ele.
         </p>
       ) : null}
 
       {a.notas ? (
-        <p className="whitespace-pre-line border-t border-hair2 pt-2 text-xs leading-relaxed text-fg-muted">
-          {a.notas}
+        <p className="mt-2 line-clamp-3 whitespace-pre-line text-xs leading-relaxed text-fg-muted">{a.notas}</p>
+      ) : null}
+
+      {anexos > 0 ? (
+        <p className="mt-2 flex items-center gap-1 text-xs text-fg-faint">
+          <Icone nome="ficheiro" tamanho={13} />
+          {anexos === 1 ? "1 documento" : `${anexos} documentos`}
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-hair2 pt-3">
-        <form action={mudarEtapaAvaliacaoAction} className="flex items-center gap-2">
-          <input type="hidden" name="id" value={a.id} />
-          <label className="sr-only" htmlFor={`etapa-${a.id}`}>
-            Mudar a etapa de {a.nome}
-          </label>
-          <select
-            id={`etapa-${a.id}`}
-            name="stage"
-            defaultValue={a.etapa}
-            className="input h-8 w-auto py-0 text-xs"
-          >
-            {ETAPAS.map((e) => (
-              <option key={e} value={e}>
-                {ETAPA_LABEL[e]}
-              </option>
-            ))}
-          </select>
-          <button type="submit" className="btn-secondary text-xs">
-            Mudar
-          </button>
-        </form>
+      {!a.temEstudo && !a.substituida && a.etapa !== "arquivada" ? (
+        <Link
+          href={linkParaAvaliar(a)}
+          className="btn-secondary mt-3 w-full"
+          aria-label={`Avaliar ${a.nome}`}
+        >
+          Avaliar
+        </Link>
+      ) : null}
+    </li>
+  );
+}
 
+/**
+ * Corre uma ação e só dá a janela por fechada quando a lista já vem mudada.
+ *
+ * A ação acaba antes de os dados novos chegarem ao ecrã. Com a rede lenta a
+ * janela fechava-se sobre o cartão antigo, e parecia que nada tinha acontecido.
+ * O fecho e a atualização vão na mesma transição, e aparecem juntos.
+ */
+function useAcaoComLista() {
+  const router = useRouter();
+  const [pendente, comecar] = useTransition();
+  const correr = (acao: () => Promise<void>, depois: () => void) =>
+    comecar(async () => {
+      await acao();
+      startTransition(() => {
+        router.refresh();
+        depois();
+      });
+    });
+  return { pendente, correr };
+}
+
+/** Uma fase por linha, com o que ela quer dizer: escolher já muda. */
+function MudarDeFase({
+  a,
+  aoFechar,
+  aoMudar,
+}: {
+  a: AvaliacaoNoFunil;
+  aoFechar: () => void;
+  aoMudar: (para: EtapaAvaliacao) => void;
+}) {
+  const { pendente, correr } = useAcaoComLista();
+  return (
+    <Modal titulo={`Em que fase está ${a.nome}?`} aoFechar={aoFechar}>
+      <ul className="mt-3 space-y-1" aria-busy={pendente}>
+        {ETAPAS.map((e) => {
+          const atual = e === a.etapa;
+          return (
+            <li key={e}>
+              <button
+                type="button"
+                disabled={pendente}
+                aria-current={atual ? "true" : undefined}
+                onClick={() => {
+                  if (atual) return aoFechar();
+                  const fd = new FormData();
+                  fd.set("id", a.id);
+                  fd.set("stage", e);
+                  correr(
+                    () => mudarEtapaAvaliacaoAction(fd),
+                    () => {
+                      aoMudar(e);
+                      aoFechar();
+                    },
+                  );
+                }}
+                className={`flex w-full items-center justify-between gap-3 rounded-inner px-3 py-2.5 text-left transition-colors disabled:opacity-60 ${
+                  atual ? "bg-marca/15" : "hover:bg-panel2"
+                }`}
+              >
+                <span className="min-w-0">
+                  <span className={`block text-sm font-medium ${atual ? "text-marca-tinta" : "text-fg"}`}>
+                    {ETAPA_LABEL[e]}
+                  </span>
+                  <span className="block text-xs leading-snug text-fg-muted">{ETAPA_EXPLICACAO[e]}</span>
+                </span>
+                {atual ? <Icone nome="certo" tamanho={18} className="shrink-0 text-marca-tinta" /> : null}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="mt-3 flex justify-end">
+        <button type="button" className="btn-ghost" onClick={aoFechar}>
+          Cancelar
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function Remover({ a, anexos, aoFechar }: { a: AvaliacaoNoFunil; anexos: number; aoFechar: () => void }) {
+  const { pendente, correr } = useAcaoComLista();
+  const leva = [
+    ...(a.temEstudo ? ["o estudo"] : []),
+    ...(a.notas ? ["as notas"] : []),
+    ...(anexos > 0 ? ["os documentos"] : []),
+  ];
+  return (
+    <Modal titulo={`Remover ${a.nome}?`} aoFechar={aoFechar}>
+      <p className="mt-2 text-sm leading-relaxed text-fg-muted">
+        {leva.length > 0
+          ? `Apaga também ${leva.join(", ").replace(/, ([^,]*)$/, " e $1")}, e não se pode desfazer.`
+          : "Não se pode desfazer."}{" "}
+        Se só a puseste de lado, muda-a para &ldquo;{ETAPA_LABEL.arquivada}&rdquo; e fica o registo.
+      </p>
+      <div className="mt-5 flex flex-wrap justify-end gap-2">
+        <button type="button" className="btn-ghost" onClick={aoFechar}>
+          Cancelar
+        </button>
         <button
           type="button"
-          onClick={() => setAberto((v) => !v)}
-          className="btn-ghost px-2 text-xs"
-          aria-expanded={aberto}
+          className="btn-secondary text-debt"
+          disabled={pendente}
+          onClick={() => {
+            const fd = new FormData();
+            fd.set("id", a.id);
+            correr(() => apagarAvaliacaoAction(fd), aoFechar);
+          }}
         >
-          {aberto ? "Fechar" : `Notas e documentos${anexos.length > 0 ? ` (${anexos.length})` : ""}`}
+          {pendente ? "A remover…" : "Remover"}
         </button>
-
-        {a.temEstudo ? (
-          <a href={linkParaAvaliar(a)} className="btn-ghost px-2 text-xs">
-            Reavaliar
-          </a>
-        ) : null}
-
-        <form action={apagarAvaliacaoAction} className="ml-auto">
-          <input type="hidden" name="id" value={a.id} />
-          <button type="submit" className="text-xs text-fg-faint hover:text-debt">
-            Apagar
-          </button>
-        </form>
       </div>
-
-      {aberto ? (
-        <div className="space-y-3">
-          <Notas a={a} />
-          <AvaliacaoAnexos
-            avaliacaoId={a.id}
-            anexos={anexos}
-            resumo={a.resumoIa ?? null}
-            resumoEm={a.resumoIaEm ?? null}
-            podeResumir={podeResumir}
-          />
-        </div>
-      ) : null}
-    </article>
+    </Modal>
   );
 }
 
 function BotaoGuardar() {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn-secondary text-xs" disabled={pending}>
-      {pending ? "A guardar…" : "Guardar"}
+    <button type="submit" className="btn-secondary" disabled={pending}>
+      {pending ? "A guardar…" : "Guardar notas"}
     </button>
   );
 }
@@ -260,23 +439,8 @@ function Notas({ a }: { a: AvaliacaoNoFunil }) {
   const [state, editar] = useFormState(editarAvaliacaoAction, vazio);
 
   return (
-    <form action={editar} className="space-y-2 border-t border-hair2 pt-3">
+    <form action={editar} className="space-y-4">
       <input type="hidden" name="id" value={a.id} />
-
-      {/* O campo do domínio da marca saiu: o logo descobre-se sozinho, na
-          criação e no «Pôr logos» lá de cima. */}
-      <div>
-        <label className="label" htmlFor={`sim-${a.id}`}>
-          Símbolo
-        </label>
-        <input
-          id={`sim-${a.id}`}
-          name="symbol"
-          defaultValue={a.simbolo ?? ""}
-          placeholder="googl.us"
-          className="input h-9 font-mono text-sm"
-        />
-      </div>
 
       <div>
         <label className="label" htmlFor={`notas-${a.id}`}>
@@ -286,20 +450,35 @@ function Notas({ a }: { a: AvaliacaoNoFunil }) {
           id={`notas-${a.id}`}
           name="notes"
           defaultValue={a.notas ?? ""}
-          rows={4}
-          placeholder="O que percebeste, o que falta confirmar, e o que rever na próxima apresentação de resultados."
-          className="input min-h-[5rem] resize-y text-sm"
+          rows={5}
+          placeholder="O que percebeste, o que falta confirmar, e o que rever nos próximos resultados."
+          className="input min-h-[7rem] resize-y"
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div>
+        <label className="label" htmlFor={`sim-${a.id}`}>
+          Símbolo na bolsa
+        </label>
+        <input
+          id={`sim-${a.id}`}
+          name="symbol"
+          defaultValue={a.simbolo ?? ""}
+          placeholder="googl.us"
+          autoCapitalize="none"
+          spellCheck={false}
+          className="input font-mono"
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
         <BotaoGuardar />
         {state.error ? (
-          <span role="alert" className="text-xs text-debt">
+          <span role="alert" className="text-[0.8125rem] text-debt">
             {state.error}
           </span>
         ) : state.ok ? (
-          <span className="text-xs text-credit">{state.message}</span>
+          <span role="status" className="text-[0.8125rem] text-fg-muted">{state.message}</span>
         ) : null}
       </div>
     </form>
@@ -327,7 +506,8 @@ function Emblema({
   const { letters, hue } = monogramFor(simbolo, nome);
   return (
     <span
-      className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-hair text-[0.6875rem] font-medium"
+      aria-hidden
+      className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-inner border border-hair text-[0.6875rem] font-medium"
       style={
         temLogo
           ? undefined
