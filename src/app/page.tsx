@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { FREE_LIMITS } from "@/lib/domain/limits";
 import { ContactForm } from "@/components/ContactForm";
+import { FilaDeEspera } from "@/components/FilaDeEspera";
 import { BrandMark } from "@/components/BrandMark";
 import { Reveal } from "@/components/landing/Reveal";
 import { ScrollState } from "@/components/ScrollState";
@@ -68,9 +70,10 @@ export default function LandingPage() {
       <PorqueEsta />
       <ProvaAnalise />
       <ComoFunciona />
-      <EAinda />
-      <ACaminho />
-      <Contacto />
+      <Confianca />
+      <Planos />
+      <Perguntas />
+      <Acesso />
       <SiteFooter />
     </div>
   );
@@ -89,7 +92,7 @@ function SiteHeader() {
         </span>
         <div className="flex items-center gap-2">
           <a href="#o-que-faz" className="btn-ghost hidden sm:inline-flex">O que faz</a>
-          <a href="#contacto" className="btn-ghost hidden sm:inline-flex">Falar connosco</a>
+          <a href="#planos" className="btn-ghost hidden sm:inline-flex">Quanto custa</a>
           {/*
             O mesmo botão da app, e a mesma preferência guardada: quem escolher
             o tema de dia aqui entra na app já com ele.
@@ -116,49 +119,82 @@ const AREAS = [
 function Hero() {
   return (
     <section className="mx-auto max-w-6xl px-6 pb-20 pt-14 sm:pt-20 lg:pb-28">
-      <div className="grid items-center gap-14 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8">
-        <div>
-          <p className="eyebrow animate-fade-in">Contas à moda do Porto</p>
+      {/*
+        No telemóvel, a ordem não é a do computador.
+        ───────────────────────────────────────────
+        Medido: o telemóvel do herói — que é a melhor prova que esta página tem,
+        porque se carrega nele e o saldo muda — começava aos 945 px, e a dobra
+        de um telemóvel está aos 844. Ficava 101 px abaixo, invisível. Acima da
+        dobra só havia título, um parágrafo de 49 palavras em sete linhas, dois
+        botões e sete pastilhas: a promessa toda, e nenhuma prova.
+
+        Agora as pastilhas e a linha de rodapé descem (`order-last`) e a peça
+        sobe para logo a seguir à ação. No computador, onde há duas colunas, a
+        ordem é a de sempre e nada disto pega.
+      */}
+      {/*
+        Três peças, e a grelha é que decide a ordem.
+        No telemóvel empilham-se pela ordem do HTML — promessa, ação, produto,
+        e só depois o resto. No computador, a coluna da esquerda volta a ser
+        uma só: a primeira peça em cima, a terceira por baixo, e o telemóvel ao
+        lado a ocupar as duas linhas. `gap-y-0` no `lg` devolve o espaçamento
+        às margens de sempre, senão a grelha metia 2,5 rem entre as duas metades
+        da coluna esquerda.
+      */}
+      <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-x-8 lg:gap-y-0">
+        <div className="lg:col-start-1 lg:row-start-1">
+          {/*
+            O sobretítulo passa a dizer o que isto É.
+            O "Contas à moda do Porto" continua no cabeçalho, dois centímetros
+            acima: repeti-lo aqui gastava a primeira linha da página a dizer
+            duas vezes a mesma coisa, e quem chega de fora continuava sem saber
+            que isto é uma app de contas partilhadas.
+          */}
+          <p className="eyebrow animate-fade-in">App de contas partilhadas e património</p>
           <h1 className="mt-5 max-w-2xl animate-fade-up font-display text-5xl font-semibold leading-[0.98] tracking-tightest text-balance sm:text-6xl">
             As contas da casa,
             <br />
             <span className="text-fg-muted">e o que vem a seguir.</span>
           </h1>
+          {/*
+            Uma linha, e não um parágrafo. As 49 palavras que aqui estavam
+            diziam a app inteira antes de se ver um único ecrã dela — e o resto
+            da página existe precisamente para as dizer com provas ao lado.
+          */}
           <p
-            className="mt-6 max-w-xl animate-fade-up text-lg leading-relaxed text-fg-muted text-pretty"
+            className="mt-6 max-w-lg animate-fade-up text-lg leading-relaxed text-fg-muted text-pretty"
             style={{ animationDelay: "60ms" }}
           >
-            Começa por dividir uma despesa em segundos. Depois carrega o extrato
-            e deixa de escrever à mão, vê para onde vai o dinheiro ao fim do
-            mês, soma o que tens menos o que deves e descobre em que ano
-            trabalhar passa a ser opcional. Tudo na mesma app.
+            Divide as contas da casa, traz o extrato do banco e soma tudo o que
+            tens menos o que deves. No mesmo sítio.
           </p>
+          {/*
+            Uma ação principal, e a segunda em texto.
+            Eram dois botões da mesma largura, e no telemóvel liam-se como duas
+            escolhas iguais — duas ações a competir dividem a resposta às duas.
+            E a principal dizia "quero saber mais", prometia informação e
+            entregava um formulário de contacto a catorze ecrãs de distância.
+            Agora leva à porta: o sítio onde se pede uma conta.
+          */}
           <div
-            className="mt-9 flex animate-fade-up flex-wrap gap-3"
+            className="mt-9 flex animate-fade-up flex-col items-start gap-4"
             style={{ animationDelay: "120ms" }}
           >
-            <a href="#contacto" className="btn-marca px-6 py-3 text-base">Quero saber mais</a>
-            <Link href="/login" className="btn-secondary px-6 py-3 text-base">Já tenho acesso</Link>
+            <a href="#acesso" className="btn-marca px-6 py-3 text-base">Pedir uma conta</a>
+            <Link
+              href="/login"
+              className="text-sm text-fg-muted underline-offset-4 hover:text-fg hover:underline"
+            >
+              Já tenho acesso
+            </Link>
           </div>
 
-          <ul
-            className="mt-10 flex animate-fade-up flex-wrap gap-2"
-            style={{ animationDelay: "160ms" }}
-            aria-label="Áreas da app"
-          >
-            {AREAS.map((a) => (
-              <li key={a} className="chip">{a}</li>
-            ))}
-          </ul>
-
-          <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.14em] text-fg-faint">
-            Nascido no Porto · Privado · Sem anúncios
-          </p>
         </div>
 
-        {/* O produto a funcionar, ao lado da promessa. */}
+        {/* O produto a funcionar, ao lado da promessa — e, no telemóvel, logo a
+            seguir a ela, que é o ponto de toda esta arrumação. */}
         <div
-          className="relative mx-auto w-full max-w-sm animate-fade-up lg:max-w-none"
+          className="relative mx-auto w-full max-w-sm animate-fade-up lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-w-none"
           style={{ animationDelay: "220ms" }}
         >
           {/*
@@ -213,6 +249,24 @@ function Hero() {
             Carrega em <span className="text-fg-muted">Meias</span> ou{" "}
             <span className="text-fg-muted">60/40</span>. Quem pagou não muda,
             só muda quanto cada um deve.
+          </p>
+        </div>
+
+        {/* O índice do que vem a seguir, e de quem somos. Abaixo da dobra no
+            telemóvel de propósito: não é isto que faz alguém ficar. */}
+        <div className="lg:col-start-1 lg:row-start-2">
+          <ul
+            className="flex animate-fade-up flex-wrap gap-2 lg:mt-10"
+            style={{ animationDelay: "160ms" }}
+            aria-label="Áreas da app"
+          >
+            {AREAS.map((a) => (
+              <li key={a} className="chip">{a}</li>
+            ))}
+          </ul>
+
+          <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.14em] text-fg-faint">
+            Nascido no Porto · Privado · Sem anúncios
           </p>
         </div>
       </div>
@@ -542,7 +596,7 @@ function ProvaImportar() {
           </div>
           <BrowserFrame
             url="rachar.pt/importar"
-            href="#contacto"
+            href="#acesso"
             accao="Quero isto para os meus extratos"
             className="peca-browser flutua mx-auto hidden md:block"
           >
@@ -628,7 +682,7 @@ function Investimentos() {
           </div>
           <BrowserFrame
             url="rachar.pt/patrimonio/ativos"
-            href="#contacto"
+            href="#acesso"
             accao="Quero ver a minha carteira assim"
             className="peca-browser flutua mx-auto hidden md:block"
           >
@@ -768,7 +822,7 @@ function ProvaAnalise() {
           </div>
           <BrowserFrame
             url="rachar.pt/relatorios"
-            href="#contacto"
+            href="#acesso"
             accao="Quero ver as minhas contas assim"
             className="peca-browser flutua mx-auto hidden md:block"
           >
@@ -829,37 +883,6 @@ function ComoFunciona() {
   );
 }
 
-const DETALHES: [string, string][] = [
-  ["App no telemóvel", "Instala-se no ecrã principal, em Android e iOS, e comporta-se como uma app. Tema claro e escuro."],
-  ["Recibos", "Anexas a fotografia do talão à despesa. Ficam em armazenamento privado, acessíveis só a quem partilha o ambiente."],
-  ["Ambientes e papéis", "Vários ambientes por pessoa, com convites. Quem só submete despesas não vê o resto, e o que precisa de aprovação espera por ela."],
-  ["Lembretes de importação", "Dizes de quanto em quanto tempo importas cada banco e a app avisa quando está na hora, e até que data já foi."],
-  ["Categorias e comerciantes", "Motor de classificação por regras, categorias próprias e metas mensais por categoria."],
-  ["Nada se apaga", "Um limite impede de criar mais; nunca faz desaparecer o que já lá está. Os teus dados são teus e saem em qualquer momento."],
-];
-
-function EAinda() {
-  return (
-    <section className="mx-auto max-w-5xl px-6 py-16 sm:py-24">
-      <Reveal>
-        <p className="eyebrow eyebrow-tick">E ainda</p>
-        <h2 className="mt-5 max-w-2xl font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-          Os pormenores que se notam ao terceiro mês.
-        </h2>
-      </Reveal>
-
-      <Reveal group as="ul" className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {DETALHES.map(([t, d]) => (
-          <li key={t} className="surface surface-lift p-6">
-            <p className="font-display text-[15px] font-semibold tracking-tight">{t}</p>
-            <p className="mt-2 text-sm leading-relaxed text-fg-muted text-pretty">{d}</p>
-          </li>
-        ))}
-      </Reveal>
-    </section>
-  );
-}
-
 const A_CAMINHO = [
   "Mais bancos, cartões e corretoras reconhecidos de origem",
   "Adicionar despesas offline, sincroniza depois",
@@ -869,50 +892,321 @@ const A_CAMINHO = [
   "Aprender a divisão habitual a partir do histórico",
 ];
 
-function ACaminho() {
+/**
+ * A objeção que uma app de dinheiro tem de responder antes de qualquer outra.
+ *
+ * As garantias estavam na página, mas espalhadas por quatro sítios — uma linha
+ * no rodapé do herói, uma célula da tabela de comparação, um cartão no "E
+ * ainda", uma palavra no rodapé. Juntas num bloco valem o que valem; soltas,
+ * lêem-se como enfeite.
+ *
+ * E faltava a mais forte de todas, que nem sequer estava escrita: **esta app
+ * nunca pede as credenciais do banco**. Quem pede o extrato tem de dizer o que
+ * não pede. Cada linha aqui já está na página de privacidade — nenhuma é nova,
+ * nenhuma promete mais do que o que lá está assinado.
+ */
+const CONFIANCA: [string, string][] = [
+  [
+    "Não ligamos nada ao teu banco",
+    "Não há credenciais bancárias, não há acesso à tua conta. És tu que trazes o ficheiro do extrato, quando quiseres.",
+  ],
+  [
+    "Sem anúncios e sem vender nada",
+    "Não há publicidade dentro nem fora da app, e os teus dados não são partilhados com ninguém. Não é esse o negócio.",
+  ],
+  [
+    "Os dados saem quando quiseres",
+    "Exportação em CSV dentro da app, em Relatórios. Entraste por tua vontade e sais pela mesma porta.",
+  ],
+  [
+    "Guardados na Irlanda",
+    "Numa base de dados alojada pela Supabase na Irlanda, com a ligação cifrada. Os recibos ficam em armazenamento privado, só para quem partilha o ambiente.",
+  ],
+  [
+    "Um limite nunca apaga nada",
+    "Um tecto impede de criar mais; não faz desaparecer o que já lá está. Dados financeiros de alguém não somem por causa de uma linha de configuração.",
+  ],
+  [
+    "Privado por omissão",
+    "Fora desta página, do login e das páginas legais, nada da app é acessível sem sessão. Nem aos motores de busca.",
+  ],
+];
+
+function Confianca() {
+  return (
+    <section id="confianca" className="mx-auto max-w-5xl px-6 py-20 sm:py-28">
+      <Reveal>
+        <p className="eyebrow eyebrow-tick">Confiança</p>
+        <h2 className="mt-5 max-w-2xl font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+          Pedimos-te o extrato. Convém dizer o que não pedimos.
+        </h2>
+      </Reveal>
+
+      <Reveal group as="ul" className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {CONFIANCA.map(([t, d]) => (
+          <li key={t} className="surface surface-lift p-6">
+            <p className="font-display text-[15px] font-semibold tracking-tight">{t}</p>
+            <p className="mt-2 text-sm leading-relaxed text-fg-muted text-pretty">{d}</p>
+          </li>
+        ))}
+      </Reveal>
+
+      <Reveal>
+        <p className="mt-8 text-sm text-fg-muted">
+          Está tudo escrito por extenso na{" "}
+          <Link href="/privacidade" className="text-fg underline-offset-4 hover:underline">
+            página de privacidade
+          </Link>
+          .
+        </p>
+      </Reveal>
+    </section>
+  );
+}
+
+/**
+ * Os planos, que a página nunca mencionou.
+ *
+ * Os tectos existem no código (`domain/limits.ts`) desde que o registo abriu, e
+ * a página não dizia nenhum: quem quisesse saber o que custa tinha de perguntar
+ * por email, e a maior parte das pessoas não pergunta — fecha o separador.
+ *
+ * **Os números são lidos do `FREE_LIMITS`, não copiados.** Mudar um tecto no
+ * domínio muda-o nesta página no mesmo instante; não há como ficarem a dizer
+ * coisas diferentes, que é o que acontece sempre que um número de produto é
+ * escrito à mão numa página de marketing.
+ *
+ * Não há preço nenhum escrito porque não há preço nenhum: não existe cobrança
+ * na app, e o plano sem tectos abre-se caso a caso. Quando houver, é aqui que
+ * entra — e só então.
+ */
+function Planos() {
+  return (
+    <section id="planos" className="wash relative isolate py-20 sm:py-28">
+      <div className="mx-auto max-w-4xl px-6">
+        <Reveal>
+          <p className="eyebrow eyebrow-tick">Quanto custa</p>
+          <h2 className="mt-5 max-w-2xl font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+            Hoje, nada.
+          </h2>
+          <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-fg-muted text-pretty">
+            Não há cobrança nenhuma na app. Há um tecto no plano gratuito, que
+            existe para se poder experimentar tudo sem isto virar alojamento de
+            dados financeiros de desconhecidos — e que nunca apaga nada.
+          </p>
+        </Reveal>
+
+        <Reveal group as="div" className="mt-12 grid gap-4 sm:grid-cols-2">
+          <div className="surface p-7">
+            <p className="eyebrow">Gratuito</p>
+            <p className="mt-4 font-display text-4xl font-semibold tracking-tightest">0 €</p>
+            <p className="mt-2 text-sm text-fg-muted">Com a app toda lá dentro, e estes tectos:</p>
+            <ul className="mt-5 space-y-2 text-sm text-fg-muted">
+              {[
+                [`${FREE_LIMITS.expenses} despesas`, "por ambiente"],
+                [`${FREE_LIMITS.assets} investimentos`, "ações, fundos, cripto"],
+                [`${FREE_LIMITS.members} pessoas`, "que é o produto, não uma restrição"],
+                [`${FREE_LIMITS.spaces} ambiente`, "uma casa, uma conta partilhada"],
+              ].map(([q, n]) => (
+                <li key={q} className="flex items-baseline gap-2.5">
+                  <span aria-hidden className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-marca-tinta" />
+                  <span>
+                    <span className="tnum text-fg">{q}</span>
+                    <span className="text-fg-faint"> · {n}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="surface p-7">
+            <p className="eyebrow">Sem tectos</p>
+            <p className="mt-4 font-display text-4xl font-semibold tracking-tightest text-fg-muted">
+              Caso a caso
+            </p>
+            <p className="mt-2 text-sm text-fg-muted">
+              Para quem precisa de mais do que isto: mais despesas, mais bens,
+              mais gente, mais ambientes.
+            </p>
+            <p className="mt-5 text-sm leading-relaxed text-fg-muted text-pretty">
+              Não há uma página de pagamento porque ainda não há preço. Pede
+              acesso e falamos — e enquanto não houver, não há fatura nenhuma a
+              aparecer por surpresa.
+            </p>
+            <a
+              href="#acesso"
+              className="mt-6 inline-block text-sm text-fg underline-offset-4 hover:underline"
+            >
+              Pedir uma conta
+            </a>
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * As perguntas, nas palavras de quem as faz.
+ *
+ * Absorve a secção "A caminho", que era uma lista de promessas com secção
+ * própria: o que ainda não existe é uma objeção, não um argumento de venda, e
+ * vive melhor dentro da última pergunta do que num bloco a seguir às provas.
+ *
+ * Em `<details>` nativos: abrem sem JavaScript nenhum, o browser trata do
+ * teclado e do leitor de ecrã, e o texto das respostas está no HTML desde o
+ * primeiro byte — um motor de busca lê-as todas mesmo fechadas.
+ */
+const FAQ: [string, React.ReactNode][] = [
+  [
+    "Tenho de ligar a app ao meu banco?",
+    <>
+      Não, e não há forma de o fazer: a app não pede credenciais bancárias nem
+      liga a nenhuma conta. Descarregas o extrato do teu banco — Excel, CSV ou
+      o PDF do cartão — e carrega-lo aqui. Quem traz os dados és tu.
+    </>,
+  ],
+  [
+    "Funciona com o meu banco?",
+    <>
+      As colunas são reconhecidas sozinhas na maior parte dos ficheiros, e
+      quando o formato é novo ensinas-lho uma vez e fica aprendido para quem
+      vier a seguir. Também lê ficheiros de corretoras. Se o teu banco não
+      estiver a dar-se bem, diz-nos qual é.
+    </>,
+  ],
+  [
+    "E se eu carregar o mesmo extrato duas vezes?",
+    <>
+      Cada transação entra uma só vez. A deduplicação é por uma chave estável,
+      e — o que é mais difícil — dois movimentos parecidos no mesmo dia
+      continuam a ser dois. Dois cafés iguais não se colam num só.
+    </>,
+  ],
+  [
+    "Dá para usar no telemóvel?",
+    <>
+      Instala-se no ecrã principal em Android e iOS e comporta-se como uma app,
+      com tema claro e escuro. Registar uma despesa partilhada são poucos
+      toques.
+    </>,
+  ],
+  [
+    "O que acontece quando chego ao tecto do plano gratuito?",
+    <>
+      Deixas de poder criar mais, e mais nada. O que já lá está não desaparece,
+      continua visível e continua a sair em CSV. E avisamos-te antes de
+      chegares lá, não depois.
+    </>,
+  ],
+  [
+    "Dá para usar com mais do que uma casa, ou com quem só mete despesas?",
+    <>
+      Dá: tens vários ambientes, cada um com os seus convites e papéis. Quem só
+      submete despesas não vê o saldo nem o património, e o que regista fica à
+      espera de aprovação.
+    </>,
+  ],
+  [
+    "Tenho de me lembrar de importar?",
+    <>
+      Não. Dizes de quanto em quanto tempo importas cada banco e a app avisa
+      quando está na hora, dizendo até que data já foi buscar. As categorias
+      aprendem-se por regras tuas, e podes pôr metas mensais por categoria.
+    </>,
+  ],
+  [
+    "O que é que ainda não faz?",
+    <>
+      Tudo o que esta página mostra já funciona hoje. Por fazer, pela ordem em
+      que fazem diferença:{" "}
+      {A_CAMINHO.map((r, i) => (
+        <span key={r}>
+          {i > 0 ? "; " : ""}
+          <span className="text-fg">{r.toLowerCase()}</span>
+        </span>
+      ))}
+      .
+    </>,
+  ],
+];
+
+function Perguntas() {
   return (
     <section className="mx-auto max-w-3xl px-6 py-20 sm:py-28">
       <Reveal>
-        <p className="eyebrow eyebrow-tick">A caminho</p>
+        <p className="eyebrow eyebrow-tick">Perguntas</p>
         <h2 className="mt-5 font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-          Desenvolvimentos futuros
+          O que toda a gente pergunta primeiro.
         </h2>
-        <p className="mt-4 max-w-xl text-[15px] text-fg-muted text-pretty">
-          Tudo o que está em cima nesta página já funciona hoje. Estas são as
-          próximas peças, pela ordem em que fazem mais diferença no dia a dia.
-        </p>
       </Reveal>
 
-      <Reveal group as="ol" className="mt-10 space-y-4">
-        {A_CAMINHO.map((r, i) => (
-          <li key={r} className="flex items-baseline gap-4">
-            <span className="font-mono text-xs text-fg-faint">
-              {String(i + 1).padStart(2, "0")}
-            </span>
-            <span className="text-[15px] text-fg">{r}</span>
-          </li>
+      <Reveal group as="div" className="mt-10 divide-y divide-hair2 border-y border-hair2">
+        {FAQ.map(([q, a]) => (
+          <details key={q} className="group py-5">
+            <summary className="flex cursor-pointer list-none items-baseline justify-between gap-6 text-[15px] font-medium text-fg marker:hidden">
+              {q}
+              <span
+                aria-hidden
+                className="mt-0.5 shrink-0 font-mono text-fg-faint transition-transform duration-200 group-open:rotate-45"
+              >
+                +
+              </span>
+            </summary>
+            <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-fg-muted text-pretty">
+              {a}
+            </p>
+          </details>
         ))}
       </Reveal>
     </section>
   );
 }
 
-function Contacto() {
+function Acesso() {
   return (
-    <section id="contacto" className="mx-auto max-w-2xl px-6 pb-24 pt-24 sm:pt-36">
+    <section id="acesso" className="mx-auto max-w-2xl px-6 pb-24 pt-24 sm:pt-32">
       <Reveal>
-        <p className="eyebrow eyebrow-tick">Falar connosco</p>
+        <p className="eyebrow eyebrow-tick">Acesso</p>
         <h2 className="mt-5 font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
           Queres usar com quem partilhas casa?
         </h2>
         <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-fg-muted text-pretty">
-          Deixa o teu contacto e uma palavra sobre o que precisas: dividir as
-          contas da casa, pôr o património num sítio só, ou as duas coisas.
-          Respondemos pessoalmente, sem compromisso.
+          Abrimos poucas contas por dia, de propósito: é o que nos deixa cuidar
+          bem de cada uma. Deixa o teu email e avisamos-te quando for a tua vez.
         </p>
         <div className="mt-8">
-          <ContactForm />
+          <FilaDeEspera source="landing" />
         </div>
+      </Reveal>
+
+      {/*
+        O formulário de contacto fica fechado, e é de propósito.
+        Dois formulários abertos um por baixo do outro são duas perguntas ao
+        mesmo tempo, e a que interessa é a de cima. Fechado, continua a um
+        toque de distância para quem quer perguntar em vez de pedir — e devolve
+        meio ecrã à última secção da página.
+      */}
+      <Reveal>
+        <details className="group mt-12 border-t border-hair2 pt-8">
+          <summary className="flex cursor-pointer list-none items-center gap-2 text-[15px] text-fg-muted marker:hidden hover:text-fg">
+            <span
+              aria-hidden
+              className="font-mono text-fg-faint transition-transform duration-200 group-open:rotate-45"
+            >
+              +
+            </span>
+            Prefiro perguntar primeiro
+          </summary>
+          <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-fg-muted text-pretty">
+            Deixa o contacto e uma palavra sobre o que precisas: dividir as
+            contas da casa, pôr o património num sítio só, ou as duas coisas.
+            Respondemos pessoalmente, sem compromisso.
+          </p>
+          <div className="mt-6">
+            <ContactForm />
+          </div>
+        </details>
       </Reveal>
     </section>
   );
