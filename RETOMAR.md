@@ -3,14 +3,60 @@
 > **Lê isto primeiro.** É o ponto de situação da última sessão, verificado contra
 > o repositório, a base de dados e o GitHub — não de memória.
 >
-> Última atualização: 2026-12-04. **Começa pela secção 0-hoje.**
+> Última atualização: 2027-01-02. **Começa pela secção 0-hoje.**
 >
-> A base é o `main` em **`c79a0a9`** (PRs #54 a #58, todos em produção em
-> www.rachar.pt). Sem migrações novas desde então — as últimas aplicadas
-> continuam a ser a **0044 e a 0045**.
+> A base é o `main` em **`5cfc16a`**. Sem migrações novas — as últimas
+> aplicadas continuam a ser a **0044 e a 0045**.
 >
 > Nada por decidir pelo Tiago.
 
+---
+
+## 0-hoje. Sessão de 2027-01-02 — a landing revista
+
+Pedido: *"avalia através do 21st.dev e outros similares se há alguma melhoria
+recomendada para a homepage… foco na qualidade, user friendly e cativante"*, e
+depois *"melhora tudo"*.
+
+### O que se mediu
+
+Li o que o 21st.dev escreve sobre secções de uma landing e sobre heróis, e medi
+a página no browser a 1440 e a 390 px. O acabamento estava acima da média (o
+ecrã do herói é HTML vivo e interativo, a página pinta em 130–200 ms); o que
+estava mal era a ordem.
+
+- **O telemóvel do herói começava aos 945 px, com a dobra aos 844.** A melhor
+  prova da página era invisível no telemóvel.
+- Dois botões da mesma largura, e a ação principal levava a um formulário de
+  contacto a catorze ecrãs de distância.
+- **A fila de espera só existia atrás de `/login?cheio=1`.** A landing não
+  tinha porta nenhuma.
+- **Nenhum preço**, com dois planos no código.
+- As garantias espalhadas por quatro sítios, e em lado nenhum a mais forte: a
+  app **não pede credenciais bancárias**.
+- "O que se ouve" ocupava 2 992 px — 24% da página — para dizer que não são
+  testemunhos.
+
+### O que mudou
+
+Herói em três peças (o produto sobe para os 626 px, acima da dobra), uma ação
+principal que leva à porta, a fila de espera na última secção, e três blocos
+novos: **Confiança**, **Quanto custa** (lê o `FREE_LIMITS`, não o copia) e
+**Perguntas** (que absorveu o "A caminho"). Saiu o "E ainda". O anel passou de
+320vh para 240vh.
+
+Comprimento praticamente igual (14,1 → 14,3 ecrãs; 19,3 → 19,7 no telemóvel):
+trocou-se enchimento por substância. Ver o `DECISOES.md` para o porquê de cada
+uma.
+
+### Por fazer nesta frente
+
+- **Dados estruturados de FAQ** (`FAQPage`): a página passou a ter perguntas
+  reais, mas as respostas são JSX e duplicá-las em texto arriscava-as a
+  divergir. Vale a pena quando alguém quiser fazê-lo com uma fonte só.
+- **Se o `AUTH_OPEN_REGISTRATION` algum dia ficar ligado**, a ação principal
+  deixa de ser a fila e passa a ser criar conta. Hoje não há botão de SSO na
+  UI, por isso a fila é a resposta honesta.
 ---
 
 ## 0-hoje. Sessão de 2026-12-04 — os cantos encaixados

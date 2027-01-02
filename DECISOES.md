@@ -3302,3 +3302,57 @@ da app a servir e de um Chromium, e não entra no `npm run test`. O que entra é
 num degrau sem mexer nos outros, a aritmética deixa de fechar. Confirmado a
 apanhar o bug original — pus o campo de volta nos 14 px e o teste respondeu
 "de fora r=20 com folga 16 pede 10 lá dentro, e tem 14".
+
+### A landing: a prova acima da dobra, e uma porta que existe
+
+Revista contra o que o 21st.dev escreve sobre heróis e secções de uma landing,
+e medida no browser. O que estava bem era o acabamento; o que estava mal era a
+ordem.
+
+**O telemóvel do herói começava 101 px abaixo da dobra.** Medido: a peça
+começava aos 945 px e a dobra de um telemóvel está aos 844. A melhor prova
+desta página — o ecrã onde se carrega em "Meias" e o saldo muda, que é HTML
+vivo e não uma imagem — era invisível a quem chega pelo telemóvel. Acima da
+dobra só havia promessa: título, 49 palavras em sete linhas, dois botões e
+sete pastilhas. Agora o herói são três peças colocadas na grelha: promessa e
+ação em cima, produto a seguir, índice e rodapé abaixo. No computador, onde há
+duas colunas, a ordem é a de sempre.
+
+**Dois botões da mesma largura dividem a resposta aos dois.** Passa a haver uma
+ação principal e uma ligação de texto. E a principal dizia "quero saber mais":
+prometia informação e entregava um formulário de contacto a catorze ecrãs de
+distância.
+
+**Não havia porta.** A fila de espera — o formulário que existe precisamente
+para guardar o email de quem quer entrar — só aparecia atrás de
+`/login?cheio=1`, onde se cai por acidente. Na landing, a única entrada era o
+contacto, e quem queria experimentar carregava em "Entrar", que está escrito
+para quem já tem acesso. A fila sobe para a última secção e é para lá que aponta
+a ação principal, do herói e do meio da página. O contacto fica fechado num
+`details`: dois formulários abertos são duas perguntas ao mesmo tempo.
+
+**Não havia preço, e havia planos no código.** Os tectos do `FREE_LIMITS`
+existem desde que o registo abriu e a página não dizia nenhum — quem quisesse
+saber o que custa tinha de perguntar por email, e a maior parte fecha o
+separador. O bloco lê os números **da própria constante**: um tecto que mude no
+domínio muda aqui no mesmo instante. Não se inventou preço nenhum porque não
+há: não existe cobrança na app, e está escrito assim.
+
+**Faltava o bloco de confiança, e faltava o argumento mais forte.** As garantias
+estavam espalhadas por quatro sítios. E em lado nenhum se dizia que **a app
+nunca pede as credenciais do banco** — numa app que pede o extrato, é *a*
+objeção. Cada linha do bloco já estava na página de privacidade; nenhuma
+promete mais do que o que lá está.
+
+**O maior bloco era o que menos provava.** "O que se ouve" ocupava 2 992 px —
+um quarto da página — para dizer, por escrito, que não são testemunhos. O anel
+continua com as mesmas seis frases e as mesmas seis paragens; o que encolheu foi
+o curso do scroll, de 320vh para 240vh. As percentagens dos fotogramas são
+relativas ao rolo e acompanham sozinhas.
+
+**O comprimento ficou igual, e isso é o resultado, não um falhanço.** 14,1 → 14,3
+ecrãs no computador, 19,3 → 19,7 no telemóvel. Saíram dois blocos fracos ("E
+ainda", "A caminho" — o segundo virou a última pergunta do FAQ), entraram três
+que decidem, e o maior encolheu um quarto. Trocou-se enchimento por substância
+ao mesmo preço. Chegar a menos de nove blocos, como o artigo recomenda, obrigava
+a cortar uma secção de funcionalidades — e a amplitude é o argumento desta app.
