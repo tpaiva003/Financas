@@ -172,7 +172,7 @@ function MemberRow({
       {accounts.length > 0 && !member.linkedUserId ? (
         <form action={linkAction} className="mt-2 flex flex-wrap items-center gap-2">
           <input type="hidden" name="memberId" value={member.id} />
-          <label className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-fg-faint" htmlFor={`acc-${member.id}`}>
+          <label className="text-[0.8125rem] text-fg-faint" htmlFor={`acc-${member.id}`}>
             Conta
           </label>
           <select

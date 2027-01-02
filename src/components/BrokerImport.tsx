@@ -344,7 +344,7 @@ function FileCard({
           {file.problem ? (
             <p className="mt-1 text-xs text-debt">{file.problem}</p>
           ) : (
-            <p className="mt-0.5 font-mono text-[0.625rem] uppercase tracking-[0.04em] text-fg-faint">
+            <p className="mt-0.5 text-[0.8125rem] text-fg-faint">
               {file.mappingLabel}
             </p>
           )}

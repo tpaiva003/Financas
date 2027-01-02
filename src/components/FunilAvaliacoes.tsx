@@ -125,7 +125,7 @@ function Cartao({
           <Emblema id={a.id} nome={a.nome} simbolo={a.simbolo} temLogo={Boolean(a.logoDomain)} />
           <div className="min-w-0">
             <p className="truncate font-medium text-fg">{a.nome}</p>
-            <p className="font-mono text-xs uppercase text-fg-faint">
+            <p className="text-xs text-fg-faint">
               {a.simbolo ?? "sem símbolo"}
             </p>
           </div>

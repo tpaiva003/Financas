@@ -110,7 +110,7 @@ function SubmitBtn({
   return (
     <button type="submit" disabled={disabled || pending} className={`${cls} w-full flex-col py-3`}>
       <span>{pending ? "A processar…" : label}</span>
-      {hint ? <span className="mt-0.5 font-mono text-[0.625rem] uppercase tracking-[0.06em] opacity-70">{hint}</span> : null}
+      {hint ? <span className="mt-0.5 text-[0.8125rem] opacity-70">{hint}</span> : null}
     </button>
   );
 }

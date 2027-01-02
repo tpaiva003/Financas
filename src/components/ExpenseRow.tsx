@@ -99,7 +99,7 @@ export function ExpenseRow({
               <span className="shrink-0 text-fg-faint" title="Tem recibo" aria-label="Tem recibo">📎</span>
             ) : null}
           </div>
-          <p className="mt-0.5 truncate apertado:whitespace-normal font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
+          <p className="mt-0.5 truncate apertado:whitespace-normal text-[0.8125rem] text-fg-faint">
             {date} · {categoryName} · {payerName}
             {expense.kind === "shared" ? ` · ${splitLabel(expense)}` : ""}
           </p>

@@ -127,7 +127,7 @@ export function AddExpenseForm({
           />
         </div>
         <p
-          className={`mt-2 font-mono text-[0.6875rem] uppercase tracking-[0.04em] ${
+          className={`mt-2 text-[0.8125rem] ${
             entrada ? "text-credit" : "text-fg-faint"
           }`}
         >

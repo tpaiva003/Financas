@@ -69,12 +69,12 @@ function TemplateRow({
             {t.description}
             {t.status === "paused" ? <span className="ml-2 chip border-hair text-fg-faint">Em pausa</span> : null}
           </p>
-          <p className="mt-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
+          <p className="mt-0.5 text-[0.8125rem] text-fg-faint">
             <span className="dinheiro">{t.amountLabel}</span> · {t.frequencyLabel} · próxima{" "}
             {new Date(t.nextDate).toLocaleDateString("pt-PT")}
             {t.endDate ? ` · até ${new Date(t.endDate).toLocaleDateString("pt-PT")}` : ""}
           </p>
-          <p className="mt-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
+          <p className="mt-0.5 text-[0.8125rem] text-fg-faint">
             {t.categoryName} · paga {t.payerName} · {t.valueType === "variable" ? "valor variável" : "valor fixo"}
           </p>
         </div>

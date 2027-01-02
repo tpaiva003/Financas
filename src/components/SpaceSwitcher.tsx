@@ -21,24 +21,24 @@ export function SpaceSwitcher({
   const { aberto: open, setAberto: setOpen, caixa, botao, aoPerderFoco } = usePainelSuspenso();
 
   return (
-    <div ref={caixa} className="relative min-w-0 apertado:order-last apertado:w-full" onBlur={aoPerderFoco}>
+    <div ref={caixa} className="relative min-w-0 apertado:order-last apertado:w-full lg:w-full" onBlur={aoPerderFoco}>
       <button
         ref={botao}
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-hair px-3 py-1.5 text-sm text-fg transition hover:border-fg/30"
+        className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-hair px-3 lg:w-full lg:justify-between lg:px-4 py-1.5 text-sm text-fg transition hover:border-fg/30"
         aria-expanded={open}
         aria-controls="menu-ambientes"
         aria-label={`Ambiente: ${currentName}`}
       >
-        <span className="max-w-[9rem] truncate apertado:max-w-full">{currentName}</span>
+        <span className="max-w-[9rem] truncate apertado:max-w-full lg:max-w-full">{currentName}</span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
           <path d="M6 9l6 6 6-6" />
         </svg>
       </button>
 
       {open ? (
-          <div id="menu-ambientes" className="menu absolute left-0 z-40 mt-2 w-60">
+          <div id="menu-ambientes" className="menu absolute left-0 z-40 mt-2 w-[min(15rem,80vw)] lg:w-full">
             <p className="eyebrow px-3 pb-1.5 pt-2">Ambientes</p>
             {spaces.map((s) => (
               <form action={setCurrentSpaceAction} key={s.id}>
@@ -49,7 +49,7 @@ export function SpaceSwitcher({
                   className={`menu-item ${s.id === currentId ? "text-fg" : ""}`}
                 >
                   <span className="truncate">{s.name}</span>
-                  {s.id === currentId ? <span aria-hidden className="text-credit">✓</span> : null}
+                  {s.id === currentId ? <span aria-hidden className="text-marca-tinta">✓</span> : null}
                 </button>
               </form>
             ))}

@@ -301,7 +301,7 @@ export function NetWorthChart({
         const delta = anterior ? p.netCents - anterior.netCents : null;
         return (
           <p aria-live="polite" className="mb-2 flex flex-wrap items-baseline gap-x-2 text-xs">
-            <span className="font-mono uppercase tracking-[0.04em] text-fg-faint">
+            <span className=" text-fg-faint">
               {p.label}
             </span>
             <span className="font-mono tnum text-fg"><span className="dinheiro">{formatCents(p.netCents)}</span></span>
@@ -469,7 +469,7 @@ export function NetWorthChart({
         })}
       </svg>
 
-      <div className="mt-2 flex justify-between font-mono text-[0.625rem] uppercase tracking-[0.04em] text-fg-faint">
+      <div className="mt-2 flex justify-between text-[0.8125rem] text-fg-faint">
         <span>{points[0]!.label}</span>
         {points.length > 2 ? <span>{points[Math.floor(points.length / 2)]!.label}</span> : null}
         <span>{points.at(-1)!.label}</span>

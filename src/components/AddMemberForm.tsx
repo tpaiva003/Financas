@@ -102,7 +102,7 @@ export function AddMemberForm() {
           </div>
         ) : null}
 
-        <p className="mt-2 font-mono text-[0.625rem] uppercase tracking-[0.04em] text-fg-faint">
+        <p className="mt-2 text-[0.8125rem] text-fg-faint">
           Só afeta divisões em partes iguais · o que já foi acertado não muda
         </p>
       </fieldset>
@@ -131,7 +131,7 @@ export function AddMemberForm() {
             placeholder="email@exemplo.pt"
             className="input"
           />
-          <p className="mt-1.5 font-mono text-[0.625rem] uppercase tracking-[0.04em] text-fg-faint">
+          <p className="mt-1.5 text-[0.8125rem] text-fg-faint">
             Recebe um convite por email e escolhe a palavra-chave ao aceitar ·
             só submete despesas (pagador e divisão entre os membros plenos)
           </p>

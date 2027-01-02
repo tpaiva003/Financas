@@ -93,7 +93,7 @@ export function AddRecurringForm({
         </div>
       </div>
       {valueType === "variable" ? (
-        <p className="-mt-2 font-mono text-[0.625rem] uppercase tracking-[0.04em] text-fg-faint">
+        <p className="-mt-2 text-[0.8125rem] text-fg-faint">
           A despesa é criada pendente e só entra no saldo após confirmares o valor real.
         </p>
       ) : null}

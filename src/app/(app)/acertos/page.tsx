@@ -104,7 +104,7 @@ export default async function AcertosPage() {
                   <p className="truncate text-[0.9375rem] font-medium text-fg">
                     {nameOf(s.fromUserId)} → {nameOf(s.toUserId)}
                   </p>
-                  <p className="mt-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
+                  <p className="mt-0.5 text-[0.8125rem] text-fg-faint">
                     {new Date(s.date).toLocaleDateString("pt-PT")}
                     {s.note ? ` · ${s.note}` : ""}
                   </p>

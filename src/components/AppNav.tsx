@@ -4,10 +4,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { SECTIONS, isSectionActive, moreLinks } from "@/lib/nav";
+import { quantos } from "@/lib/texto";
 import { usePainelSuspenso } from "./usePainelSuspenso";
+import { abrirProcura } from "./Procura";
+import { ThemeToggle } from "./ThemeToggle";
+import { Icone } from "./ui/Icones";
 
 /**
- * Topo da app: quatro secções fixas e um menu "Mais" para o resto.
+ * Topo da app no telemóvel e no tablet: as quatro secções (quando cabem) e um
+ * menu "Mais" para o resto. No computador é a `BarraLateral` que faz isto.
  *
  * A regra é o topo não crescer com as funcionalidades. Tudo o que é ocasional
  * (acertos, ambiente) ou administrativo (mensagens, consola) fica no menu, e as
@@ -53,12 +58,18 @@ export function AppNav({
       {pendingApprovals > 0 ? (
         <Link
           href="/aprovacoes"
-          className="flex items-center gap-1.5 rounded-full border border-debt/30 bg-debt/10 px-2.5 py-1 text-xs font-medium text-debt transition hover:bg-debt/20"
-          aria-label={`${pendingApprovals} despesas por aprovar`}
+          className="flex items-center gap-1.5 rounded-full border border-marca-tinta/40 bg-marca/15 px-2.5 py-1 text-xs font-medium text-marca-tinta transition hover:bg-marca/25"
+          aria-label={`${quantos(pendingApprovals, "despesa")} por aprovar`}
         >
           ✓ {pendingApprovals}
         </Link>
       ) : null}
+
+      {/* No tablet não há barra de baixo nem barra lateral: é aqui que se adiciona. */}
+      <Link href="/despesas/nova" className="btn-primary hidden px-3.5 py-1.5 sm:inline-flex">
+        <Icone nome="mais" tamanho={16} />
+        Despesa
+      </Link>
 
       <nav aria-label="Secções" className="mr-1 hidden items-center gap-1 sm:flex">
         {SECTIONS.map((s) => (
@@ -67,7 +78,7 @@ export function AppNav({
             href={s.href}
             aria-current={isSectionActive(s, pathname) ? "page" : undefined}
             className={`rounded-full px-3.5 py-1.5 text-sm transition-colors ${
-              isSectionActive(s, pathname) ? "bg-panel2 text-fg" : "text-fg-muted hover:text-fg"
+              isSectionActive(s, pathname) ? "bg-marca/15 font-medium text-marca-tinta" : "text-fg-muted hover:text-fg"
             }`}
           >
             {s.label}
@@ -87,7 +98,7 @@ export function AppNav({
         >
           Mais
           {moreBadge > 0 ? (
-            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-credit px-1 text-[0.6875rem] font-semibold leading-none text-bg">
+            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-marca px-1 text-xs font-semibold leading-none text-white">
               {moreBadge}
             </span>
           ) : null}
@@ -101,16 +112,31 @@ export function AppNav({
               </span>
               {userName}
             </p>
+            <button
+              type="button"
+              className="menu-item"
+              onClick={() => {
+                setOpen(false);
+                abrirProcura();
+              }}
+            >
+              Procurar
+              <Icone nome="procurar" tamanho={16} />
+            </button>
             {extra.map((l) => (
               <Link key={l.href} href={l.href} className="menu-item" onClick={() => setOpen(false)}>
                 {l.label}
                 {l.href === "/mensagens" && unreadMessages > 0 ? (
-                  <span className="grid h-5 min-w-5 place-items-center rounded-full bg-credit px-1 text-[0.6875rem] font-semibold leading-none text-bg">
+                  <span className="grid h-5 min-w-5 place-items-center rounded-full bg-marca px-1 text-xs font-semibold leading-none text-white">
                     {unreadMessages}
                   </span>
                 ) : null}
               </Link>
             ))}
+            <div className="flex items-center justify-between gap-2 px-3 py-1 text-sm text-fg-muted">
+              Tema
+              <ThemeToggle />
+            </div>
             {/* "Sair" separa-se por um espaço, não por um fio. */}
             <button
               type="button"

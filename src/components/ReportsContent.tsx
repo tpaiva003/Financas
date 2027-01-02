@@ -240,7 +240,7 @@ async function CorpoDoRelatorio({
               {/* Distinto do seletor de período lá em cima: aqui é a janela da
                   média, e sem rótulo os dois liam-se como o mesmo controlo. */}
               <div className="flex items-center gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-fg-faint">
+              <span className="text-[0.8125rem] text-fg-faint">
                 média de
               </span>
               <div className="flex items-center gap-1 rounded-full border border-hair p-1 text-xs">

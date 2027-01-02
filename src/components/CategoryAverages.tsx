@@ -90,7 +90,7 @@ export function CategoryAverages({
         </p>
         {/* Legenda das marcas da barra. */}
         {hasReference ? (
-          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[0.625rem] uppercase tracking-[0.06em] text-fg-faint">
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.8125rem] text-fg-faint">
             <span className="flex items-center gap-1.5">
               <span className="inline-block h-2 w-4 rounded-sm bg-fg/60" /> este período
             </span>
@@ -239,7 +239,7 @@ function BarRow({
 
       {editable ? (
         <details className="mt-1.5">
-          <summary className="cursor-pointer font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-fg-faint hover:text-fg-muted">
+          <summary className="cursor-pointer text-[0.8125rem] text-fg-faint hover:text-fg-muted">
             {row.goalCents === null ? "Definir meta mensal" : "Alterar meta"}
           </summary>
           <form action={saveSpendingGoalAction} className="mt-2 flex flex-wrap items-center gap-2">

@@ -74,7 +74,7 @@ function Grupo({ grupo }: { grupo: GrupoDuplicado }) {
 
   return (
     <div className="rounded-lg border border-hair bg-panel2/40 p-3">
-      <p className="font-mono text-[0.6875rem] uppercase text-fg-faint">{grupo.simbolo}</p>
+      <p className="text-[0.8125rem] text-fg-faint">{grupo.simbolo}</p>
 
       <fieldset className="mt-2 space-y-1.5">
         <legend className="sr-only">Qual dos registos fica</legend>

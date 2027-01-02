@@ -220,11 +220,11 @@ export default async function PlataformaPage() {
                       </p>
                     </div>
                     {w.invitedAt ? (
-                      <span className="shrink-0 font-mono text-[0.625rem] uppercase tracking-wide text-credit">
+                      <span className="shrink-0 text-[0.8125rem] tracking-wide text-credit">
                         convidada {w.invitedAt.slice(0, 10)}
                       </span>
                     ) : (
-                      <span className="shrink-0 font-mono text-[0.625rem] uppercase tracking-wide text-fg-faint">
+                      <span className="shrink-0 text-[0.8125rem] tracking-wide text-fg-faint">
                         à espera
                       </span>
                     )}
@@ -510,7 +510,7 @@ function SpaceRow({ space, cutoff }: { space: SpaceSummary; cutoff: string }) {
           {space.name}
           {active ? <span className="chip border-credit/30 text-credit">ativo</span> : null}
         </p>
-        <p className="mt-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
+        <p className="mt-0.5 text-[0.8125rem] text-fg-faint">
           criado a {fmt(space.createdAt)}
         </p>
       </div>

@@ -53,7 +53,7 @@ export default function LoginPage({
       <header className="flex items-center justify-between px-6 py-6 sm:px-10">
         <Link href="/" className="flex items-baseline gap-2">
           <span className="font-display text-sm font-semibold tracking-tight">Rachar</span>
-          <span className="hidden font-mono text-[0.625rem] uppercase tracking-[0.14em] text-fg-faint sm:inline">
+          <span className="hidden text-[0.8125rem] text-fg-faint sm:inline">
             Contas à moda do Porto
           </span>
         </Link>

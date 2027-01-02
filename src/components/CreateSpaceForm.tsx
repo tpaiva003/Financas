@@ -31,7 +31,7 @@ export function CreateSpaceForm({ creatorName }: { creatorName: string }) {
           placeholder="Um nome por linha. Ex.:&#10;Mãe&#10;Irmão"
           className="input resize-none"
         />
-        <p className="mt-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
+        <p className="mt-1.5 text-[0.8125rem] text-fg-faint">
           {creatorName} entra automaticamente. Podes adicionar mais depois.
         </p>
       </div>

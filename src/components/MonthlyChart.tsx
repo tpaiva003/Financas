@@ -34,7 +34,7 @@ export function MonthlyChart({
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <p className="eyebrow">Evolução mensal</p>
         {baselineCents > 0 ? (
-          <p className="font-mono text-[0.625rem] uppercase tracking-[0.06em] text-fg-faint">
+          <p className="text-[0.8125rem] text-fg-faint">
             <span className="mr-1 inline-block h-[2px] w-4 align-middle bg-fg-faint" />
             {baselineLabel}: <span className="dinheiro">{formatCents(baselineCents)}</span>
           </p>
@@ -82,7 +82,7 @@ export function MonthlyChart({
         ) : null}
       </svg>
 
-      <div className="mt-2 flex justify-between font-mono text-[0.625rem] uppercase tracking-[0.04em] text-fg-faint">
+      <div className="mt-2 flex justify-between text-[0.8125rem] text-fg-faint">
         <span>{points[0]!.label}</span>
         {points.length > 2 ? <span>{points[Math.floor(points.length / 2)]!.label}</span> : null}
         <span>{points.at(-1)!.label}</span>

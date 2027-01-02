@@ -128,7 +128,7 @@ export function InvestmentCard({ data }: { data: InvestmentCardData }) {
           {/* A praça, quando a corretora a disse. É o que distingue duas
               empresas com nomes parecidos em países diferentes. */}
           {data.exchange ? (
-            <p className="mt-0.5 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-fg-faint">
+            <p className="mt-0.5 text-[0.8125rem] text-fg-faint">
               {data.exchange}
             </p>
           ) : null}
@@ -171,21 +171,21 @@ export function InvestmentCard({ data }: { data: InvestmentCardData }) {
             elas dizem quanto lá está, e os preços por unidade abaixo já contam
             a história toda sem dizer de quanto se fala. */}
         <div className="bloco-aberto">
-          <p className="text-[0.625rem] uppercase tracking-[0.08em] text-fg-faint">Unidades</p>
+          <p className="text-[0.8125rem] text-fg-faint">Unidades</p>
           <p className="font-mono text-sm tnum text-fg">{fmtQty(data.quantity)}</p>
         </div>
         <div>
-          <p className="text-[0.625rem] uppercase tracking-[0.08em] text-fg-faint">Vale hoje</p>
+          <p className="text-[0.8125rem] text-fg-faint">Vale hoje</p>
           <p className="font-mono text-sm tnum text-fg"><span className="dinheiro">{formatCents(data.currentValueCents)}</span></p>
         </div>
         <div>
-          <p className="text-[0.625rem] uppercase tracking-[0.08em] text-fg-faint">Custo médio</p>
+          <p className="text-[0.8125rem] text-fg-faint">Custo médio</p>
           <p className="font-mono text-sm tnum text-fg-muted">
             {data.unitCostCents === null ? "-" : <span className="preco-un">{formatCents(data.unitCostCents)}</span>}
           </p>
         </div>
         <div>
-          <p className="text-[0.625rem] uppercase tracking-[0.08em] text-fg-faint">Preço atual</p>
+          <p className="text-[0.8125rem] text-fg-faint">Preço atual</p>
           <p className="font-mono text-sm tnum text-fg-muted">
             {data.unitPriceCents === null ? "-" : <span className="preco-un">{formatCents(data.unitPriceCents)}</span>}
           </p>

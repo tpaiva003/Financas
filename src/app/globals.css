@@ -372,8 +372,16 @@
 }
 
 @layer components {
+  /*
+   * Os nomes pequenos das coisas: por cima de um número, de um campo, de uma
+   * secção.
+   *
+   * Eram 11 px em maiúsculas de máquina de escrever, e havia dezenas por
+   * página. Liam-se letra a letra e gritavam todos ao mesmo tempo. Passam a
+   * escrever-se como se fala; a letra mono fica para os números.
+   */
   .eyebrow {
-    @apply font-mono text-[0.6875rem] uppercase tracking-[0.18em] text-fg-faint;
+    @apply text-[0.8125rem] font-medium text-fg-muted;
   }
 
   /*
@@ -387,6 +395,30 @@
   .card {
     @apply rounded-2xl bg-panel/80 backdrop-blur-sm;
     box-shadow: var(--shadow-card), 0 0 0 1px var(--card-ring);
+  }
+
+  /* Folha: sobe de baixo no telemóvel, entra da direita no computador. */
+  .folha {
+    @apply rounded-t-2xl bg-panel sm:rounded-none sm:rounded-l-2xl;
+    box-shadow: var(--shadow-card-hi), 0 0 0 1px var(--card-ring);
+    animation: folha-sobe 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  @keyframes folha-sobe {
+    from {
+      transform: translateY(2.5rem);
+      opacity: 0.01;
+    }
+  }
+  @keyframes folha-entra {
+    from {
+      transform: translateX(2.5rem);
+      opacity: 0.01;
+    }
+  }
+  @media (min-width: 640px) {
+    .folha {
+      animation-name: folha-entra;
+    }
   }
 
   /*
@@ -417,8 +449,20 @@
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-fg/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:opacity-50;
   }
+  /*
+   * A ação principal do ecrã, com a cor da marca.
+   *
+   * Era branca (preta, de dia) e competia com os números, que são da mesma cor
+   * e é suposto mandarem. Com o azul dos azulejos, "carrega aqui" passa a ter
+   * um sinal só dele, igual na landing e dentro da app. Uma por ecrã.
+   */
   .btn-primary {
-    @apply btn bg-fg text-bg hover:opacity-90 active:scale-[0.98];
+    @apply btn font-semibold active:scale-[0.98];
+    background: rgb(var(--c-marca));
+    color: rgb(var(--c-marca-fg));
+  }
+  .btn-primary:hover {
+    filter: brightness(1.12);
   }
   /*
    * O botão principal da landing leva a cor da marca, não o branco.
@@ -472,7 +516,7 @@
     }
   }
   .label {
-    @apply mb-1.5 block font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-fg-faint;
+    @apply mb-1.5 block text-[0.8125rem] font-medium text-fg-muted;
   }
 
   /*
@@ -494,7 +538,32 @@
   }
 
   .chip {
-    @apply inline-flex items-center rounded-full border border-hair px-2.5 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-fg-muted;
+    @apply inline-flex items-center rounded-full border border-hair px-2.5 py-0.5 text-xs text-fg-muted;
+  }
+
+  /*
+   * Pastilha de escolha: separadores, filtros rápidos, período. Uma forma só
+   * em toda a app. A ativa leva a cor da marca, que é a que diz "é aqui".
+   */
+  .pastilha {
+    @apply inline-flex min-h-[2.25rem] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm text-fg-muted transition-colors duration-150 hover:bg-panel2 hover:text-fg;
+  }
+  .pastilha-ativa,
+  .pastilha-ativa:hover {
+    @apply bg-marca/15 font-medium text-marca-tinta;
+  }
+
+  /*
+   * Duas colunas no computador: o que se vem ver à esquerda, o que ajuda à
+   * direita. No telemóvel é a ordem em que está escrito.
+   */
+  .duas-colunas {
+    @apply grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] xl:gap-7;
+  }
+  /* Formulários e texto corrido não crescem com o ecrã: uma linha de 1100 px
+     não se lê, e um campo desse tamanho parece um erro. */
+  .estreito {
+    @apply max-w-2xl;
   }
 
   /*
@@ -534,6 +603,13 @@
    */
   .scroll-x {
     @apply -mx-1 overflow-x-auto px-1 py-1.5;
+  }
+
+  /* A faixa some-se na ponta onde ainda há mais: diz que desliza. */
+  .faixa-esbatida {
+    padding-right: 1.5rem;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 calc(100% - 1.75rem), transparent);
   }
 
   /*

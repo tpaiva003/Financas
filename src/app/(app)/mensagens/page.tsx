@@ -186,7 +186,7 @@ function MessageCard({ m, archivedView }: { m: ContactMessage; archivedView: boo
             {m.email}
           </a>
         </div>
-        <span className="shrink-0 font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-fg-faint">
+        <span className="shrink-0 text-[0.8125rem] text-fg-faint">
           {new Date(m.createdAt).toLocaleDateString("pt-PT", { timeZone: FUSO })}
         </span>
       </div>

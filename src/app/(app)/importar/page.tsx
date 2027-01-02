@@ -76,7 +76,7 @@ export default async function ImportarPage() {
                     {b.fileName || sourceLabel(b.source)}
                     <span className="ml-2 chip border-hair text-fg-faint">{spaceName}</span>
                   </p>
-                  <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-fg-faint">
+                  <p className="mt-0.5 text-[0.8125rem] text-fg-faint">
                     {new Date(b.createdAt).toLocaleDateString("pt-PT", { timeZone: FUSO })} · {sourceLabel(b.source)} ·{" "}
                     {b.importedCount} importada(s)
                     {b.duplicateCount > 0 ? ` · ${b.duplicateCount} ignorada(s)` : ""}

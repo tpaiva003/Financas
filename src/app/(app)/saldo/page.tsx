@@ -97,7 +97,7 @@ export default async function SaldoPage() {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[0.9375rem] font-medium text-fg">{c.description}</p>
-                <p className="mt-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
+                <p className="mt-0.5 text-[0.8125rem] text-fg-faint">
                   {new Date(c.date).toLocaleDateString("pt-PT")} · <span className="dinheiro">{formatCents(entrada ? Math.abs(c.amountCents) : c.amountCents)}</span>
                 </p>
               </div>

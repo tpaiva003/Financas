@@ -131,7 +131,7 @@ export function TradeRow({
               </span>
             ) : null}
           </p>
-          <p className="mt-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
+          <p className="mt-0.5 text-[0.8125rem] text-fg-faint">
             {fmtDate(t.date)}
             {t.currency && t.originalAmountCents && t.fxRate
               ? ` · ${decimal(t.originalAmountCents)} ${t.currency} a ${formatRate(t.fxRate)}`

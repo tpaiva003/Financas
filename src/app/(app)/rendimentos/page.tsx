@@ -169,7 +169,7 @@ export default async function RendimentosPage() {
                       <span className="chip shrink-0 border-hair text-fg-faint">todos os meses</span>
                     ) : null}
                   </p>
-                  <p className="mt-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
+                  <p className="mt-0.5 text-[0.8125rem] text-fg-faint">
                     {new Date(i.date).toLocaleDateString("pt-PT")} ·{" "}
                     {INCOME_KIND_LABELS[i.kind as IncomeKind] ?? i.kind}
                   </p>

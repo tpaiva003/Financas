@@ -85,7 +85,7 @@ function SiteHeader() {
         <span className="flex items-center gap-2">
           <BrandMark />
           <span className="font-display text-[0.9375rem] font-semibold tracking-tight">Rachar</span>
-          <span className="hidden font-mono text-[0.625rem] uppercase tracking-[0.14em] text-fg-faint sm:inline">
+          <span className="hidden text-[0.8125rem] text-fg-faint sm:inline">
             Contas à moda do Porto
           </span>
         </span>
@@ -153,7 +153,7 @@ function Hero() {
             ))}
           </ul>
 
-          <p className="mt-6 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-fg-faint">
+          <p className="mt-6 text-[0.8125rem] text-fg-faint">
             Nascido no Porto · Privado · Sem anúncios
           </p>
         </div>
@@ -255,7 +255,7 @@ function FichaFlutuante({
           : undefined
       }
     >
-      <p className="font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-fg-faint">{titulo}</p>
+      <p className="text-[0.5625rem] text-fg-faint">{titulo}</p>
       <p className={`mt-1 font-mono text-sm tnum ${destaque ? "text-marca-tinta" : "text-fg"}`}>
         {valor}
       </p>
@@ -526,7 +526,7 @@ function ProvaImportar() {
             cada compra, sugere a categoria e a divisão, e avisa quando uma
             transação já lá está. Confirmas e acabou.
           </p>
-          <p className="mt-4 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-fg-faint">
+          <p className="mt-4 text-[0.8125rem] text-fg-faint">
             Nada é gravado antes de confirmares
           </p>
         </div>
@@ -606,7 +606,7 @@ function Investimentos() {
         <Reveal group className="mt-12 grid gap-4 sm:grid-cols-3 sm:gap-5">
           {PERGUNTAS.map((p) => (
             <article key={p.n} className="surface surface-lift p-6">
-              <p className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-fg-faint">
+              <p className="text-[0.8125rem] text-fg-faint">
                 {p.n}
               </p>
               <p className="mt-3 font-display text-lg font-semibold leading-snug tracking-tight">
@@ -726,7 +726,7 @@ function PorqueEsta() {
                 {/* "Elas" dito uma vez por linha, para as duas frases se
                     lerem como um par e não como um parágrafo de duas alturas. */}
                 <p className="text-[0.8125rem] leading-relaxed text-fg-faint">
-                  <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-fg-faint">
+                  <span className="text-[0.8125rem] text-fg-faint">
                     Elas
                   </span>{" "}
                   {v.eles}
@@ -783,7 +783,7 @@ function ProvaAnalise() {
           </BrowserFrame>
         </div>
 
-        <p className="mx-auto mt-6 max-w-xl text-center font-mono text-[0.6875rem] uppercase leading-relaxed tracking-[0.12em] text-fg-faint">
+        <p className="mx-auto mt-6 max-w-xl text-center text-[0.8125rem] leading-relaxed text-fg-faint">
           Dados de exemplo, do ambiente de demonstração
         </p>
       </Reveal>
@@ -926,13 +926,13 @@ function SiteFooter() {
       <span className="flex items-center gap-2">
         <BrandMark className="h-4 w-4" />
         <span className="font-display text-sm font-semibold tracking-tight">Rachar</span>
-        <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-fg-faint">
+        <span className="text-[0.8125rem] text-fg-faint">
           Feito no Porto
         </span>
       </span>
       {/* A Google exige estas duas páginas acessíveis sem sessão para
           aprovar o ecrã de consentimento do SSO. */}
-      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-fg-faint">
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.8125rem] text-fg-faint">
         <Link href="/privacidade" className="hover:text-fg-muted">Privacidade</Link>
         <Link href="/termos" className="hover:text-fg-muted">Termos</Link>
         <span>Os teus dados são teus</span>

@@ -46,7 +46,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
       <button type="submit" disabled={loading} className="btn-primary w-full">
         {loading ? "A entrar…" : "Entrar"}
       </button>
-      <p className="font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-fg-faint">
+      <p className="text-[0.8125rem] text-fg-faint">
         Primeira vez? Escolhe a palavra-chave na ligação do email de convite.
       </p>
     </form>

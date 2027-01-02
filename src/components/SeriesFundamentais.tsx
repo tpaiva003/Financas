@@ -289,7 +289,7 @@ export function SeriesFundamentais({
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
                 <span className="text-sm font-medium text-fg">{tema.titulo}</span>
-                <span className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-fg-faint">
+                <span className="text-[0.8125rem] text-fg-faint">
                   {uteis.length} {uteis.length === 1 ? "indicador" : "indicadores"}
                   <span className="ml-2 inline-block transition-transform group-open:rotate-90">
                     ›

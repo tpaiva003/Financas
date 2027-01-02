@@ -62,7 +62,7 @@ export default async function PedidoPage({ params }: { params: { id: string } })
               key={m.id}
               className={`card p-4 ${meu ? "" : "border-fg/15 bg-panel2/40"}`}
             >
-              <p className="mb-1 flex items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-fg-faint">
+              <p className="mb-1 flex items-center gap-2 text-[0.8125rem] text-fg-faint">
                 <span className={meu ? "text-fg-muted" : "text-fg"}>
                   {meu ? "Tu" : "Rachar"}
                 </span>

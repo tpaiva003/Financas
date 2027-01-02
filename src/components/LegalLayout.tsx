@@ -26,7 +26,7 @@ export function LegalLayout({
           <Link href="/" className="flex items-center gap-2">
             <BrandMark />
             <span className="font-display text-[0.9375rem] font-semibold tracking-tight">Rachar</span>
-            <span className="hidden font-mono text-[0.625rem] uppercase tracking-[0.14em] text-fg-faint sm:inline">
+            <span className="hidden text-[0.8125rem] text-fg-faint sm:inline">
               Contas à moda do Porto
             </span>
           </Link>
@@ -42,7 +42,7 @@ export function LegalLayout({
       </main>
 
       <footer className="border-t border-hair">
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-5 gap-y-2 px-6 py-6 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-fg-faint">
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-5 gap-y-2 px-6 py-6 text-[0.8125rem] text-fg-faint">
           <Link href="/" className="hover:text-fg-muted">Início</Link>
           <Link href="/privacidade" className="hover:text-fg-muted">Privacidade</Link>
           <Link href="/termos" className="hover:text-fg-muted">Termos</Link>

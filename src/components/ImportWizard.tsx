@@ -625,7 +625,7 @@ function PreviewStep({
             ))
           )}
         </p>
-        <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.04em] text-fg-faint">
+        <p className="mt-1 text-[0.8125rem] text-fg-faint">
           {preview.mappingLabel}
         </p>
         {preview.failedFiles.length > 0 ? (
@@ -994,7 +994,7 @@ function PreviewRowItem({
               </span>
             ) : null}
           </div>
-          <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-fg-faint">
+          <p className="mt-0.5 text-[0.8125rem] text-fg-faint">
             {new Date(row.transactionDate).toLocaleDateString("pt-PT")}
             {row.reconcileHint
               ? ` · igual a "${row.reconcileHint.description}" de ${new Date(row.reconcileHint.date).toLocaleDateString("pt-PT")}`
