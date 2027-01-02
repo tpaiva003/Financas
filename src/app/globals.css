@@ -928,10 +928,18 @@
      */
     @media (prefers-reduced-motion: no-preference) and (pointer: fine) and (min-width: 1024px) and (min-height: 600px) {
       .anel-cena {
-        /* Alto de propósito: é este comprimento que dá o curso ao scroll.
-           Seis paragens em 300vh dá meio ecrã de rolo por frase, que é o que
-           deixa ler uma antes de a seguinte chegar. */
-        height: 320vh;
+        /*
+         * Alto de propósito: é este comprimento que dá o curso ao scroll.
+         *
+         * Eram 320vh, e esta secção sozinha ocupava 2 992 px — um quarto da
+         * página inteira — para dizer, por escrito, que não são testemunhos.
+         * Continuam as mesmas seis frases e as mesmas seis paragens (as
+         * percentagens dos fotogramas são relativas ao rolo, não a píxeis, e
+         * acompanham sozinhas): o que muda é o caminho que é preciso fazer
+         * para chegar ao fim. Dois quintos de ecrã por frase ainda deixa ler
+         * uma antes de a seguinte chegar, e devolve quase um ecrã à página.
+         */
+        height: 240vh;
         view-timeline-name: --anel;
         view-timeline-axis: block;
       }
@@ -1224,8 +1232,9 @@
      */
     @media (prefers-reduced-motion: no-preference) and ((max-width: 1023px) or (pointer: coarse)) and (min-height: 560px) {
       .anel-cena {
-        /* O mesmo curso do anel: meio ecrã de rolo por frase. */
-        height: 320vh;
+        /* O mesmo curso do anel, e pelo mesmo motivo — no telemóvel pesava
+           ainda mais, porque a página toda já ia em dezanove ecrãs. */
+        height: 240vh;
         view-timeline-name: --anel;
         view-timeline-axis: block;
       }

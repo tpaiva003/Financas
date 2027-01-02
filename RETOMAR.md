@@ -22,6 +22,10 @@ Também no PR #60. O porquê está na última secção do `DECISOES.md`.
   360, 390, 820 e 1440 px, sem nada a sair do ecrã nem erros na consola. Gravar
   testado no telemóvel: importar da corretora, editar despesa, pausar e retomar
   uma recorrente, remover um rendimento, definir uma meta, guardar uma avaliação.
+- **Página inicial:** junta este redesenho com a revisão do PR #62. Por fazer, e
+  vindo de lá: dados estruturados das perguntas (`FAQPage`), agora simples porque
+  são texto; e, se o registo aberto ficar ligado, trocar a lista de espera por
+  criar conta.
 - **Por testar:** telemóveis reais e o Supabase real. No Património, enviar e
   remover documentos, ler um contrato, sugerir símbolos, juntar duplicados,
   desfazer desdobramentos e gravar um imóvel com valor estimado.

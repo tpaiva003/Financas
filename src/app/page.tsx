@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FREE_LIMITS } from "@/lib/domain/limits";
 import { ContactForm } from "@/components/ContactForm";
 import { FilaDeEspera } from "@/components/FilaDeEspera";
 import { Icone } from "@/components/ui/Icones";
@@ -66,7 +67,9 @@ export default function LandingPage() {
         <Hero />
         <OQueFaz />
         <Privacidade />
-        <Contacto />
+        <QuantoCusta />
+        <Perguntas />
+        <Acesso />
       </main>
       <SiteFooter />
     </div>
@@ -86,7 +89,7 @@ function SiteHeader() {
         </span>
         <div className="flex items-center gap-2">
           <a href="#o-que-faz" className="btn-ghost hidden sm:inline-flex">O que faz</a>
-          <a href="#contacto" className="btn-ghost hidden sm:inline-flex">Pedir acesso</a>
+          <a href="#quanto-custa" className="btn-ghost hidden sm:inline-flex">Quanto custa</a>
           {/*
             O mesmo botão da app, e a mesma preferência guardada: quem escolher
             o tema de dia aqui entra na app já com ele.
@@ -102,8 +105,10 @@ function SiteHeader() {
 function Hero() {
   return (
     <section className="mx-auto max-w-6xl px-6 pb-16 pt-8 sm:pt-16 lg:pb-24">
-      <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8">
-        <div>
+      {/* Três peças: no telemóvel o produto vem logo a seguir à ação, acima da
+          dobra. No computador a coluna da esquerda volta a ser uma só. */}
+      <div className="grid gap-7 lg:grid-cols-[1.05fr_0.95fr] lg:gap-x-8 lg:gap-y-5">
+        <div className="lg:col-start-1 lg:row-start-1 lg:self-end">
           <h1 className="max-w-2xl animate-fade-up font-display text-4xl font-semibold leading-[1.02] tracking-tightest text-balance sm:text-6xl">
             Divide as contas da casa e sabe para onde vai o dinheiro.
           </h1>
@@ -115,20 +120,22 @@ function Hero() {
             quem deve a quem. O património fica no mesmo sítio.
           </p>
           <div
-            className="mt-7 flex animate-fade-up flex-wrap gap-3"
+            className="mt-6 flex animate-fade-up flex-wrap items-center gap-x-5 gap-y-2"
             style={{ animationDelay: "120ms" }}
           >
-            <a href="#contacto" className="btn-marca px-6 py-3 text-base">Pedir acesso</a>
-            <Link href="/login" className="btn-secondary px-6 py-3 text-base">Já tenho conta</Link>
+            <a href="#acesso" className="btn-marca px-6 py-3 text-base">Pedir acesso</a>
+            <Link
+              href="/login"
+              className="inline-flex min-h-11 items-center text-fg-muted underline-offset-4 hover:text-fg hover:underline"
+            >
+              Já tenho conta
+            </Link>
           </div>
-          <p className="mt-5 text-sm text-fg-faint">
-            Entra-se por convite. Sem anúncios. No telemóvel e no computador.
-          </p>
         </div>
 
         {/* O produto a funcionar, ao lado da promessa. */}
         <div
-          className="relative mx-auto w-full max-w-sm animate-fade-up lg:max-w-none"
+          className="relative mx-auto w-full max-w-sm animate-fade-up lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-w-none lg:self-center"
           style={{ animationDelay: "220ms" }}
         >
           <Arcos />
@@ -142,6 +149,10 @@ function Hero() {
             <span className="text-fg-muted">60/40</span>.
           </p>
         </div>
+
+        <p className="text-center text-sm text-fg-faint lg:col-start-1 lg:row-start-2 lg:self-start lg:text-left">
+          Grátis, por convite e sem anúncios. No telemóvel e no computador.
+        </p>
       </div>
     </section>
   );
@@ -248,7 +259,7 @@ const BLOCOS: {
     captura: {
       nome: "analise",
       url: "rachar.pt/relatorios",
-      alt: "Relatório mensal: um gráfico de barras com a despesa dos últimos doze meses e a comparação do mês em curso com o anterior.",
+      alt: "Análise dos gastos: o total dos últimos doze meses, a tua parte e quanto foi para cada categoria.",
     },
   },
   {
@@ -257,8 +268,8 @@ const BLOCOS: {
       "Contas, casa, investimentos e dívidas somados num número. Vês quanto rendeu a carteira e em quantos anos podes deixar de depender do salário.",
     captura: {
       nome: "carteira",
-      url: "rachar.pt/patrimonio/ativos",
-      alt: "Rentabilidade da carteira: quanto foi investido, quanto vale hoje, a taxa anual e a comparação com dois índices de bolsa.",
+      url: "rachar.pt/patrimonio",
+      alt: "Resumo do património: o valor total, menos as dívidas, o ganho dos investimentos e um gráfico com a evolução.",
     },
   },
 ];
@@ -273,7 +284,7 @@ function Captura({ nome, url, alt }: { nome: string; url: string; alt: string })
       </div>
       <BrowserFrame
         url={url}
-        href="#contacto"
+        href="#acesso"
         accao="Pedir acesso"
         className="peca-browser mx-auto hidden md:block"
       >
@@ -319,6 +330,7 @@ function OQueFaz() {
 }
 
 const PROMESSAS: [string, string][] = [
+  ["Não ligamos nada ao teu banco", "A app nunca pede as credenciais do banco. És tu que trazes o ficheiro do extrato, quando quiseres."],
   ["Cada ambiente é separado", "A casa, a família ou só tu. Cada um com as suas pessoas, e ninguém de fora vê o que lá está."],
   ["Sem anúncios nem venda de dados", "O que registas serve para te mostrar as tuas contas, e mais nada."],
   ["Os dados são teus", "Exportas tudo quando quiseres. Um limite do plano nunca apaga o que já registaste."],
@@ -336,7 +348,7 @@ function Privacidade() {
       >
         O que é vosso fica convosco
       </h2>
-      <dl className="mt-8 grid gap-6 sm:grid-cols-3 sm:gap-10">
+      <dl className="mt-8 grid gap-6 sm:grid-cols-2 sm:gap-x-10 sm:gap-y-8">
         {PROMESSAS.map(([t, d]) => (
           <div key={t}>
             <dt className="font-medium">{t}</dt>
@@ -354,15 +366,94 @@ function Privacidade() {
   );
 }
 
-function Contacto() {
+/**
+ * O que custa, com os tectos lidos do `FREE_LIMITS` e não copiados: um número
+ * de produto escrito à mão numa página pública acaba sempre por mentir. Não há
+ * preço porque não há cobrança nenhuma na app.
+ */
+function QuantoCusta() {
+  const tectos = [
+    `${FREE_LIMITS.expenses} despesas`,
+    `${FREE_LIMITS.assets} investimentos`,
+    `${FREE_LIMITS.members} pessoas`,
+    `${FREE_LIMITS.spaces} ambiente`,
+  ];
   return (
     <section
-      id="contacto"
-      aria-labelledby="contacto-titulo"
+      id="quanto-custa"
+      aria-labelledby="custo-titulo"
+      className="mx-auto max-w-6xl scroll-mt-20 px-6 py-12 sm:py-16"
+    >
+      <div className="surface grid gap-6 p-6 sm:p-9 lg:grid-cols-2 lg:gap-12">
+        <div>
+          <h2
+            id="custo-titulo"
+            className="font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
+          >
+            Quanto custa: nada
+          </h2>
+          <p className="mt-3 leading-relaxed text-fg-muted text-pretty">
+            A conta gratuita tem a app toda. Ao chegar a um limite deixas de
+            poder criar mais, e o que já registaste continua lá.
+          </p>
+        </div>
+        <div>
+          <ul className="grid grid-cols-2 gap-x-6 gap-y-3">
+            {tectos.map((t) => (
+              <li key={t} className="border-t border-hair2 pt-3 font-medium tnum">{t}</li>
+            ))}
+          </ul>
+          <p className="mt-5 text-[0.9375rem] leading-relaxed text-fg-muted text-pretty">
+            Precisas de mais? Ainda não há preço: pede acesso e falamos.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const PERGUNTAS: [string, string][] = [
+  ["Funciona com o meu banco?", "Na maior parte dos ficheiros as colunas são reconhecidas sozinhas. Se o formato for novo, confirmas as colunas uma vez e fica aprendido."],
+  ["E se eu carregar o mesmo extrato duas vezes?", "Cada movimento entra uma só vez. Dois cafés iguais no mesmo dia continuam a ser dois."],
+  ["Dá para usar no telemóvel?", "Sim. Abre no browser e podes pô-la no ecrã principal, em Android e iPhone."],
+  ["E se alguém só puder registar despesas?", "Dás-lhe acesso só para isso. Não vê o saldo nem o património, e o que regista espera pela tua aprovação."],
+  ["O que é que ainda não faz?", "Registar despesas sem internet e entrar com a conta Google ou Microsoft. Tudo o que esta página mostra já funciona."],
+];
+
+/** `<details>` nativos: abrem sem JavaScript e o texto está sempre no HTML. */
+function Perguntas() {
+  return (
+    <section aria-labelledby="perguntas-titulo" className="mx-auto max-w-3xl px-6 py-12 sm:py-16">
+      <h2
+        id="perguntas-titulo"
+        className="font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
+      >
+        Perguntas
+      </h2>
+      <div className="mt-6 divide-y divide-hair2 border-y border-hair2">
+        {PERGUNTAS.map(([q, a]) => (
+          <details key={q} className="group">
+            <summary className="flex min-h-[3.25rem] cursor-pointer list-none items-center justify-between gap-4 py-2 font-medium [&::-webkit-details-marker]:hidden">
+              {q}
+              <Icone nome="baixo" tamanho={18} className="shrink-0 text-fg-muted transition-transform group-open:rotate-180" />
+            </summary>
+            <p className="max-w-2xl pb-4 leading-relaxed text-fg-muted text-pretty">{a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Acesso() {
+  return (
+    <section
+      id="acesso"
+      aria-labelledby="acesso-titulo"
       className="mx-auto max-w-xl scroll-mt-20 px-6 pb-16 pt-12 sm:pt-16"
     >
       <h2
-        id="contacto-titulo"
+        id="acesso-titulo"
         className="font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
       >
         Pedir acesso

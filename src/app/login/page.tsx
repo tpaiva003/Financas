@@ -59,10 +59,11 @@ export default function LoginPage({
         <h2 className="font-medium text-fg">É a primeira vez?</h2>
         <p className="mt-1">
           Abre o email de convite e carrega no botão que lá vem: é aí que escolhes
-          a palavra-chave. Depois entras por aqui.
+          a palavra-chave. Se já não tens o email,{" "}
+          <Link href="/recuperar" className={LIGACAO}>pede uma ligação nova</Link>.
         </p>
         <p className="mt-2">
-          Não tens convite? <Link href="/#contacto" className={LIGACAO}>Pede acesso</Link>
+          Não tens convite? <Link href="/#acesso" className={LIGACAO}>Pede acesso</Link>
         </p>
       </div>
     </PaginaSimples>
