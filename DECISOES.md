@@ -3728,3 +3728,9 @@ O `Modal` passou a ouvir só o seu.
 conteúdo e permissões do browser. O `unsafe-inline` nos scripts fica: o Next
 escreve scripts na página, e tirá-lo obrigava todas as páginas a deixar de ser
 estáticas. Uma origem externa nova (imagens, ligações) tem de entrar nessa lista.
+
+**Uma empresa cara espera, não se arquiva** (decisão do Tiago, 2027-01-02). Ao
+guardar uma avaliação, a fase sugerida passa a ser "À espera de preço" também
+quando a ação custa mais do que vale: estar cara hoje não é razão para a
+descartar. Arquivar é sempre uma escolha de quem guarda. O que já está no funil
+não muda.

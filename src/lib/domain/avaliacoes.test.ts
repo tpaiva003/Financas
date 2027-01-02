@@ -171,9 +171,12 @@ describe("etapaSugerida", () => {
     expect(etapaSugerida(null)).toBe("estudo");
   });
 
-  it("atrativa espera preço, não atrativa arquiva", () => {
+  it("cara demais espera que o preço desça, e não se arquiva", () => {
+    expect(etapaSugerida(false)).toBe("esperar");
+  });
+
+  it("com um preço que serve também fica à espera", () => {
     expect(etapaSugerida(true)).toBe("esperar");
-    expect(etapaSugerida(false)).toBe("arquivada");
   });
 });
 

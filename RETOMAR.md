@@ -32,9 +32,7 @@ Também no PR #60. O porquê está na última secção do `DECISOES.md`.
 - **Depois do deploy:** abrir um recibo e enviar um documento. A política de
   conteúdo nova só deixa ligar à própria app e ao Supabase; se algo for
   recusado, a consola diz qual foi a origem e acerta-se em `lib/cabecalhos.mjs`.
-- **Por decidir pelo Tiago:** que fase sugerir a uma empresa que vale mais do que
-  custa (hoje sugere-se arquivar); moeda nos estudos, que muda o modelo de dados;
-  e os Termos e a Privacidade, que falam de entrar com Google sem haver botão.
+- **Por decidir pelo Tiago:** moeda nos estudos, que muda o modelo de dados; e os Termos e a Privacidade, que falam de entrar com Google sem haver botão.
 - **Pequeno, por fazer:** `SplitManual.tsx` ainda tem o aspeto antigo.
 
 ---
